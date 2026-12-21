@@ -21,6 +21,10 @@ static double        g_last_ms = 0.0;
 static double        g_fps_acc = 0.0;
 static int           g_fps_n = 0;
 static float         g_fps = 0.0f;
+static volatile float g_analog_rx = 0.0f;
+static volatile float g_analog_ry = 0.0f;
+static volatile float g_analog_lt = 0.0f;
+static volatile float g_analog_rt = 0.0f;
 
 static double now_ms(void) {
     struct timespec ts;
@@ -58,6 +62,7 @@ JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeResize(JNIEnv *
 JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeDraw(JNIEnv *env, jclass cls) {
     double t = now_ms();
     float dt = (float)((t - g_last_ms) * 0.001);
+    float rx, ry, lt, rt, cdt;
     MK_RenderStats rs;
     uint32_t ov_n;
     (void)env; (void)cls;
@@ -73,6 +78,16 @@ JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeDraw(JNIEnv *en
     g_last_ms = t;
     if (!g_game_ready || !g_ren) return;
 
+    cdt = dt < 0.0f ? 0.0f : (dt > 0.05f ? 0.05f : dt);
+    rx = g_analog_rx; ry = g_analog_ry; lt = g_analog_lt; rt = g_analog_rt;
+    if (rx != 0.0f || ry != 0.0f) {
+        mk_cam_orbit(&g_game.world.cam, -rx * 2.2f * cdt, ry * 1.4f * cdt);
+    }
+    if (lt > 0.05f || rt > 0.05f) {
+        float dz = (lt - rt) * 1.15f * cdt;
+        mk_cam_zoom(&g_game.world.cam, 1.0f + dz);
+    }
+
     mw_game_tick(&g_game, dt);
     if (g_game.tile_colors_dirty) {
         mk_renderer_set_tile_colors(g_ren, g_game.tile_colors, MW_MAP_W * MW_MAP_H);
@@ -85,6 +100,14 @@ JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeDraw(JNIEnv *en
     ov_n = mw_game_build_overlay(&g_game, g_overlay, 128u);
     mk_renderer_set_overlay(g_ren, g_overlay, ov_n);
     mk_renderer_render(g_ren, &g_game.world, g_vw, g_vh, &rs);
+}
+
+JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeSetAnalog(JNIEnv *env, jclass cls, jfloat rx, jfloat ry, jfloat lt, jfloat rt) {
+    (void)env; (void)cls;
+    g_analog_rx = rx;
+    g_analog_ry = ry;
+    g_analog_lt = lt;
+    g_analog_rt = rt;
 }
 
 JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeOrbit(JNIEnv *env, jclass cls, jfloat dyaw, jfloat dpitch) {
@@ -111,6 +134,46 @@ JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeTap(JNIEnv *env
     if (!g_game_ready) return;
     (void)mw_game_tap_world(&g_game, nx, ny);
     LOGI("Tap (%.2f, %.2f) -> %s", nx, ny, g_game.event_log);
+}
+
+JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativePadMove(JNIEnv *env, jclass cls, jint dx, jint dy) {
+    (void)env; (void)cls;
+    if (!g_game_ready) return;
+    if (g_game.phase == MW_PHASE_DIALOGUE) {
+        if (dy != 0) mw_game_dlg_move(&g_game, dy < 0 ? 1 : -1);
+        LOGI("PadDlgMove -> dlg_cursor=%u", g_game.dlg_cursor);
+    } else if (g_game.phase == MW_PHASE_COMBAT) {
+        mw_game_cursor_move(&g_game, dx, dy);
+        LOGI("PadCursor (%d,%d) -> tile=(%d,%d) log=%s", dx, dy, g_game.cursor_tx, g_game.cursor_ty, g_game.event_log);
+    }
+}
+
+JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativePadConfirm(JNIEnv *env, jclass cls) {
+    (void)env; (void)cls;
+    if (!g_game_ready) return;
+    (void)mw_game_cursor_confirm(&g_game);
+    LOGI("PadConfirm -> phase=%d flags=0x%x log=%s", (int)g_game.phase, g_game.story.flags, g_game.event_log);
+}
+
+JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativePadCancel(JNIEnv *env, jclass cls) {
+    (void)env; (void)cls;
+    if (!g_game_ready) return;
+    mw_game_cursor_cancel(&g_game);
+    LOGI("PadCancel -> cursor=(%d,%d)", g_game.cursor_tx, g_game.cursor_ty);
+}
+
+JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativePadFocusUnit(JNIEnv *env, jclass cls) {
+    (void)env; (void)cls;
+    if (!g_game_ready) return;
+    mw_game_cursor_focus_unit(&g_game);
+    LOGI("PadFocusUnit -> cursor=(%d,%d)", g_game.cursor_tx, g_game.cursor_ty);
+}
+
+JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativePadNextEnemy(JNIEnv *env, jclass cls) {
+    (void)env; (void)cls;
+    if (!g_game_ready) return;
+    mw_game_cursor_next_enemy(&g_game);
+    LOGI("PadNextEnemy -> cursor=(%d,%d) enemy=%u log=%s", g_game.cursor_tx, g_game.cursor_ty, g_game.selected_enemy, g_game.event_log);
 }
 
 JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeChoose(JNIEnv *env, jclass cls, jint idx) {
@@ -152,6 +215,12 @@ JNIEXPORT jint JNICALL Java_dev_maskward_game_MainActivity_nativeGetPhase(JNIEnv
     (void)env; (void)cls;
     if (!g_game_ready) return 0;
     return (jint)g_game.phase;
+}
+
+JNIEXPORT jint JNICALL Java_dev_maskward_game_MainActivity_nativeGetDlgCursor(JNIEnv *env, jclass cls) {
+    (void)env; (void)cls;
+    if (!g_game_ready) return 0;
+    return (jint)g_game.dlg_cursor;
 }
 
 JNIEXPORT jint JNICALL Java_dev_maskward_game_MainActivity_nativeGetShiftState(JNIEnv *env, jclass cls) {

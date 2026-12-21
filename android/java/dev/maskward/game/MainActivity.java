@@ -8,10 +8,13 @@ import android.opengl.GLSurfaceView;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.TypedValue;
 import android.view.Display;
 import android.view.DisplayCutout;
 import android.view.Gravity;
+import android.view.InputDevice;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.Surface;
 import android.view.View;
@@ -31,27 +34,35 @@ public class MainActivity extends Activity {
         System.loadLibrary("maskward");
     }
 
-    private static final int BG_HUD      = Color.argb(175, 10, 16, 26);
-    private static final int BG_CARD     = Color.argb(215, 10, 16, 26);
-    private static final int BG_CHOICE   = Color.argb(225, 22, 38, 56);
-    private static final int BG_ACTION   = Color.argb(220, 22, 92, 114);
-    private static final int BG_VEIL     = Color.argb(235, 180, 132, 32);
-    private static final int BG_WARN     = Color.argb(225, 152, 54, 54);
-    private static final int BG_DISABLED = Color.argb(145, 34, 44, 56);
+    private static final int BG_HUD        = Color.argb(175, 10, 16, 26);
+    private static final int BG_CARD       = Color.argb(215, 10, 16, 26);
+    private static final int BG_CHOICE     = Color.argb(225, 22, 38, 56);
+    private static final int BG_CHOICE_SEL = Color.argb(245, 34, 96, 128);
+    private static final int BG_ACTION     = Color.argb(220, 22, 92, 114);
+    private static final int BG_VEIL       = Color.argb(235, 180, 132, 32);
+    private static final int BG_WARN       = Color.argb(225, 152, 54, 54);
+    private static final int BG_DISABLED   = Color.argb(145, 34, 44, 56);
 
     private static native void nativeInit();
     private static native void nativeResize(int width, int height);
     private static native void nativeDraw();
+    private static native void nativeSetAnalog(float rx, float ry, float lt, float rt);
     private static native void nativeOrbit(float dYaw, float dPitch);
     private static native void nativeZoom(float factor);
     private static native void nativePan(float dRight, float dForward);
     private static native void nativeTap(float nx, float ny);
+    private static native void nativePadMove(int dx, int dy);
+    private static native void nativePadConfirm();
+    private static native void nativePadCancel();
+    private static native void nativePadFocusUnit();
+    private static native void nativePadNextEnemy();
     private static native void nativeChoose(int idx);
     private static native void nativeShift();
     private static native void nativeEndTurn();
     private static native void nativeReset();
     private static native void nativeRecenter();
     private static native int nativeGetPhase();
+    private static native int nativeGetDlgCursor();
     private static native int nativeGetShiftState();
     private static native int nativeGetSpeakerAccent();
     private static native String nativeGetHud();
@@ -74,6 +85,24 @@ public class MainActivity extends Activity {
     private boolean moved = false, twoFinger = false;
     private float targetRefreshHz = 120.0f;
 
+    /* Gamepad directional hold-repeat + double-Select reset protection */
+    private int heldDx = 0, heldDy = 0;
+    private boolean l2Held = false, r2Held = false;
+    private float trigLt = 0.0f, trigRt = 0.0f, stickRx = 0.0f, stickRy = 0.0f;
+    private long lastSelectMs = 0L;
+    private String localNotice = null;
+    private long localNoticeUntilMs = 0L;
+
+    private final Runnable padRepeat = new Runnable() {
+        @Override public void run() {
+            if (heldDx != 0 || heldDy != 0) {
+                final int dx = heldDx, dy = heldDy;
+                runGlThenSync(() -> nativePadMove(dx, dy));
+                uiHandler.postDelayed(this, 120);
+            }
+        }
+    };
+
     private final Runnable uiTick = new Runnable() {
         @Override public void run() {
             syncUi();
@@ -81,11 +110,32 @@ public class MainActivity extends Activity {
         }
     };
 
+    private void setPadDir(int dx, int dy) {
+        if (dx == heldDx && dy == heldDy) return;
+        heldDx = dx;
+        heldDy = dy;
+        uiHandler.removeCallbacks(padRepeat);
+        if (dx != 0 || dy != 0) {
+            final int sx = dx, sy = dy;
+            runGlThenSync(() -> nativePadMove(sx, sy));
+            uiHandler.postDelayed(padRepeat, 250);
+        }
+    }
+
+    private void pushAnalog() {
+        float lt = l2Held ? 1.0f : trigLt;
+        float rt = r2Held ? 1.0f : trigRt;
+        nativeSetAnalog(stickRx, stickRy, lt, rt);
+    }
+
     private void syncUi() {
         if (hudText == null) return;
         int phase = nativeGetPhase();
         hudText.setText(nativeGetHud());
         String lg = nativeGetLog();
+        if (localNotice != null && SystemClock.uptimeMillis() < localNoticeUntilMs) {
+            lg = localNotice;
+        }
         logText.setText(lg);
 
         if (phase == 0) {
@@ -94,13 +144,17 @@ public class MainActivity extends Activity {
             logText.setVisibility(View.GONE);
             endCard.setVisibility(View.GONE);
             String[] pack = nativeGetDialoguePack();
+            int sel = nativeGetDlgCursor();
             if (pack != null && pack.length >= 6) {
                 dlgAccent.setBackgroundColor(nativeGetSpeakerAccent());
                 dlgTitle.setText(pack[0]);
                 dlgSpeaker.setText(pack[1]);
                 dlgBody.setText(pack[2]);
                 for (int i = 0; i < 3; ++i) {
-                    choiceBtns[i].setText(pack[3 + i]);
+                    boolean active = (i == sel);
+                    choiceBtns[i].setText((active ? "▶ " : "   ") + pack[3 + i]);
+                    choiceBtns[i].setBackgroundColor(active ? BG_CHOICE_SEL : BG_CHOICE);
+                    choiceBtns[i].setTextColor(active ? Color.WHITE : Color.rgb(212, 226, 238));
                 }
             }
         } else if (phase == 1) {
@@ -114,11 +168,11 @@ public class MainActivity extends Activity {
             boolean veiled = (st & 256) != 0;
             boolean oranActive = (st & 512) != 0;
             if (veiled) {
-                shiftBtn.setText("VEILED");
+                shiftBtn.setText("[X] VEILED");
                 shiftBtn.setBackgroundColor(BG_VEIL);
                 shiftBtn.setEnabled(false);
             } else {
-                shiftBtn.setText("SHIFT (" + charges + ")");
+                shiftBtn.setText("[X] SHIFT (" + charges + ")");
                 boolean canUse = (charges > 0) && oranActive;
                 shiftBtn.setBackgroundColor(canUse ? BG_ACTION : BG_DISABLED);
                 shiftBtn.setEnabled(canUse);
@@ -156,11 +210,13 @@ public class MainActivity extends Activity {
         requestMaxRefreshRate();
 
         FrameLayout root = new FrameLayout(this);
+        root.setFocusable(false);
 
         glView = new GLSurfaceView(this);
         glView.setEGLContextClientVersion(3);
         glView.setEGLConfigChooser(8, 8, 8, 8, 24, 0);
         glView.setPreserveEGLContextOnPause(false);
+        glView.setFocusableInTouchMode(true);
         glView.setRenderer(new GLSurfaceView.Renderer() {
             @Override public void onSurfaceCreated(GL10 gl, EGLConfig config) {
                 nativeInit();
@@ -226,13 +282,13 @@ public class MainActivity extends Activity {
         // Bottom-right tactical action bar (combat)
         combatBar = new LinearLayout(this);
         combatBar.setOrientation(LinearLayout.HORIZONTAL);
-        shiftBtn = makeChip("SHIFT (1)", BG_ACTION);
-        shiftBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-        shiftBtn.setPadding(28, 14, 28, 14);
+        shiftBtn = makeChip("[X] SHIFT (1)", BG_ACTION);
+        shiftBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+        shiftBtn.setPadding(26, 14, 26, 14);
         shiftBtn.setOnClickListener(v -> runGlThenSync(MainActivity::nativeShift));
-        turnBtn = makeChip("END TURN", BG_CHOICE);
-        turnBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-        turnBtn.setPadding(30, 14, 30, 14);
+        turnBtn = makeChip("[Y] END TURN", BG_CHOICE);
+        turnBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+        turnBtn.setPadding(28, 14, 28, 14);
         turnBtn.setOnClickListener(v -> runGlThenSync(MainActivity::nativeEndTurn));
         combatBar.addView(shiftBtn);
         LinearLayout.LayoutParams turnLp = new LinearLayout.LayoutParams(
@@ -269,6 +325,12 @@ public class MainActivity extends Activity {
         dlgTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
         dlgTitle.setTypeface(Typeface.MONOSPACE);
         hdrRow.addView(dlgTitle);
+        TextView padHint = new TextView(this);
+        padHint.setText("   ·  D-Pad + [A]");
+        padHint.setTextColor(Color.rgb(126, 162, 186));
+        padHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+        padHint.setTypeface(Typeface.MONOSPACE);
+        hdrRow.addView(padHint);
         dlgCard.addView(hdrRow);
 
         dlgBody = new TextView(this);
@@ -282,10 +344,12 @@ public class MainActivity extends Activity {
             final int idx = i;
             Button b = new Button(this);
             b.setAllCaps(false);
+            b.setFocusable(false);
+            b.setFocusableInTouchMode(false);
             b.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
             b.setTextColor(Color.rgb(238, 246, 255));
             b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-            b.setBackgroundColor(BG_CHOICE);
+            b.setBackgroundColor(i == 0 ? BG_CHOICE_SEL : BG_CHOICE);
             b.setPadding(22, 8, 22, 8);
             b.setMinimumHeight(0);
             b.setOnClickListener(v -> runGlThenSync(() -> nativeChoose(idx)));
@@ -313,7 +377,7 @@ public class MainActivity extends Activity {
         endBody.setGravity(Gravity.CENTER);
         endBody.setLineSpacing(4.0f, 1.15f);
         endCard.addView(endBody);
-        Button replayBtn = makeChip("PLAY AGAIN", BG_ACTION);
+        Button replayBtn = makeChip("[A] PLAY AGAIN", BG_ACTION);
         replayBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
         replayBtn.setPadding(40, 14, 40, 14);
         replayBtn.setOnClickListener(v -> runGlThenSync(MainActivity::nativeReset));
@@ -354,12 +418,15 @@ public class MainActivity extends Activity {
         });
 
         setContentView(root);
+        glView.requestFocus();
         hideSystemUI();
     }
 
     private Button makeChip(String label, int bg) {
         Button b = new Button(this);
         b.setText(label);
+        b.setFocusable(false);
+        b.setFocusableInTouchMode(false);
         b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
         b.setTextColor(Color.WHITE);
         b.setBackgroundColor(bg);
@@ -376,6 +443,156 @@ public class MainActivity extends Activity {
             ic.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
             ic.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
         }
+    }
+
+    @Override
+    public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (event.getRepeatCount() > 0 &&
+            (keyCode == KeyEvent.KEYCODE_BUTTON_A || keyCode == KeyEvent.KEYCODE_BUTTON_B ||
+             keyCode == KeyEvent.KEYCODE_BUTTON_X || keyCode == KeyEvent.KEYCODE_BUTTON_Y ||
+             keyCode == KeyEvent.KEYCODE_BUTTON_L1 || keyCode == KeyEvent.KEYCODE_BUTTON_R1 ||
+             keyCode == KeyEvent.KEYCODE_BUTTON_START || keyCode == KeyEvent.KEYCODE_BUTTON_SELECT)) {
+            return true;
+        }
+        switch (keyCode) {
+            case KeyEvent.KEYCODE_DPAD_UP:
+                setPadDir(0, 1);
+                return true;
+            case KeyEvent.KEYCODE_DPAD_DOWN:
+                setPadDir(0, -1);
+                return true;
+            case KeyEvent.KEYCODE_DPAD_LEFT:
+                setPadDir(-1, 0);
+                return true;
+            case KeyEvent.KEYCODE_DPAD_RIGHT:
+                setPadDir(1, 0);
+                return true;
+            case KeyEvent.KEYCODE_BUTTON_A:
+            case KeyEvent.KEYCODE_ENTER:
+            case KeyEvent.KEYCODE_DPAD_CENTER:
+                runGlThenSync(MainActivity::nativePadConfirm);
+                return true;
+            case KeyEvent.KEYCODE_BUTTON_B:
+            case KeyEvent.KEYCODE_BACK:
+                if (nativeGetPhase() == 1) {
+                    runGlThenSync(MainActivity::nativePadCancel);
+                    return true;
+                }
+                return super.onKeyDown(keyCode, event);
+            case KeyEvent.KEYCODE_BUTTON_X:
+                runGlThenSync(MainActivity::nativeShift);
+                return true;
+            case KeyEvent.KEYCODE_BUTTON_Y:
+                runGlThenSync(MainActivity::nativeEndTurn);
+                return true;
+            case KeyEvent.KEYCODE_BUTTON_L1:
+                runGlThenSync(MainActivity::nativePadFocusUnit);
+                return true;
+            case KeyEvent.KEYCODE_BUTTON_R1:
+                runGlThenSync(MainActivity::nativePadNextEnemy);
+                return true;
+            case KeyEvent.KEYCODE_BUTTON_L2:
+                l2Held = true;
+                pushAnalog();
+                return true;
+            case KeyEvent.KEYCODE_BUTTON_R2:
+                r2Held = true;
+                pushAnalog();
+                return true;
+            case KeyEvent.KEYCODE_BUTTON_START:
+                runGlThenSync(() -> {
+                    int p = nativeGetPhase();
+                    if (p == 1) nativeEndTurn();
+                    else nativePadConfirm();
+                });
+                return true;
+            case KeyEvent.KEYCODE_BUTTON_SELECT: {
+                long now = SystemClock.uptimeMillis();
+                if (nativeGetPhase() == 2 || (now - lastSelectMs) < 1800L) {
+                    lastSelectMs = 0L;
+                    localNotice = null;
+                    runGlThenSync(MainActivity::nativeReset);
+                } else {
+                    lastSelectMs = now;
+                    localNotice = "Press Select again to restart Act I";
+                    localNoticeUntilMs = now + 1800L;
+                    syncUi();
+                }
+                return true;
+            }
+            default:
+                return super.onKeyDown(keyCode, event);
+        }
+    }
+
+    @Override
+    public boolean onKeyUp(int keyCode, KeyEvent event) {
+        switch (keyCode) {
+            case KeyEvent.KEYCODE_DPAD_UP:
+            case KeyEvent.KEYCODE_DPAD_DOWN:
+            case KeyEvent.KEYCODE_DPAD_LEFT:
+            case KeyEvent.KEYCODE_DPAD_RIGHT:
+                setPadDir(0, 0);
+                return true;
+            case KeyEvent.KEYCODE_BUTTON_L2:
+                l2Held = false;
+                pushAnalog();
+                return true;
+            case KeyEvent.KEYCODE_BUTTON_R2:
+                r2Held = false;
+                pushAnalog();
+                return true;
+            default:
+                return super.onKeyUp(keyCode, event);
+        }
+    }
+
+    private static float dz(float v, float thresh) {
+        if (Math.abs(v) < thresh) return 0.0f;
+        return v;
+    }
+
+    @Override
+    public boolean onGenericMotionEvent(MotionEvent ev) {
+        int src = ev.getSource();
+        if ((src & InputDevice.SOURCE_JOYSTICK) != InputDevice.SOURCE_JOYSTICK &&
+            (src & InputDevice.SOURCE_DPAD) != InputDevice.SOURCE_DPAD &&
+            (src & InputDevice.SOURCE_GAMEPAD) != InputDevice.SOURCE_GAMEPAD) {
+            return super.onGenericMotionEvent(ev);
+        }
+        if (ev.getAction() == MotionEvent.ACTION_MOVE) {
+            float hatX = ev.getAxisValue(MotionEvent.AXIS_HAT_X);
+            float hatY = ev.getAxisValue(MotionEvent.AXIS_HAT_Y);
+            float lx = ev.getAxisValue(MotionEvent.AXIS_X);
+            float ly = ev.getAxisValue(MotionEvent.AXIS_Y);
+
+            int dx = 0, dy = 0;
+            if (Math.abs(hatX) > 0.5f || Math.abs(hatY) > 0.5f) {
+                dx = hatX > 0.5f ? 1 : (hatX < -0.5f ? -1 : 0);
+                dy = hatY > 0.5f ? -1 : (hatY < -0.5f ? 1 : 0);
+            } else if (Math.abs(lx) > 0.42f || Math.abs(ly) > 0.42f) {
+                if (Math.abs(lx) >= Math.abs(ly)) dx = lx > 0f ? 1 : -1;
+                else dy = ly > 0f ? -1 : 1;
+            }
+            setPadDir(dx, dy);
+
+            float rx = ev.getAxisValue(MotionEvent.AXIS_Z);
+            float ry = ev.getAxisValue(MotionEvent.AXIS_RZ);
+            if (Math.abs(rx) < 0.01f && Math.abs(ry) < 0.01f) {
+                rx = ev.getAxisValue(MotionEvent.AXIS_RX);
+                ry = ev.getAxisValue(MotionEvent.AXIS_RY);
+            }
+            stickRx = dz(rx, 0.16f);
+            stickRy = dz(ry, 0.16f);
+
+            float lt = Math.max(ev.getAxisValue(MotionEvent.AXIS_LTRIGGER), ev.getAxisValue(MotionEvent.AXIS_BRAKE));
+            float rt = Math.max(ev.getAxisValue(MotionEvent.AXIS_RTRIGGER), ev.getAxisValue(MotionEvent.AXIS_GAS));
+            trigLt = lt > 0.08f ? lt : 0.0f;
+            trigRt = rt > 0.08f ? rt : 0.0f;
+            pushAnalog();
+            return true;
+        }
+        return super.onGenericMotionEvent(ev);
     }
 
     @Override
@@ -477,12 +694,18 @@ public class MainActivity extends Activity {
         hideSystemUI();
         requestMaxRefreshRate();
         glView.onResume();
+        glView.requestFocus();
         applySurfaceFrameRate();
         uiHandler.post(uiTick);
     }
 
     @Override protected void onPause() {
         uiHandler.removeCallbacks(uiTick);
+        uiHandler.removeCallbacks(padRepeat);
+        heldDx = heldDy = 0;
+        stickRx = stickRy = trigLt = trigRt = 0.0f;
+        l2Held = r2Held = false;
+        pushAnalog();
         glView.onPause();
         super.onPause();
     }

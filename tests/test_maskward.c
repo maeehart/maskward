@@ -133,10 +133,54 @@ static void test_extraction_victory_and_overlay(void) {
     mw_game_destroy(&g);
 }
 
+static void test_gamepad_controls(void) {
+    MwGame g;
+    int32_t ox, oy;
+    assert(mw_game_init(&g, 16.0f / 9.0f, 321u));
+    assert(g.phase == MW_PHASE_DIALOGUE && g.dlg_cursor == 0u);
+    mw_game_dlg_move(&g, -1); /* wrap 0 -> 2 (OBSERVE) */
+    assert(g.dlg_cursor == 2u);
+    assert(mw_game_cursor_confirm(&g)); /* Node 1 -> BOLT_LOOSE */
+    mw_game_dlg_move(&g, 1); /* 0 -> 1 (CIPHER_TAKEN) */
+    assert(g.dlg_cursor == 1u);
+    assert(mw_game_cursor_confirm(&g)); /* Node 2 -> CIPHER_TAKEN */
+    assert(mw_game_cursor_confirm(&g)); /* Node 3 -> DEFIANT_OATH */
+    assert(g.phase == MW_PHASE_COMBAT);
+
+    ox = (int32_t)g.world.px[g.oran_id];
+    oy = (int32_t)g.world.py[g.oran_id];
+    mw_game_cursor_move(&g, 1, 0); /* step East along screen right (+X) */
+    assert(g.cursor_active == 1);
+    assert(g.cursor_tx == ox + 1 && g.cursor_ty == oy);
+    assert(mw_game_cursor_confirm(&g)); /* move to previewed tile */
+    assert((int32_t)g.world.px[g.oran_id] == ox + 1);
+
+    /* Cycle enemy target & cancel back to active unit */
+    mw_game_cursor_next_enemy(&g);
+    assert(g.selected_enemy != UINT32_MAX);
+    mw_game_cursor_cancel(&g);
+    assert(g.selected_enemy == UINT32_MAX);
+    assert(g.cursor_tx == (int32_t)g.world.px[g.oran_id]);
+
+    /* Verify reticle appears in overlay */
+    {
+        MK_Instance ov[128];
+        uint32_t n = mw_game_build_overlay(&g, ov, 128u);
+        int found = 0;
+        for (uint32_t i = 0u; i < n; ++i) {
+            if (ov[i].entity_id == 0xFFFF0090u) found = 1;
+        }
+        assert(found == 1);
+    }
+
+    mw_game_destroy(&g);
+}
+
 int main(void) {
     test_story_branches_and_connectivity();
     test_mimic_disguise_and_tide();
     test_extraction_victory_and_overlay();
-    printf("ALL MASKWARD TESTS PASSED (dialogue branches, A* extraction path, Mimic Shift, rising tide, overlay)\n");
+    test_gamepad_controls();
+    printf("ALL MASKWARD TESTS PASSED (dialogue branches, A* extraction path, Mimic Shift, rising tide, overlay, gamepad)\n");
     return 0;
 }

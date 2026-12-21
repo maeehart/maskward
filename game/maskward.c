@@ -314,6 +314,11 @@ static void rebuild_world_for_phase(MwGame *g, int combat_mode) {
     g->selected_enemy   = UINT32_MAX;
     g->goal_tx          = -1;
     g->goal_ty          = -1;
+    g->cursor_active    = 0;
+    g->cursor_tx        = (int32_t)(MW_MAP_W / 2u);
+    g->cursor_ty        = (int32_t)(MW_MAP_H / 2u);
+    g->dlg_cursor       = 0u;
+    g->pad_enemy_cycle  = 0;
     g->enemies_killed   = 0u;
     g->turns_taken      = 0u;
     g->outcome          = MW_OUTCOME_NONE;
@@ -323,12 +328,18 @@ static void rebuild_world_for_phase(MwGame *g, int combat_mode) {
 
     if (combat_mode) {
         uint32_t extra_ap = 0u;
+        uint32_t act;
         if (g->oran_id != UINT32_MAX && (g->story.flags & MW_FLAG_BOLT_LOOSE)) {
             extra_ap = 2u;
         }
         mk_tactical_start(&g->world, g->rng_seed);
         if (extra_ap > 0u && g->oran_id != UINT32_MAX) {
             g->world.cold[g->oran_id].ap = g->world.cold[g->oran_id].max_ap + (float)extra_ap;
+        }
+        act = mk_tactical_active_unit(&g->world);
+        if (act != UINT32_MAX) {
+            g->cursor_tx = (int32_t)g->world.px[act];
+            g->cursor_ty = (int32_t)g->world.py[act];
         }
         g->phase = MW_PHASE_COMBAT;
         g->world.cam.yaw      = -1.52f;
@@ -388,16 +399,26 @@ int mw_game_choose_dialogue(MwGame *g, uint32_t choice_idx) {
     const char *fb = NULL;
     if (!g || g->phase != MW_PHASE_DIALOGUE) return 0;
     if (!mw_story_choose(&g->story, choice_idx, &fb)) return 0;
+    g->dlg_cursor = 0u;
     if (fb) set_log(g, fb);
     if (mw_story_is_complete(&g->story)) {
         rebuild_world_for_phase(g, 1);
         if (g->disguised_turns > 0u) {
             set_log(g, "Escape! Mimic veil active — reach the emerald skiff pad!");
         } else {
-            set_log(g, "Escape! Two-tap to move/attack, reach the emerald skiff pad!");
+            set_log(g, "Escape! D-Pad/tap to move & fire, reach the skiff pad!");
         }
     }
     return 1;
+}
+
+void mw_game_dlg_move(MwGame *g, int32_t dir) {
+    int32_t next;
+    if (!g || g->phase != MW_PHASE_DIALOGUE || dir == 0) return;
+    next = (int32_t)g->dlg_cursor + (dir > 0 ? 1 : -1);
+    if (next < 0) next = 2;
+    else if (next > 2) next = 0;
+    g->dlg_cursor = (uint32_t)next;
 }
 
 static uint32_t count_alive_enemies(const MwGame *g) {
@@ -482,10 +503,220 @@ static void spawn_tracer(MK_World *w, uint32_t a, uint32_t b) {
     }
 }
 
+static int perform_attack(MwGame *g, uint32_t act, uint32_t eid) {
+    int res = mk_tactical_attack(&g->world, act, eid);
+    g->selected_enemy = UINT32_MAX;
+    g->goal_tx = g->goal_ty = -1;
+    if (res != 0) {
+        spawn_tracer(&g->world, act, eid);
+        if (act == g->oran_id && g->disguised_turns > 0u) {
+            g->disguised_turns = 0u;
+            update_entity_tints(g);
+        }
+        if (res == 2) {
+            g->enemies_killed++;
+            set_log(g, (eid == g->kess_id) ? "Warden Kess falls into the brine!"
+                                            : "Guard neutralized!");
+        } else if (res == 1) {
+            char b[96];
+            snprintf(b, sizeof(b), "%s hits target (%.0f HP left).",
+                     (act == g->oran_id) ? "Oran" : "Tarek", g->world.hp[eid]);
+            set_log(g, b);
+        } else {
+            set_log(g, "Shot sparks off wet stone — MISS!");
+        }
+        check_end_conditions(g);
+        return 1;
+    }
+    set_log(g, "Cannot fire (low AP, range, or blocked LoS).");
+    return 0;
+}
+
+static int perform_move(MwGame *g, uint32_t act, int32_t tx, int32_t ty) {
+    if (mk_tactical_move(&g->world, act, tx, ty)) {
+        g->goal_tx = g->goal_ty = -1;
+        if (g->cursor_active) {
+            g->cursor_tx = tx;
+            g->cursor_ty = ty;
+        }
+        if (mw_game_is_extraction_tile(tx, ty) && act == g->oran_id) {
+            set_log(g, "Oran reaches the extraction skiff pad!");
+        } else {
+            set_log(g, mw_game_is_basin_tile(tx, ty)
+                           ? "Wading through flooded salt water (2x AP cost)."
+                           : "Repositioned.");
+        }
+        check_end_conditions(g);
+        return 1;
+    }
+    set_log(g, "Cannot move there (blocked or low AP).");
+    return 0;
+}
+
+static void preview_enemy_shot(MwGame *g, uint32_t act, uint32_t eid, const char *verb) {
+    MK_ShotPreview pv;
+    memset(&pv, 0, sizeof(pv));
+    g->selected_enemy = eid;
+    g->goal_tx = g->goal_ty = -1;
+    if (mk_calc_shot_preview(&g->world, act, eid, &pv)) {
+        char b[128];
+        snprintf(b, sizeof(b), "%s: %.0f%% hit · %.0f dmg · %s%s",
+                 verb, pv.hit_chance * 100.0f, pv.expected_dmg,
+                 pv.flanked ? "FLANK" : (pv.cover_tier == 2 ? "HIGH COV" : (pv.cover_tier == 1 ? "LOW COV" : "OPEN")),
+                 pv.high_ground > 0 ? " +HG" : (pv.high_ground < 0 ? " -HG" : ""));
+        set_log(g, b);
+    } else {
+        set_log(g, !pv.has_los ? "No line of sight." : "Target out of range.");
+    }
+}
+
+static void preview_cursor_tile(MwGame *g) {
+    uint32_t act = mk_tactical_active_unit(&g->world);
+    uint32_t eid;
+    if (act == UINT32_MAX || g->world.team[act] != MK_TEAM_SQUAD) return;
+    eid = find_enemy_near(&g->world, (float)g->cursor_tx + 0.5f, (float)g->cursor_ty + 0.5f, 0.72f);
+    if (eid != UINT32_MAX) {
+        preview_enemy_shot(g, act, eid, "[A] Fire");
+        return;
+    }
+    g->selected_enemy = UINT32_MAX;
+    if (g->cursor_tx == (int32_t)g->world.px[act] && g->cursor_ty == (int32_t)g->world.py[act]) {
+        g->goal_tx = g->goal_ty = -1;
+        set_log(g, "D-Pad aim · A move/fire · RB target · X Shift · Y End Turn");
+        return;
+    }
+    {
+        int32_t path_xy[128];
+        float cost = 0.0f;
+        uint32_t steps = mk_find_path(&g->world, (int32_t)g->world.px[act], (int32_t)g->world.py[act],
+                                      g->cursor_tx, g->cursor_ty, path_xy, 64u, &cost);
+        if (steps > 0u) {
+            char b[128];
+            g->goal_tx = g->cursor_tx;
+            g->goal_ty = g->cursor_ty;
+            snprintf(b, sizeof(b), "[A] Move: %ut (%.1f AP)%s%s",
+                     steps, cost,
+                     cost <= g->world.cold[act].ap + 1e-4f ? "" : " [LOW AP]",
+                     mw_game_is_extraction_tile(g->cursor_tx, g->cursor_ty) ? " · SKIFF PAD" : "");
+            set_log(g, b);
+        } else {
+            g->goal_tx = g->goal_ty = -1;
+            set_log(g, "Blocked tile.");
+        }
+    }
+}
+
+static void pan_cam_to_tile(MwGame *g, int32_t tx, int32_t ty) {
+    g->cam_goal[0] = (float)tx + 0.5f;
+    g->cam_goal[1] = (float)ty + 0.5f;
+    g->cam_goal[2] = mk_sample_ground_z(&g->world, g->cam_goal[0], g->cam_goal[1]) + 0.35f;
+    g->follow_cam_dirty = 1;
+}
+
+void mw_game_cursor_move(MwGame *g, int32_t sx, int32_t sy) {
+    int32_t dx = 0, dy = 0;
+    float vx, vy;
+    if (!g || g->phase != MW_PHASE_COMBAT || (sx == 0 && sy == 0)) return;
+    if (!g->cursor_active) {
+        uint32_t act = mk_tactical_active_unit(&g->world);
+        g->cursor_active = 1;
+        if (act != UINT32_MAX) {
+            g->cursor_tx = (int32_t)g->world.px[act];
+            g->cursor_ty = (int32_t)g->world.py[act];
+        }
+    }
+    /* Camera-relative cardinal step snapped to dominant horizontal/vertical world axis */
+    vx = (float)sx * g->world.cam.right[0] + (float)sy * g->world.cam.forward[0];
+    vy = (float)sx * g->world.cam.right[1] + (float)sy * g->world.cam.forward[1];
+    if (fabsf(vx) >= fabsf(vy)) dx = (vx >= 0.0f) ? 1 : -1;
+    else                        dy = (vy >= 0.0f) ? 1 : -1;
+
+    g->cursor_tx += dx;
+    g->cursor_ty += dy;
+    if (g->cursor_tx < 0) g->cursor_tx = 0;
+    if (g->cursor_tx >= (int32_t)MW_MAP_W) g->cursor_tx = (int32_t)MW_MAP_W - 1;
+    if (g->cursor_ty < 0) g->cursor_ty = 0;
+    if (g->cursor_ty >= (int32_t)MW_MAP_H) g->cursor_ty = (int32_t)MW_MAP_H - 1;
+
+    preview_cursor_tile(g);
+    if (fabsf((float)g->cursor_tx + 0.5f - g->world.cam.target[0]) > 5.5f ||
+        fabsf((float)g->cursor_ty + 0.5f - g->world.cam.target[1]) > 3.5f) {
+        pan_cam_to_tile(g, g->cursor_tx, g->cursor_ty);
+    }
+}
+
+int mw_game_cursor_confirm(MwGame *g) {
+    uint32_t act, eid;
+    if (!g) return 0;
+    if (g->phase == MW_PHASE_DIALOGUE) {
+        return mw_game_choose_dialogue(g, g->dlg_cursor);
+    }
+    if (g->phase == MW_PHASE_ENDED) {
+        mw_game_reset(g, g->rng_seed);
+        return 1;
+    }
+    act = mk_tactical_active_unit(&g->world);
+    if (act == UINT32_MAX || g->world.team[act] != MK_TEAM_SQUAD) return 0;
+    if (!g->cursor_active) {
+        mw_game_cursor_focus_unit(g);
+        return 1;
+    }
+    eid = find_enemy_near(&g->world, (float)g->cursor_tx + 0.5f, (float)g->cursor_ty + 0.5f, 0.72f);
+    if (eid != UINT32_MAX) {
+        return perform_attack(g, act, eid);
+    }
+    if (g->cursor_tx == (int32_t)g->world.px[act] && g->cursor_ty == (int32_t)g->world.py[act]) {
+        set_log(g, "Move cursor with D-Pad, RB cycles enemies, Y ends turn.");
+        return 0;
+    }
+    return perform_move(g, act, g->cursor_tx, g->cursor_ty);
+}
+
+void mw_game_cursor_focus_unit(MwGame *g) {
+    uint32_t act;
+    if (!g || g->phase != MW_PHASE_COMBAT) return;
+    act = mk_tactical_active_unit(&g->world);
+    if (act == UINT32_MAX) return;
+    g->cursor_active  = 1;
+    g->cursor_tx      = (int32_t)g->world.px[act];
+    g->cursor_ty      = (int32_t)g->world.py[act];
+    g->selected_enemy = UINT32_MAX;
+    g->goal_tx = g->goal_ty = -1;
+    pan_cam_to_tile(g, g->cursor_tx, g->cursor_ty);
+    set_log(g, "D-Pad aim · A move/fire · RB target · X Shift · Y End Turn");
+}
+
+void mw_game_cursor_cancel(MwGame *g) {
+    if (!g || g->phase != MW_PHASE_COMBAT) return;
+    mw_game_cursor_focus_unit(g);
+}
+
+void mw_game_cursor_next_enemy(MwGame *g) {
+    uint32_t enemies[MW_MAX_ENTITIES];
+    uint32_t n = 0u, pick;
+    uint32_t act;
+    if (!g || g->phase != MW_PHASE_COMBAT) return;
+    act = mk_tactical_active_unit(&g->world);
+    if (act == UINT32_MAX) return;
+    for (uint32_t i = 0u; i < g->world.entity_count && n < MW_MAX_ENTITIES; ++i) {
+        if (g->world.team[i] == MK_TEAM_ENEMY && (g->world.flags[i] & MK_ENT_ALIVE)) {
+            enemies[n++] = i;
+        }
+    }
+    if (n == 0u) return;
+    pick = enemies[(uint32_t)(g->pad_enemy_cycle++) % n];
+    g->cursor_active = 1;
+    g->cursor_tx = (int32_t)g->world.px[pick];
+    g->cursor_ty = (int32_t)g->world.py[pick];
+    preview_enemy_shot(g, act, pick, "[A] Fire");
+    pan_cam_to_tile(g, g->cursor_tx, g->cursor_ty);
+}
+
 int mw_game_tap_world(MwGame *g, float nx, float ny) {
     float wp[3];
     uint32_t act, eid;
     if (!g || g->phase != MW_PHASE_COMBAT) return 0;
+    g->cursor_active = 0;
     act = mk_tactical_active_unit(&g->world);
     if (act == UINT32_MAX || g->world.team[act] != MK_TEAM_SQUAD) return 0;
     if (!pick_world_ray(&g->world, nx, ny, wp)) return 0;
@@ -493,49 +724,9 @@ int mw_game_tap_world(MwGame *g, float nx, float ny) {
     eid = find_enemy_near(&g->world, wp[0], wp[1], 1.15f);
     if (eid != UINT32_MAX) {
         if (g->selected_enemy == eid) {
-            int res = mk_tactical_attack(&g->world, act, eid);
-            g->selected_enemy = UINT32_MAX;
-            g->goal_tx = g->goal_ty = -1;
-            if (res != 0) {
-                spawn_tracer(&g->world, act, eid);
-                if (act == g->oran_id && g->disguised_turns > 0u) {
-                    g->disguised_turns = 0u;
-                    update_entity_tints(g);
-                }
-                if (res == 2) {
-                    g->enemies_killed++;
-                    set_log(g, (eid == g->kess_id) ? "Warden Kess falls into the brine!"
-                                                    : "Guard neutralized!");
-                } else if (res == 1) {
-                    char b[96];
-                    snprintf(b, sizeof(b), "%s hits target (%.0f HP left).",
-                             (act == g->oran_id) ? "Oran" : "Tarek", g->world.hp[eid]);
-                    set_log(g, b);
-                } else {
-                    set_log(g, "Shot sparks off wet stone — MISS!");
-                }
-                check_end_conditions(g);
-                return 1;
-            }
-            set_log(g, "Cannot fire (low AP, range, or blocked LoS).");
-            return 0;
+            return perform_attack(g, act, eid);
         }
-        g->selected_enemy = eid;
-        g->goal_tx = g->goal_ty = -1;
-        {
-            MK_ShotPreview pv;
-            memset(&pv, 0, sizeof(pv));
-            if (mk_calc_shot_preview(&g->world, act, eid, &pv)) {
-                char b[128];
-                snprintf(b, sizeof(b), "Tap again to fire: %.0f%% hit · %.0f dmg · %s%s",
-                         pv.hit_chance * 100.0f, pv.expected_dmg,
-                         pv.flanked ? "FLANK" : (pv.cover_tier == 2 ? "HIGH COV" : (pv.cover_tier == 1 ? "LOW COV" : "OPEN")),
-                         pv.high_ground > 0 ? " +HG" : (pv.high_ground < 0 ? " -HG" : ""));
-                set_log(g, b);
-            } else {
-                set_log(g, !pv.has_los ? "No line of sight." : "Target out of range.");
-            }
-        }
+        preview_enemy_shot(g, act, eid, "Tap again to fire");
         return 1;
     }
 
@@ -545,20 +736,7 @@ int mw_game_tap_world(MwGame *g, float nx, float ny) {
         if (tx < 0 || ty < 0 || (uint32_t)tx >= MW_MAP_W || (uint32_t)ty >= MW_MAP_H) return 0;
         g->selected_enemy = UINT32_MAX;
         if (g->goal_tx == tx && g->goal_ty == ty) {
-            if (mk_tactical_move(&g->world, act, tx, ty)) {
-                g->goal_tx = g->goal_ty = -1;
-                if (mw_game_is_extraction_tile(tx, ty) && act == g->oran_id) {
-                    set_log(g, "Oran reaches the extraction skiff pad!");
-                } else {
-                    set_log(g, mw_game_is_basin_tile(tx, ty)
-                                   ? "Wading through flooded salt water (2x AP cost)."
-                                   : "Repositioned.");
-                }
-                check_end_conditions(g);
-                return 1;
-            }
-            set_log(g, "Cannot move there (blocked or low AP).");
-            return 0;
+            return perform_move(g, act, tx, ty);
         }
         {
             int32_t path_xy[128];
@@ -707,6 +885,13 @@ int mw_game_end_turn(MwGame *g) {
                      g->world.tactical.round_index, ai_acts, ai_acts == 1u ? "" : "s");
             set_log(g, b);
         }
+        if (g->cursor_active) {
+            uint32_t na = mk_tactical_active_unit(&g->world);
+            if (na != UINT32_MAX) {
+                g->cursor_tx = (int32_t)g->world.px[na];
+                g->cursor_ty = (int32_t)g->world.py[na];
+            }
+        }
         set_cam_follow_active(g);
     }
     return 1;
@@ -792,6 +977,15 @@ uint32_t mw_game_build_overlay(MwGame *g, MK_Instance *out, uint32_t max_out) {
                            g->world.py[g->oran_id] + sinf(a) * 0.55f,
                            g->world.pz[g->oran_id], 1.75f, 0.45f, 0xFFF8D860u, 0xFFFF0020u + k);
             }
+        }
+        /* Gamepad 3D tile cursor reticle */
+        if (g->cursor_active) {
+            float cx = (float)g->cursor_tx + 0.5f;
+            float cy = (float)g->cursor_ty + 0.5f;
+            float cz = mk_sample_ground_z(&g->world, cx, cy);
+            uint32_t ccol = (g->selected_enemy != UINT32_MAX) ? 0xFF5566FFu
+                          : (mw_game_is_extraction_tile(g->cursor_tx, g->cursor_ty) ? 0xFF88FF66u : 0xFFFAFAFFu);
+            add_marker(out, &cnt, max_out, cx, cy, cz, 0.90f + bob, 0.95f, ccol, 0xFFFF0090u);
         }
         /* Target reticle */
         if (g->selected_enemy != UINT32_MAX && g->selected_enemy < g->world.entity_count &&

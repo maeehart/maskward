@@ -52,10 +52,15 @@ typedef struct MwGame {
     uint32_t     tide_level;
     uint32_t     last_surge_round;
 
-    /* UI selection & two-tap preview state */
+    /* UI selection & two-tap / gamepad cursor state */
     uint32_t     selected_enemy;
     int32_t      goal_tx;
     int32_t      goal_ty;
+    int          cursor_active;
+    int32_t      cursor_tx;
+    int32_t      cursor_ty;
+    uint32_t     dlg_cursor;
+    int          pad_enemy_cycle;
 
     /* Per-tile color palette & per-entity tint arrays (pushed to renderer when dirty) */
     uint32_t     tile_colors[MW_MAP_W * MW_MAP_H];
@@ -79,9 +84,15 @@ void     mw_game_reset(MwGame *g, uint32_t seed);
 
 /* Story progression (valid in MW_PHASE_DIALOGUE) */
 int      mw_game_choose_dialogue(MwGame *g, uint32_t choice_idx);
+void     mw_game_dlg_move(MwGame *g, int32_t dir);
 
 /* Combat actions (valid in MW_PHASE_COMBAT) */
 int      mw_game_tap_world(MwGame *g, float nx, float ny);
+void     mw_game_cursor_move(MwGame *g, int32_t sx, int32_t sy);
+int      mw_game_cursor_confirm(MwGame *g);
+void     mw_game_cursor_cancel(MwGame *g);
+void     mw_game_cursor_focus_unit(MwGame *g);
+void     mw_game_cursor_next_enemy(MwGame *g);
 int      mw_game_activate_shift(MwGame *g);
 int      mw_game_end_turn(MwGame *g);
 void     mw_game_recenter_cam(MwGame *g);

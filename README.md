@@ -52,6 +52,22 @@ maskward/
 └── docs/           # verified phone screenshots
 ```
 
+## Backbone One / Gamepad Controls
+
+Full controller playability from Dialogue → Combat → Aftermath (zero touch required):
+
+| Input | Dialogue | Combat | Ending |
+|---|---|---|---|
+| **D-Pad / Left Stick** | Move highlighted choice (`▶`) | Move camera-relative 3D tile cursor (auto-previews path / shot%) | — |
+| **A / Start** | Confirm choice | Move to tile / Fire at enemy (`Start` ends turn in combat) | Play Again |
+| **B / Back** | Back | Snap cursor to active unit & clear preview | — |
+| **X** | — | Activate **SHIFT** (Mimic Disguise) | — |
+| **Y** | — | End Turn | — |
+| **LB / RB** | — | Focus active unit / Cycle enemy targets with shot% preview | — |
+| **Right Stick** | Orbit camera (120 Hz) | Orbit camera (120 Hz) | — |
+| **LT / RT** | Zoom out / in | Zoom out / in | — |
+| **Select (×2)** | Restart Act I | Restart Act I (double-press protection) | Play Again |
+
 ## Build & Test
 
 ```bash
@@ -64,9 +80,9 @@ make apk
 
 ### Verified Test Results (v0.1)
 
-- **Host C99 unit tests:** `ALL MASKWARD TESTS PASSED` (dialogue branches, A\* extraction path, Mimic Shift disguise, rising tide surge, overlay markers).
+- **Host C99 unit tests:** `ALL MASKWARD TESTS PASSED` (dialogue branches, A\* extraction path, Mimic Shift disguise, rising tide surge, overlay markers, gamepad controls).
 - **Headless Mesa `llvmpipe` (`960×540`):** `SHOT dialogue | draws=4 tris=4872 err=0x0`, `SHOT combat | draws=4 tris=4872 err=0x0`.
-- **Android hardware (Mali-G57 MC2, `2388×1080`):** Cold launch `401 ms`, `117–120 fps`, verified interactive choice progression (`0x1 -> 0x11 -> 0x51`), two-tap A\* preview + basin move (`4t, 9.7 AP`), Mimic bluff (`Guards fooled by your borrowed face`), zero crashes/GL errors.
+- **Android hardware (Mali-G57 MC2, `2388×1080`):** Cold launch `228 ms`, `117–120 fps`, zero crashes/GL errors; verified full touch flow and full gamepad keyevent flow (`DPAD_DOWN`, `BUTTON_A`, `DPAD_RIGHT`, `BUTTON_X`, `BUTTON_R1`, `BUTTON_L1`, `BUTTON_Y`). Latest build: `151K` `libmaskward.so`, `177K` `maskward-debug.apk`.
 
 ## License
 
