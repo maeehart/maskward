@@ -10,18 +10,19 @@
 extern "C" {
 #endif
 
-#define MW_MAP_W        24u
-#define MW_MAP_H        16u
-#define MW_MAX_ENTITIES 64u
-#define MW_MAX_INST     256u
-#define MW_MAX_LABELS   16u
-#define MW_RGBA(r,g,b)  (0xFF000000u | ((uint32_t)(b) << 16) | ((uint32_t)(g) << 8) | (uint32_t)(r))
+#define MW_MAP_W         24u
+#define MW_MAP_H         16u
+#define MW_MAX_ENTITIES  64u
+#define MW_MAX_INST      256u
+#define MW_MAX_LABELS    16u
+#define MW_SHIFT_AP_COST 3.0f
+#define MW_SHIFT_HP_COST 6.0f
+#define MW_RGBA(r,g,b)   (0xFF000000u | ((uint32_t)(b) << 16) | ((uint32_t)(g) << 8) | (uint32_t)(r))
 
 typedef enum MwPhase {
-    MW_PHASE_INTRO    = 0,
-    MW_PHASE_DIALOGUE = 1,
-    MW_PHASE_COMBAT   = 2,
-    MW_PHASE_ENDED    = 3
+    MW_PHASE_STORY  = 0, /* Preludes, title card, narration bridges, choices & outcomes */
+    MW_PHASE_COMBAT = 1,
+    MW_PHASE_ENDED  = 2
 } MwPhase;
 
 typedef enum MwOutcome {
@@ -30,9 +31,6 @@ typedef enum MwOutcome {
     MW_OUTCOME_CLEARED   = 2,
     MW_OUTCOME_CAPTURED  = 3
 } MwOutcome;
-
-#define MW_SHIFT_AP_COST 3.0f
-#define MW_SHIFT_HP_COST 6.0f
 
 typedef enum MwLabelKind {
     MW_LBL_ORAN     = 0,
@@ -45,12 +43,12 @@ typedef enum MwLabelKind {
 } MwLabelKind;
 
 typedef struct MwLabel {
-    float       sx;       /* Normalized screen X [0..1] */
-    float       sy;       /* Normalized screen Y [0..1], 0=top */
-    float       hp_frac;  /* [0..1] or <0 for non-unit signifiers */
-    uint8_t     kind;     /* MwLabelKind */
-    uint8_t     is_active;
-    char        text[28];
+    float   sx;
+    float   sy;
+    float   hp_frac;
+    uint8_t kind;
+    uint8_t is_active;
+    char    text[28];
 } MwLabel;
 
 typedef struct MwGame {
@@ -90,7 +88,7 @@ typedef struct MwGame {
     int          pad_enemy_cycle;
     int          show_help;
 
-    /* Per-tile color palette & per-entity tint arrays (pushed to renderer when dirty) */
+    /* Per-tile color palette & per-entity tint arrays */
     uint32_t     tile_colors[MW_MAP_W * MW_MAP_H];
     int          tile_colors_dirty;
     uint32_t     entity_tints[MW_MAX_ENTITIES];
@@ -98,10 +96,10 @@ typedef struct MwGame {
 
     /* Telemetry / HUD / event banner */
     float        sim_time;
+    float        breach_flash; /* >0 flashes crimson north alarm light */
     uint32_t     turns_taken;
     uint32_t     rng_seed;
     char         event_log[160];
-    char         last_consequence[160];
     char         hud_line[192];
     int          follow_cam_dirty;
     float        cam_goal[3];
@@ -111,13 +109,14 @@ int      mw_game_init(MwGame *g, float aspect, uint32_t seed);
 void     mw_game_destroy(MwGame *g);
 void     mw_game_reset(MwGame *g, uint32_t seed);
 
-/* Intro / Story progression */
-int      mw_game_begin_story(MwGame *g);
+/* Cinematic story progression */
+int      mw_game_advance_story(MwGame *g);
+void     mw_game_skip_prelude(MwGame *g);
 int      mw_game_choose_dialogue(MwGame *g, uint32_t choice_idx);
 void     mw_game_dlg_move(MwGame *g, int32_t dir);
 void     mw_game_toggle_help(MwGame *g);
 
-/* Combat actions (valid in MW_PHASE_COMBAT) */
+/* Combat actions */
 int      mw_game_tap_world(MwGame *g, float nx, float ny);
 void     mw_game_cursor_move(MwGame *g, int32_t sx, int32_t sy);
 int      mw_game_cursor_confirm(MwGame *g);
@@ -135,7 +134,6 @@ uint32_t mw_game_build_labels(const MwGame *g, MwLabel *out, uint32_t max_out);
 int      mw_game_is_extraction_tile(int32_t tx, int32_t ty);
 int      mw_game_is_basin_tile(int32_t tx, int32_t ty);
 
-/* Summary strings for UI */
 const char *mw_game_build_hud_text(MwGame *g, char *buf, uint32_t buf_sz);
 const char *mw_game_outcome_title(MwOutcome o);
 

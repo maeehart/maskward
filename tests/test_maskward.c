@@ -13,24 +13,52 @@ static int count_team_alive(const MwGame *g, uint8_t team) {
     return n;
 }
 
+static void advance_to_choice_1(MwGame *g) {
+    MwLabel lbls[MW_MAX_LABELS];
+    /* Beat 0..3 are full-screen Preludes + Title Card: spotless screen (0 labels) */
+    assert(g->phase == MW_PHASE_STORY && g->story.beat_index == 0u);
+    assert(mw_story_is_fullscreen(&g->story) == 1);
+    assert(mw_game_build_labels(g, lbls, MW_MAX_LABELS) == 0u);
+    assert(mw_game_advance_story(g)); /* -> 1 */
+    assert(mw_game_advance_story(g)); /* -> 2 */
+    assert(mw_game_advance_story(g)); /* -> 3 (Title) */
+    assert(mw_story_is_fullscreen(&g->story) == 1);
+    assert(mw_game_build_labels(g, lbls, MW_MAX_LABELS) == 0u);
+    assert(mw_game_advance_story(g)); /* -> 4 (Narration: Bootsteps on Iron) */
+    assert(mw_story_is_fullscreen(&g->story) == 0);
+    assert(mw_game_build_labels(g, lbls, MW_MAX_LABELS) == 0u);
+    assert(mw_game_advance_story(g)); /* -> 5 (Choice 1: Warden Kess) */
+    assert(mw_game_build_labels(g, lbls, MW_MAX_LABELS) >= 3u);
+}
+
 static void test_solo_start_and_losing_tarek(void) {
     MwGame g;
     MwLabel lbls[MW_MAX_LABELS];
     char buf[256];
     assert(mw_game_init(&g, 16.0f / 9.0f, 12345u));
-    /* Starts completely SOLO in Intro & Choice 1 */
-    assert(g.phase == MW_PHASE_INTRO);
+    /* Starts completely SOLO through Prologue, Title, Narration & Choice 1 */
     assert(count_team_alive(&g, MK_TEAM_SQUAD) == 1);
     assert(g.tarek_id == UINT32_MAX && g.maren_id == UINT32_MAX);
-    assert(mw_game_build_labels(&g, lbls, MW_MAX_LABELS) >= 3u);
+    advance_to_choice_1(&g);
 
-    assert(mw_game_begin_story(&g));
-    assert(mw_game_choose_dialogue(&g, 1u)); /* CHALLENGE Kess -> exposed (-10 HP), early flood R2 */
-    /* Choice 2 preview reveals Tarek and Maren for the dilemma */
+    assert(mw_game_choose_dialogue(&g, 1u)); /* CHALLENGE Kess -> outcome beat */
+    assert(g.story.showing_outcome == 1);
+    assert(mw_game_build_labels(&g, lbls, MW_MAX_LABELS) == 0u);
+    assert(mw_game_advance_story(&g)); /* -> 6 (Narration: Smoke and Limestone) */
+    assert(g.breach_flash > 0.5f);
     assert(g.tarek_id != UINT32_MAX && g.maren_id != UINT32_MAX);
+    assert(mw_game_build_labels(&g, lbls, MW_MAX_LABELS) == 0u);
+
+    assert(mw_game_advance_story(&g)); /* -> 7 (Choice 2: The Breach) */
+    assert(mw_game_build_labels(&g, lbls, MW_MAX_LABELS) >= 5u);
     assert(mw_game_choose_dialogue(&g, 0u)); /* JOIN Tarek -> Maren drowns */
     assert(g.story.flags & MW_FLAG_ALLY_TAREK);
-    assert(mw_game_choose_dialogue(&g, 1u)); /* ADMIT DOUBT to Archon Solis -> Tarek walks out! */
+    assert(mw_game_advance_story(&g)); /* -> 8 (Narration: The Engine Dies) */
+    assert(mw_game_advance_story(&g)); /* -> 9 (Choice 3: Archon Solis) */
+    assert(mw_game_choose_dialogue(&g, 1u)); /* ADMIT DOUBT -> TAREK WALKS OUT! */
+    assert(strcmp(g.story.outcome_title, "TAREK WALKS OUT") == 0);
+    assert(!(g.world.flags[g.tarek_id] & MK_ENT_ALIVE)); /* Immediately gone during outcome */
+    assert(mw_game_advance_story(&g)); /* -> COMBAT */
 
     assert(g.phase == MW_PHASE_COMBAT);
     assert(g.story.flags & MW_FLAG_TAREK_LEFT);
@@ -46,10 +74,18 @@ static void test_maren_medic_and_shaken_and_bribe_reinf(void) {
     MwGame g;
     float hp_before;
     assert(mw_game_init(&g, 16.0f / 9.0f, 55u));
-    assert(mw_game_begin_story(&g));
+    mw_game_skip_prelude(&g); /* -> 4 (Narration: Bootsteps) */
+    assert(g.story.beat_index == 4u);
+    assert(mw_game_advance_story(&g)); /* -> 5 (Choice 1) */
     assert(mw_game_choose_dialogue(&g, 0u)); /* BRIBE Kess -> no warden, Alert +2 (R3 backup) */
+    assert(mw_game_advance_story(&g)); /* -> 6 */
+    assert(mw_game_advance_story(&g)); /* -> 7 (Choice 2) */
     assert(mw_game_choose_dialogue(&g, 1u)); /* SAVE MAREN -> Maren joins, Tarek turns away */
+    assert(mw_game_advance_story(&g)); /* -> 8 */
+    assert(mw_game_advance_story(&g)); /* -> 9 (Choice 3) */
     assert(mw_game_choose_dialogue(&g, 2u)); /* IGNORE Solis -> +2 R1 AP, Maren shaken (R1 AP 5) */
+    assert(strcmp(g.story.outcome_title, "SHAKEN TRUST") == 0);
+    assert(mw_game_advance_story(&g)); /* -> COMBAT */
 
     assert(g.phase == MW_PHASE_COMBAT);
     assert(g.kess_id == UINT32_MAX);
@@ -78,10 +114,16 @@ static void test_costly_minor_shift_and_detection(void) {
     MwGame g;
     float hp0, ap0;
     assert(mw_game_init(&g, 16.0f / 9.0f, 42u));
-    assert(mw_game_begin_story(&g));
+    mw_game_skip_prelude(&g);
+    assert(mw_game_advance_story(&g)); /* Choice 1 */
     assert(mw_game_choose_dialogue(&g, 2u)); /* SLIP OUT */
+    assert(mw_game_advance_story(&g)); /* Narration 6 */
+    assert(mw_game_advance_story(&g)); /* Choice 2 */
     assert(mw_game_choose_dialogue(&g, 2u)); /* STAY ALONE */
+    assert(mw_game_advance_story(&g)); /* Narration 8 */
+    assert(mw_game_advance_story(&g)); /* Choice 3 */
     assert(mw_game_choose_dialogue(&g, 0u)); /* DEFY Archon (+8 HP, +1 guard) */
+    assert(mw_game_advance_story(&g)); /* COMBAT */
 
     assert(g.shift_charges == 1u);
     assert(g.disguised_turns == 0u);
@@ -107,11 +149,21 @@ static void test_keep_tarek_and_gamepad_and_extract(void) {
     MwGame g;
     int32_t ox, oy;
     assert(mw_game_init(&g, 16.0f / 9.0f, 321u));
-    assert(mw_game_cursor_confirm(&g)); /* Intro -> Dialogue */
+    /* Full end-to-end gamepad confirm walk through Preludes -> Title -> Choices -> Combat */
+    assert(mw_game_cursor_confirm(&g)); /* 0 -> 1 */
+    assert(mw_game_cursor_confirm(&g)); /* 1 -> 2 */
+    assert(mw_game_cursor_confirm(&g)); /* 2 -> 3 */
+    assert(mw_game_cursor_confirm(&g)); /* 3 -> 4 */
+    assert(mw_game_cursor_confirm(&g)); /* 4 -> 5 (Choice 1) */
     mw_game_dlg_move(&g, 1); /* Choice 1 -> CHALLENGE */
-    assert(mw_game_cursor_confirm(&g));
-    assert(mw_game_cursor_confirm(&g)); /* Choice 2 -> JOIN TAREK */
-    assert(mw_game_cursor_confirm(&g)); /* Choice 3 -> DEFY Archon (keeps Tarek!) */
+    assert(mw_game_cursor_confirm(&g)); /* outcome */
+    assert(mw_game_cursor_confirm(&g)); /* -> 6 */
+    assert(mw_game_cursor_confirm(&g)); /* -> 7 (Choice 2) */
+    assert(mw_game_cursor_confirm(&g)); /* JOIN TAREK outcome */
+    assert(mw_game_cursor_confirm(&g)); /* -> 8 */
+    assert(mw_game_cursor_confirm(&g)); /* -> 9 (Choice 3) */
+    assert(mw_game_cursor_confirm(&g)); /* DEFY Archon outcome */
+    assert(mw_game_cursor_confirm(&g)); /* -> COMBAT */
     assert(g.phase == MW_PHASE_COMBAT);
     assert(g.tarek_id != UINT32_MAX && !(g.story.flags & MW_FLAG_TAREK_LEFT));
     assert(g.story.autonomy >= 4);
@@ -140,6 +192,6 @@ int main(void) {
     test_maren_medic_and_shaken_and_bribe_reinf();
     test_costly_minor_shift_and_detection();
     test_keep_tarek_and_gamepad_and_extract();
-    printf("ALL MASKWARD v0.3 TESTS PASSED (solo start, gain/lose allies, Maren medic, bribe R3 backup, costly SHIFT, gamepad)\n");
+    printf("ALL MASKWARD v0.4 TESTS PASSED (10-beat cinematic story, label rules, gain/lose allies, Maren medic, bribe R3 backup, costly SHIFT, gamepad)\n");
     return 0;
 }

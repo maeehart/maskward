@@ -188,11 +188,19 @@ JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeTap(JNIEnv *env
     LOGI("Tap (%.2f, %.2f) -> %s", nx, ny, g_game.event_log);
 }
 
-JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeBeginStory(JNIEnv *env, jclass cls) {
+JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeAdvanceStory(JNIEnv *env, jclass cls) {
     (void)env; (void)cls;
     if (!g_game_ready) return;
-    (void)mw_game_begin_story(&g_game);
-    LOGI("BeginStory -> phase=%d", (int)g_game.phase);
+    (void)mw_game_advance_story(&g_game);
+    LOGI("AdvanceStory -> phase=%d beat=%u outcome=%d",
+         (int)g_game.phase, g_game.story.beat_index, g_game.story.showing_outcome);
+}
+
+JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeSkipPrelude(JNIEnv *env, jclass cls) {
+    (void)env; (void)cls;
+    if (!g_game_ready) return;
+    mw_game_skip_prelude(&g_game);
+    LOGI("SkipPrelude -> phase=%d beat=%u", (int)g_game.phase, g_game.story.beat_index);
 }
 
 JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeToggleHelp(JNIEnv *env, jclass cls) {
@@ -209,9 +217,12 @@ JNIEXPORT jint JNICALL Java_dev_maskward_game_MainActivity_nativeGetShowHelp(JNI
 JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativePadMove(JNIEnv *env, jclass cls, jint dx, jint dy) {
     (void)env; (void)cls;
     if (!g_game_ready) return;
-    if (g_game.phase == MW_PHASE_DIALOGUE) {
-        if (dy != 0) mw_game_dlg_move(&g_game, dy < 0 ? 1 : -1);
-        LOGI("PadDlgMove -> dlg_cursor=%u", g_game.dlg_cursor);
+    if (g_game.phase == MW_PHASE_STORY) {
+        const MwStoryBeat *b = mw_story_current(&g_game.story);
+        if (!g_game.story.showing_outcome && b && b->kind == MW_BEAT_CHOICE && dy != 0) {
+            mw_game_dlg_move(&g_game, dy < 0 ? 1 : -1);
+            LOGI("PadDlgMove -> dlg_cursor=%u", g_game.dlg_cursor);
+        }
     } else if (g_game.phase == MW_PHASE_COMBAT) {
         mw_game_cursor_move(&g_game, dx, dy);
         LOGI("PadCursor (%d,%d) -> tile=(%d,%d) log=%s", dx, dy, g_game.cursor_tx, g_game.cursor_ty, g_game.event_log);
@@ -222,7 +233,9 @@ JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativePadConfirm(JNIE
     (void)env; (void)cls;
     if (!g_game_ready) return;
     (void)mw_game_cursor_confirm(&g_game);
-    LOGI("PadConfirm -> phase=%d flags=0x%x log=%s", (int)g_game.phase, g_game.story.flags, g_game.event_log);
+    LOGI("PadConfirm -> phase=%d beat=%u outcome=%d flags=0x%x log=%s",
+         (int)g_game.phase, g_game.story.beat_index, g_game.story.showing_outcome,
+         g_game.story.flags, g_game.event_log);
 }
 
 JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativePadCancel(JNIEnv *env, jclass cls) {
@@ -250,7 +263,8 @@ JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeChoose(JNIEnv *
     (void)env; (void)cls;
     if (!g_game_ready) return;
     (void)mw_game_choose_dialogue(&g_game, (uint32_t)idx);
-    LOGI("Choice %d -> phase=%d flags=0x%x", (int)idx, (int)g_game.phase, g_game.story.flags);
+    LOGI("Choice %d -> phase=%d beat=%u flags=0x%x",
+         (int)idx, (int)g_game.phase, g_game.story.beat_index, g_game.story.flags);
 }
 
 JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeShift(JNIEnv *env, jclass cls) {
@@ -272,7 +286,7 @@ JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeReset(JNIEnv *e
     (void)env; (void)cls;
     if (!g_game_ready) return;
     mw_game_reset(&g_game, 0x51A7F00Du);
-    LOGI("Reset scene -> INTRO");
+    LOGI("Reset scene -> PROLOGUE");
 }
 
 JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeRecenter(JNIEnv *env, jclass cls) {
@@ -306,11 +320,19 @@ JNIEXPORT jint JNICALL Java_dev_maskward_game_MainActivity_nativeGetShiftState(J
 }
 
 JNIEXPORT jint JNICALL Java_dev_maskward_game_MainActivity_nativeGetSpeakerAccent(JNIEnv *env, jclass cls) {
-    const MwDialogueNode *n;
+    const MwStoryBeat *b;
     (void)env; (void)cls;
-    if (!g_game_ready) return (jint)0xFF4AD0E8u;
-    n = mw_story_get_node(g_game.story.node_index);
-    return n ? (jint)n->accent_argb : (jint)0xFF56E2A4u;
+    if (!g_game_ready) return (jint)0xFF56B8D8u;
+    if (g_game.story.showing_outcome) {
+        if (strcmp(g_game.story.outcome_title, "TAREK WALKS OUT") == 0) {
+            return (jint)0xFFE0525Cu;
+        }
+        if (strcmp(g_game.story.outcome_title, "SHAKEN TRUST") == 0) {
+            return (jint)0xFFE8A84Au;
+        }
+    }
+    b = mw_story_current(&g_game.story);
+    return b ? (jint)b->accent_argb : (jint)0xFF60E0A8u;
 }
 
 JNIEXPORT jstring JNICALL Java_dev_maskward_game_MainActivity_nativeGetHud(JNIEnv *env, jclass cls) {
@@ -328,28 +350,65 @@ JNIEXPORT jstring JNICALL Java_dev_maskward_game_MainActivity_nativeGetLog(JNIEn
     return (*env)->NewStringUTF(env, g_game_ready ? g_game.event_log : "");
 }
 
-JNIEXPORT jobjectArray JNICALL Java_dev_maskward_game_MainActivity_nativeGetDialoguePack(JNIEnv *env, jclass cls) {
+JNIEXPORT jobjectArray JNICALL Java_dev_maskward_game_MainActivity_nativeGetStoryPack(JNIEnv *env, jclass cls) {
     jclass strCls = (*env)->FindClass(env, "java/lang/String");
-    jobjectArray arr = (*env)->NewObjectArray(env, 14, strCls, NULL);
-    const MwDialogueNode *n;
+    jobjectArray arr = (*env)->NewObjectArray(env, 16, strCls, NULL);
+    const MwStoryBeat *b;
+    const char *mode = "";
+    const char *kicker = "";
+    const char *title = "";
+    const char *subtitle = "";
+    const char *prose = "";
+    const char *cta = "";
+    char kbuf[128];
+    char pbuf[16];
     char cbuf[192];
     (void)cls;
-    if (!g_game_ready || g_game.phase != MW_PHASE_DIALOGUE) {
-        for (int i = 0; i < 14; ++i) (*env)->SetObjectArrayElement(env, arr, i, (*env)->NewStringUTF(env, ""));
+    for (int i = 0; i < 16; ++i) {
+        (*env)->SetObjectArrayElement(env, arr, i, (*env)->NewStringUTF(env, ""));
+    }
+    if (!g_game_ready || g_game.phase != MW_PHASE_STORY) {
         return arr;
     }
-    n = mw_story_get_node(g_game.story.node_index);
-    if (!n) return arr;
-    (*env)->SetObjectArrayElement(env, arr, 0, (*env)->NewStringUTF(env, n->title));
-    (*env)->SetObjectArrayElement(env, arr, 1, (*env)->NewStringUTF(env, n->speaker));
-    (*env)->SetObjectArrayElement(env, arr, 2, (*env)->NewStringUTF(env, n->speaker_role));
-    (*env)->SetObjectArrayElement(env, arr, 3, (*env)->NewStringUTF(env, n->body));
-    (*env)->SetObjectArrayElement(env, arr, 4, (*env)->NewStringUTF(env, g_game.last_consequence));
-    for (int i = 0; i < 3; ++i) {
-        snprintf(cbuf, sizeof(cbuf), "[%s]  %s", n->choices[i].tag, n->choices[i].label);
-        (*env)->SetObjectArrayElement(env, arr, 5 + i, (*env)->NewStringUTF(env, cbuf));
-        (*env)->SetObjectArrayElement(env, arr, 8 + i, (*env)->NewStringUTF(env, n->choices[i].good_side));
-        (*env)->SetObjectArrayElement(env, arr, 11 + i, (*env)->NewStringUTF(env, n->choices[i].bad_side));
+    b = mw_story_current(&g_game.story);
+    if (!b) return arr;
+
+    snprintf(pbuf, sizeof(pbuf), "%u", g_game.story.beat_index);
+    if (g_game.story.showing_outcome) {
+        mode = "OUTCOME";
+        snprintf(kbuf, sizeof(kbuf), "CONSEQUENCE  ·  %s", b->title);
+        kicker = kbuf;
+        title = g_game.story.outcome_title;
+        subtitle = "";
+        prose = g_game.story.outcome_prose;
+        cta = (g_game.story.beat_index + 1u >= MW_STORY_BEAT_COUNT) ? "ESCAPE" : "CONTINUE";
+    } else {
+        switch (b->kind) {
+            case MW_BEAT_PRELUDE:   mode = "PRELUDE";   break;
+            case MW_BEAT_TITLE:     mode = "TITLE";     break;
+            case MW_BEAT_NARRATION: mode = "NARRATION"; break;
+            default:                mode = "CHOICE";    break;
+        }
+        kicker = b->kicker;
+        title = b->title;
+        subtitle = b->subtitle;
+        prose = b->prose;
+        cta = b->cta;
+    }
+    (*env)->SetObjectArrayElement(env, arr, 0, (*env)->NewStringUTF(env, mode));
+    (*env)->SetObjectArrayElement(env, arr, 1, (*env)->NewStringUTF(env, kicker ? kicker : ""));
+    (*env)->SetObjectArrayElement(env, arr, 2, (*env)->NewStringUTF(env, title ? title : ""));
+    (*env)->SetObjectArrayElement(env, arr, 3, (*env)->NewStringUTF(env, subtitle ? subtitle : ""));
+    (*env)->SetObjectArrayElement(env, arr, 4, (*env)->NewStringUTF(env, prose ? prose : ""));
+    (*env)->SetObjectArrayElement(env, arr, 5, (*env)->NewStringUTF(env, cta ? cta : ""));
+    (*env)->SetObjectArrayElement(env, arr, 6, (*env)->NewStringUTF(env, pbuf));
+    if (!g_game.story.showing_outcome && b->kind == MW_BEAT_CHOICE) {
+        for (int i = 0; i < 3; ++i) {
+            snprintf(cbuf, sizeof(cbuf), "[%s]  %s", b->choices[i].tag, b->choices[i].label);
+            (*env)->SetObjectArrayElement(env, arr, 7 + i, (*env)->NewStringUTF(env, cbuf));
+            (*env)->SetObjectArrayElement(env, arr, 10 + i, (*env)->NewStringUTF(env, b->choices[i].good_side));
+            (*env)->SetObjectArrayElement(env, arr, 13 + i, (*env)->NewStringUTF(env, b->choices[i].bad_side));
+        }
     }
     return arr;
 }

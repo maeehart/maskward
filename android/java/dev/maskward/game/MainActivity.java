@@ -8,6 +8,7 @@ import android.graphics.Insets;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.opengl.GLSurfaceView;
 import android.os.Bundle;
 import android.os.Handler;
@@ -28,6 +29,7 @@ import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import javax.microedition.khronos.egl.EGLConfig;
@@ -39,20 +41,23 @@ public class MainActivity extends Activity {
     }
 
     private static final int BG_HUD        = Color.argb(190, 10, 16, 26);
-    private static final int BG_CARD       = Color.argb(228, 9, 15, 24);
-    private static final int BG_CHOICE     = Color.argb(232, 22, 38, 56);
-    private static final int BG_CHOICE_SEL = Color.argb(248, 30, 96, 128);
-    private static final int BG_ACTION     = Color.argb(225, 22, 108, 130);
+    private static final int BG_PRELUDE    = Color.argb(214, 6, 10, 18);
+    private static final int BG_TITLE      = Color.argb(192, 6, 10, 18);
+    private static final int BG_CARD       = Color.argb(234, 8, 13, 21);
+    private static final int BG_CHOICE     = Color.argb(230, 20, 32, 46);
+    private static final int BG_CHOICE_SEL = Color.argb(248, 28, 86, 114);
+    private static final int BG_ACTION     = Color.argb(232, 22, 108, 130);
     private static final int BG_VEIL       = Color.argb(238, 180, 132, 32);
     private static final int BG_WARN       = Color.argb(225, 152, 54, 54);
     private static final int BG_DISABLED   = Color.argb(145, 34, 44, 56);
-    private static final int BG_CONSEQ     = Color.argb(200, 26, 68, 56);
-    private static final int BG_HELP       = Color.argb(210, 12, 24, 38);
+    private static final int BG_HELP       = Color.argb(214, 12, 24, 38);
+    private static final int FG_IVORY      = Color.rgb(244, 239, 230);
+    private static final int FG_PROSE      = Color.rgb(232, 227, 218);
+    private static final int FG_MUTED      = Color.rgb(176, 194, 208);
 
-    private static final int PHASE_INTRO    = 0;
-    private static final int PHASE_DIALOGUE = 1;
-    private static final int PHASE_COMBAT   = 2;
-    private static final int PHASE_ENDED    = 3;
+    private static final int PHASE_STORY  = 0;
+    private static final int PHASE_COMBAT = 1;
+    private static final int PHASE_ENDED  = 2;
 
     private static native void nativeInit();
     private static native void nativeResize(int width, int height);
@@ -63,7 +68,8 @@ public class MainActivity extends Activity {
     private static native void nativeZoom(float factor);
     private static native void nativePan(float dRight, float dForward);
     private static native void nativeTap(float nx, float ny);
-    private static native void nativeBeginStory();
+    private static native void nativeAdvanceStory();
+    private static native void nativeSkipPrelude();
     private static native void nativeToggleHelp();
     private static native int  nativeGetShowHelp();
     private static native void nativePadMove(int dx, int dy);
@@ -82,7 +88,7 @@ public class MainActivity extends Activity {
     private static native int  nativeGetSpeakerAccent();
     private static native String   nativeGetHud();
     private static native String   nativeGetLog();
-    private static native String[] nativeGetDialoguePack();
+    private static native String[] nativeGetStoryPack();
     private static native String   nativeGetSummaryText();
 
     /* Lightweight 2D Canvas overlay projecting character names, HP bars & ESCAPE PAD from 3D world */
@@ -180,15 +186,24 @@ public class MainActivity extends Activity {
     private GLSurfaceView glView;
     private LabelView labelView;
     private TextView hudText, logText, helpBanner;
+    private LinearLayout topBar;
     private Button helpBtn;
-    private LinearLayout introCard, dlgCard, endCard, combatBar;
-    private View dlgAccent;
-    private TextView dlgConseq, dlgTitle, dlgSpeaker, dlgRole, dlgBody, endBody;
+    private FrameLayout preludeOverlay;
+    private TextView preKicker, preTitle, preSub, preProse;
+    private View preRule;
+    private Button preSkipBtn, preCtaBtn;
+    private final View[] preDots = new View[4];
+    private LinearLayout narrCard, dlgCard, endCard, combatBar;
+    private View narrAccent, dlgAccent;
+    private TextView narrKicker, narrTitle, narrProse;
+    private Button narrCtaBtn;
+    private TextView dlgTitle, dlgSpeaker, dlgRole, dlgBody, endBody;
     private final LinearLayout[] choiceRows = new LinearLayout[3];
     private final TextView[] choiceTexts = new TextView[3];
     private final TextView[] choiceEffects = new TextView[3];
     private final TextView[] choiceBads = new TextView[3];
     private Button shiftBtn, turnBtn;
+    private boolean lastIsPrelude = true;
     private final Handler uiHandler = new Handler(Looper.getMainLooper());
     private int viewW = 1, viewH = 1;
     private int safeLeft = 0, safeTop = 0, safeRight = 0, safeBottom = 0;
@@ -204,6 +219,27 @@ public class MainActivity extends Activity {
     private long lastSelectMs = 0L;
     private String localNotice = null;
     private long localNoticeUntilMs = 0L;
+
+    private int dp(float v) {
+        return Math.round(TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()));
+    }
+
+    private GradientDrawable dotDrawable(int color) {
+        GradientDrawable d = new GradientDrawable();
+        d.setShape(GradientDrawable.OVAL);
+        d.setColor(color);
+        return d;
+    }
+
+    private GradientDrawable roundBg(int fill, int strokeColor, int radiusDp, int strokeDp) {
+        GradientDrawable d = new GradientDrawable();
+        d.setShape(GradientDrawable.RECTANGLE);
+        d.setColor(fill);
+        d.setCornerRadius(dp(radiusDp));
+        if (strokeDp > 0) d.setStroke(dp(strokeDp), strokeColor);
+        return d;
+    }
 
     private final Runnable padRepeat = new Runnable() {
         @Override public void run() {
@@ -243,46 +279,81 @@ public class MainActivity extends Activity {
     private void syncUi() {
         if (hudText == null) return;
         int phase = nativeGetPhase();
-        hudText.setText(nativeGetHud());
         String lg = nativeGetLog();
         if (localNotice != null && SystemClock.uptimeMillis() < localNoticeUntilMs) {
             lg = localNotice;
         }
+        hudText.setText(nativeGetHud());
         logText.setText(lg);
 
-        introCard.setVisibility(phase == PHASE_INTRO ? View.VISIBLE : View.GONE);
-        dlgCard.setVisibility(phase == PHASE_DIALOGUE ? View.VISIBLE : View.GONE);
+        boolean showStory = (phase == PHASE_STORY);
+        String[] pack = showStory ? nativeGetStoryPack() : null;
+        String mode = (pack != null && pack.length >= 16) ? pack[0] : "";
+        boolean isPre = showStory && ("PRELUDE".equals(mode) || "TITLE".equals(mode));
+        boolean isTitle = showStory && "TITLE".equals(mode);
+        boolean isNarr = showStory && ("NARRATION".equals(mode) || "OUTCOME".equals(mode));
+        boolean isChoice = showStory && "CHOICE".equals(mode);
+        lastIsPrelude = isPre;
+
+        hudText.setVisibility(isPre ? View.GONE : View.VISIBLE);
+        topBar.setVisibility(isPre ? View.GONE : View.VISIBLE);
+        preludeOverlay.setVisibility(isPre ? View.VISIBLE : View.GONE);
+        narrCard.setVisibility(isNarr ? View.VISIBLE : View.GONE);
+        dlgCard.setVisibility(isChoice ? View.VISIBLE : View.GONE);
         combatBar.setVisibility(phase == PHASE_COMBAT ? View.VISIBLE : View.GONE);
         helpBtn.setVisibility(phase == PHASE_COMBAT ? View.VISIBLE : View.GONE);
         endCard.setVisibility(phase == PHASE_ENDED ? View.VISIBLE : View.GONE);
 
-        if (phase == PHASE_DIALOGUE) {
+        if (isPre) {
+            int acc = nativeGetSpeakerAccent();
+            int beatIdx = 0;
+            try { beatIdx = Integer.parseInt(pack[6]); } catch (NumberFormatException ignored) {}
+            preludeOverlay.setBackgroundColor(isTitle ? BG_TITLE : BG_PRELUDE);
+            preSkipBtn.setVisibility(isTitle ? View.GONE : View.VISIBLE);
+            preKicker.setText(pack[1]);
+            preKicker.setTextColor(acc);
+            preTitle.setText(pack[2]);
+            preTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, isTitle ? 31f : 25f);
+            preSub.setText(pack[3]);
+            preRule.setBackgroundColor(acc);
+            preProse.setText(pack[4]);
+            preProse.setGravity(isTitle ? Gravity.CENTER_HORIZONTAL : Gravity.START);
+            preCtaBtn.setText("[A]  " + pack[5] + "  →");
+            preCtaBtn.setBackground(roundBg(isTitle ? BG_ACTION : Color.argb(230, 24, 52, 74), acc, 6, 1));
+            for (int i = 0; i < 4; ++i) {
+                preDots[i].setBackground(dotDrawable(i == beatIdx ? acc : Color.argb(85, 220, 232, 244)));
+            }
             logText.setVisibility(View.GONE);
             helpBanner.setVisibility(View.GONE);
-            String[] pack = nativeGetDialoguePack();
+        } else if (isNarr) {
+            int acc = nativeGetSpeakerAccent();
+            narrAccent.setBackgroundColor(acc);
+            narrKicker.setText(pack[1]);
+            narrKicker.setTextColor(acc);
+            narrTitle.setText(pack[2]);
+            narrProse.setText(pack[4]);
+            narrCtaBtn.setText("[A]  " + pack[5] + "  →");
+            narrCtaBtn.setBackground(roundBg(BG_ACTION, acc, 5, 1));
+            logText.setVisibility(View.GONE);
+            helpBanner.setVisibility(View.GONE);
+        } else if (isChoice) {
             int sel = nativeGetDlgCursor();
-            if (pack != null && pack.length >= 14) {
-                dlgAccent.setBackgroundColor(nativeGetSpeakerAccent());
-                dlgTitle.setText(pack[0]);
-                dlgSpeaker.setText(pack[1]);
-                dlgRole.setText("·  " + pack[2]);
-                dlgBody.setText(pack[3]);
-                if (pack[4] != null && !pack[4].isEmpty()) {
-                    dlgConseq.setText("↳  " + pack[4]);
-                    dlgConseq.setVisibility(View.VISIBLE);
-                } else {
-                    dlgConseq.setVisibility(View.GONE);
-                }
-                for (int i = 0; i < 3; ++i) {
-                    boolean active = (i == sel);
-                    choiceRows[i].setBackgroundColor(active ? BG_CHOICE_SEL : BG_CHOICE);
-                    choiceTexts[i].setText((active ? "▶ " : "   ") + pack[5 + i]);
-                    choiceTexts[i].setTextColor(active ? Color.WHITE : Color.rgb(218, 232, 244));
-                    choiceEffects[i].setText("+ " + pack[8 + i]);
-                    choiceEffects[i].setTextColor(active ? Color.rgb(154, 255, 200) : Color.rgb(112, 214, 168));
-                    choiceBads[i].setText("− " + pack[11 + i]);
-                    choiceBads[i].setTextColor(active ? Color.rgb(255, 196, 152) : Color.rgb(226, 150, 122));
-                }
+            logText.setVisibility(View.GONE);
+            helpBanner.setVisibility(View.GONE);
+            dlgAccent.setBackgroundColor(nativeGetSpeakerAccent());
+            dlgTitle.setText(pack[1]);
+            dlgSpeaker.setText(pack[2]);
+            dlgRole.setText("·  " + pack[3]);
+            dlgBody.setText(pack[4]);
+            for (int i = 0; i < 3; ++i) {
+                boolean active = (i == sel);
+                choiceRows[i].setBackgroundColor(active ? BG_CHOICE_SEL : BG_CHOICE);
+                choiceTexts[i].setText((active ? "▶ " : "   ") + pack[7 + i]);
+                choiceTexts[i].setTextColor(active ? Color.WHITE : Color.rgb(218, 232, 244));
+                choiceEffects[i].setText("+ " + pack[10 + i]);
+                choiceEffects[i].setTextColor(active ? Color.rgb(154, 255, 200) : Color.rgb(112, 214, 168));
+                choiceBads[i].setText("− " + pack[13 + i]);
+                choiceBads[i].setTextColor(active ? Color.rgb(255, 196, 152) : Color.rgb(226, 150, 122));
             }
         } else if (phase == PHASE_COMBAT) {
             boolean showH = nativeGetShowHelp() != 0;
@@ -398,7 +469,7 @@ public class MainActivity extends Activity {
         root.addView(helpBanner, helpLp);
 
         // Top-right mini pills (?, CAM, RST)
-        final LinearLayout topBar = new LinearLayout(this);
+        topBar = new LinearLayout(this);
         topBar.setOrientation(LinearLayout.HORIZONTAL);
         helpBtn = makeChip("?", BG_HUD);
         helpBtn.setOnClickListener(v -> runGlThenSync(MainActivity::nativeToggleHelp));
@@ -455,111 +526,208 @@ public class MainActivity extends Activity {
         cBarLp.setMargins(0, 0, 20, 16);
         root.addView(combatBar, cBarLp);
 
-        // Intro briefing card (shown above bottom half over live cistern)
-        introCard = new LinearLayout(this);
-        introCard.setOrientation(LinearLayout.VERTICAL);
-        introCard.setBackgroundColor(BG_CARD);
-        introCard.setPadding(30, 16, 30, 16);
+        // Full-screen literary Prelude / Title Card overlay (drifting 3D cistern visible underneath)
+        preludeOverlay = new FrameLayout(this);
+        preludeOverlay.setBackgroundColor(BG_PRELUDE);
+        preludeOverlay.setClickable(true);
+        preludeOverlay.setFocusable(false);
+        preludeOverlay.setOnClickListener(v -> runGlThenSync(MainActivity::nativeAdvanceStory));
 
-        LinearLayout titleRow = new LinearLayout(this);
-        titleRow.setOrientation(LinearLayout.HORIZONTAL);
-        titleRow.setGravity(Gravity.CENTER_VERTICAL);
-        TextView titleTv = new TextView(this);
-        titleTv.setText("MASKWARD");
-        titleTv.setTextColor(Color.rgb(120, 240, 190));
-        titleTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f);
-        titleTv.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
-        titleRow.addView(titleTv);
-        TextView subTv = new TextView(this);
-        subTv.setText("   ACT I · SHOULD MACHINES RULE US?");
-        subTv.setTextColor(Color.rgb(180, 206, 224));
-        subTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-        subTv.setTypeface(Typeface.MONOSPACE);
-        titleRow.addView(subTv);
-        introCard.addView(titleRow);
+        final LinearLayout preInner = new LinearLayout(this);
+        preInner.setOrientation(LinearLayout.VERTICAL);
+        preInner.setPadding(dp(56), dp(22), dp(56), dp(20));
 
-        TextView briefTv = new TextView(this);
-        briefTv.setTextColor(Color.rgb(232, 240, 248));
-        briefTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-        briefTv.setLineSpacing(2.5f, 1.12f);
-        briefTv.setPadding(0, 8, 0, 8);
-        briefTv.setText(
-                "• THE QUESTION:  Superintelligent AIs (Archons) ended hunger and war—in exchange for human self-rule. The rebel Covenant fights to take it back, whatever the blood price.\n" +
-                "• YOU START ALONE:  Oran is trapped solo in a flooding salt cistern. Every choice helps AND hurts—and can win or lose allies along the way.\n" +
-                "• YOUR TRAIT:  Reshaping your face (SHIFT) is painful, rare, and unreliable—a last resort, not a free pass. Reach the green ESCAPE PAD (right) or survive.");
-        introCard.addView(briefTv);
+        LinearLayout preTopRow = new LinearLayout(this);
+        preTopRow.setOrientation(LinearLayout.HORIZONTAL);
+        preTopRow.setGravity(Gravity.CENTER_VERTICAL);
+        preKicker = new TextView(this);
+        preKicker.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+        preKicker.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        preKicker.setLetterSpacing(0.18f);
+        preTopRow.addView(preKicker, new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.0f));
+        preSkipBtn = makeChip("SKIP  [Y]", Color.argb(150, 26, 38, 52));
+        preSkipBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+        preSkipBtn.setPadding(dp(14), dp(5), dp(14), dp(5));
+        preSkipBtn.setOnClickListener(v -> runGlThenSync(MainActivity::nativeSkipPrelude));
+        preTopRow.addView(preSkipBtn);
+        preInner.addView(preTopRow);
 
-        LinearLayout introBottom = new LinearLayout(this);
-        introBottom.setOrientation(LinearLayout.HORIZONTAL);
-        introBottom.setGravity(Gravity.CENTER_VERTICAL);
-        TextView castTv = new TextView(this);
-        castTv.setText("GREEN = Oran (Solo start)   ·   YELLOW = Kess (Warden)   ·   BLUE = Guards");
-        castTv.setTextColor(Color.rgb(172, 202, 220));
-        castTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
-        castTv.setTypeface(Typeface.MONOSPACE);
-        LinearLayout.LayoutParams castLp = new LinearLayout.LayoutParams(
-                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.0f);
-        introBottom.addView(castTv, castLp);
-        Button startBtn = makeChip("[A] BEGIN ESCAPE  →", BG_ACTION);
-        startBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-        startBtn.setPadding(34, 14, 34, 14);
-        startBtn.setOnClickListener(v -> runGlThenSync(MainActivity::nativeBeginStory));
-        introBottom.addView(startBtn);
-        introCard.addView(introBottom);
+        ScrollView preScroll = new ScrollView(this);
+        preScroll.setVerticalScrollBarEnabled(false);
+        preScroll.setFillViewport(true);
+        LinearLayout preBodyCol = new LinearLayout(this);
+        preBodyCol.setOrientation(LinearLayout.VERTICAL);
+        preBodyCol.setGravity(Gravity.CENTER_VERTICAL);
+        preBodyCol.setPadding(0, dp(8), 0, dp(8));
 
-        final FrameLayout.LayoutParams introLp = new FrameLayout.LayoutParams(
+        preTitle = new TextView(this);
+        preTitle.setTextColor(FG_IVORY);
+        preTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 25f);
+        preTitle.setTypeface(Typeface.SERIF, Typeface.BOLD);
+        preTitle.setLetterSpacing(0.05f);
+        preTitle.setShadowLayer(12f, 0f, 3f, Color.argb(235, 0, 0, 0));
+        preTitle.setGravity(Gravity.CENTER_HORIZONTAL);
+        preBodyCol.addView(preTitle);
+
+        preSub = new TextView(this);
+        preSub.setTextColor(FG_MUTED);
+        preSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+        preSub.setTypeface(Typeface.SERIF, Typeface.ITALIC);
+        preSub.setShadowLayer(8f, 0f, 2f, Color.argb(220, 0, 0, 0));
+        preSub.setGravity(Gravity.CENTER_HORIZONTAL);
+        LinearLayout.LayoutParams psLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        psLp.setMargins(0, dp(2), 0, dp(10));
+        preBodyCol.addView(preSub, psLp);
+
+        preRule = new View(this);
+        LinearLayout.LayoutParams ruleLp = new LinearLayout.LayoutParams(dp(76), dp(2));
+        ruleLp.gravity = Gravity.CENTER_HORIZONTAL;
+        ruleLp.setMargins(0, 0, 0, dp(12));
+        preBodyCol.addView(preRule, ruleLp);
+
+        preProse = new TextView(this);
+        preProse.setTextColor(FG_PROSE);
+        preProse.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.0f);
+        preProse.setTypeface(Typeface.SERIF);
+        preProse.setShadowLayer(6f, 0f, 2f, Color.argb(210, 0, 0, 0));
+        preProse.setLineSpacing(dp(3), 1.16f);
+        LinearLayout.LayoutParams prLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        prLp.setMargins(dp(24), 0, dp(24), 0);
+        preBodyCol.addView(preProse, prLp);
+
+        preScroll.addView(preBodyCol);
+        preInner.addView(preScroll, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1.0f));
+
+        LinearLayout preBotRow = new LinearLayout(this);
+        preBotRow.setOrientation(LinearLayout.HORIZONTAL);
+        preBotRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout dotsRow = new LinearLayout(this);
+        dotsRow.setOrientation(LinearLayout.HORIZONTAL);
+        dotsRow.setGravity(Gravity.CENTER_VERTICAL);
+        for (int i = 0; i < 4; ++i) {
+            View dot = new View(this);
+            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(dp(8), dp(8));
+            dlp.setMargins(0, 0, dp(8), 0);
+            dotsRow.addView(dot, dlp);
+            preDots[i] = dot;
+        }
+        preBotRow.addView(dotsRow, new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.0f));
+
+        preCtaBtn = makeChip("[A]  CONTINUE  →", BG_ACTION);
+        preCtaBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+        preCtaBtn.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        preCtaBtn.setPadding(dp(22), dp(9), dp(22), dp(9));
+        preCtaBtn.setOnClickListener(v -> runGlThenSync(MainActivity::nativeAdvanceStory));
+        preBotRow.addView(preCtaBtn);
+        preInner.addView(preBotRow);
+
+        preludeOverlay.addView(preInner, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        root.addView(preludeOverlay, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+
+        // Lower cinematic Narration / Consequence bridge card (leaves upper live 3D scene open)
+        narrCard = new LinearLayout(this);
+        narrCard.setOrientation(LinearLayout.HORIZONTAL);
+        narrCard.setBackground(roundBg(BG_CARD, Color.argb(90, 210, 224, 238), 6, 1));
+        narrCard.setClickable(true);
+        narrCard.setFocusable(false);
+        narrCard.setOnClickListener(v -> runGlThenSync(MainActivity::nativeAdvanceStory));
+
+        narrAccent = new View(this);
+        narrCard.addView(narrAccent, new LinearLayout.LayoutParams(
+                dp(5), LinearLayout.LayoutParams.MATCH_PARENT));
+
+        LinearLayout narrBody = new LinearLayout(this);
+        narrBody.setOrientation(LinearLayout.VERTICAL);
+        narrBody.setPadding(dp(18), dp(12), dp(18), dp(12));
+
+        narrKicker = new TextView(this);
+        narrKicker.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.8f);
+        narrKicker.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        narrKicker.setLetterSpacing(0.16f);
+        narrBody.addView(narrKicker);
+
+        narrTitle = new TextView(this);
+        narrTitle.setTextColor(FG_IVORY);
+        narrTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16.5f);
+        narrTitle.setTypeface(Typeface.SERIF, Typeface.BOLD);
+        narrTitle.setPadding(0, dp(2), 0, dp(6));
+        narrBody.addView(narrTitle);
+
+        narrProse = new TextView(this);
+        narrProse.setTextColor(FG_PROSE);
+        narrProse.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.2f);
+        narrProse.setTypeface(Typeface.SERIF);
+        narrProse.setLineSpacing(dp(2.5f), 1.15f);
+        narrBody.addView(narrProse);
+
+        LinearLayout narrBot = new LinearLayout(this);
+        narrBot.setOrientation(LinearLayout.HORIZONTAL);
+        narrBot.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams nbLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        nbLp.setMargins(0, dp(10), 0, 0);
+        narrCtaBtn = makeChip("[A]  CONTINUE  →", BG_ACTION);
+        narrCtaBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.2f);
+        narrCtaBtn.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        narrCtaBtn.setPadding(dp(18), dp(7), dp(18), dp(7));
+        narrCtaBtn.setOnClickListener(v -> runGlThenSync(MainActivity::nativeAdvanceStory));
+        narrBot.addView(narrCtaBtn);
+        narrBody.addView(narrBot, nbLp);
+
+        narrCard.addView(narrBody, new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.0f));
+        final FrameLayout.LayoutParams narrLp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.BOTTOM);
-        introLp.setMargins(28, 0, 28, 12);
-        root.addView(introCard, introLp);
+        narrLp.setMargins(dp(24), 0, dp(24), dp(12));
+        root.addView(narrCard, narrLp);
 
-        // Bottom narrative dialogue card (dialogue phase)
+        // Bottom spoken dialogue / trade-off choice card (CHOICE beats only)
         dlgCard = new LinearLayout(this);
         dlgCard.setOrientation(LinearLayout.VERTICAL);
-        dlgCard.setBackgroundColor(BG_CARD);
-        dlgCard.setPadding(24, 12, 24, 12);
-
-        dlgConseq = new TextView(this);
-        dlgConseq.setTextColor(Color.rgb(176, 255, 212));
-        dlgConseq.setBackgroundColor(BG_CONSEQ);
-        dlgConseq.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
-        dlgConseq.setPadding(16, 5, 16, 5);
-        LinearLayout.LayoutParams cqLp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        cqLp.setMargins(0, 0, 0, 8);
-        dlgCard.addView(dlgConseq, cqLp);
+        dlgCard.setBackground(roundBg(BG_CARD, Color.argb(90, 210, 224, 238), 6, 1));
+        dlgCard.setPadding(dp(16), dp(10), dp(16), dp(10));
 
         LinearLayout hdrRow = new LinearLayout(this);
         hdrRow.setOrientation(LinearLayout.HORIZONTAL);
         hdrRow.setGravity(Gravity.CENTER_VERTICAL);
         dlgAccent = new View(this);
-        hdrRow.addView(dlgAccent, new LinearLayout.LayoutParams(10, 32));
+        hdrRow.addView(dlgAccent, new LinearLayout.LayoutParams(dp(4), dp(22)));
         dlgSpeaker = new TextView(this);
-        dlgSpeaker.setTextColor(Color.WHITE);
-        dlgSpeaker.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-        dlgSpeaker.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
+        dlgSpeaker.setTextColor(FG_IVORY);
+        dlgSpeaker.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+        dlgSpeaker.setTypeface(Typeface.SERIF, Typeface.BOLD);
         LinearLayout.LayoutParams spLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        spLp.setMargins(12, 0, 10, 0);
+        spLp.setMargins(dp(10), 0, dp(8), 0);
         hdrRow.addView(dlgSpeaker, spLp);
         dlgRole = new TextView(this);
-        dlgRole.setTextColor(Color.rgb(184, 214, 232));
-        dlgRole.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+        dlgRole.setTextColor(FG_MUTED);
+        dlgRole.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+        dlgRole.setTypeface(Typeface.SERIF, Typeface.ITALIC);
         LinearLayout.LayoutParams rlLp = new LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.0f);
         hdrRow.addView(dlgRole, rlLp);
         dlgTitle = new TextView(this);
-        dlgTitle.setTextColor(Color.rgb(138, 174, 198));
-        dlgTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
-        dlgTitle.setTypeface(Typeface.MONOSPACE);
+        dlgTitle.setTextColor(Color.rgb(154, 184, 206));
+        dlgTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.8f);
+        dlgTitle.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         hdrRow.addView(dlgTitle);
         dlgCard.addView(hdrRow);
 
         dlgBody = new TextView(this);
-        dlgBody.setTextColor(Color.rgb(228, 238, 246));
-        dlgBody.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-        dlgBody.setLineSpacing(2.0f, 1.08f);
-        dlgBody.setPadding(0, 6, 0, 8);
+        dlgBody.setTextColor(FG_PROSE);
+        dlgBody.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.6f);
+        dlgBody.setTypeface(Typeface.SERIF);
+        dlgBody.setLineSpacing(dp(2), 1.12f);
+        dlgBody.setPadding(0, dp(5), 0, dp(7));
         dlgCard.addView(dlgBody);
 
         for (int i = 0; i < 3; ++i) {
@@ -568,13 +736,13 @@ public class MainActivity extends Activity {
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.setBackgroundColor(i == 0 ? BG_CHOICE_SEL : BG_CHOICE);
-            row.setPadding(20, 10, 20, 10);
+            row.setPadding(dp(12), dp(7), dp(12), dp(7));
             row.setFocusable(false);
             row.setOnClickListener(v -> runGlThenSync(() -> nativeChoose(idx)));
 
             TextView mainT = new TextView(this);
             mainT.setTextColor(Color.WHITE);
-            mainT.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.8f);
+            mainT.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.2f);
             row.addView(mainT, new LinearLayout.LayoutParams(
                     0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.0f));
 
@@ -583,18 +751,18 @@ public class MainActivity extends Activity {
             tradeCol.setGravity(Gravity.END);
             LinearLayout.LayoutParams tcLp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            tcLp.setMargins(18, 0, 0, 0);
+            tcLp.setMargins(dp(14), 0, 0, 0);
 
             TextView effT = new TextView(this);
             effT.setTextColor(Color.rgb(112, 214, 168));
-            effT.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.2f);
+            effT.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.6f);
             effT.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
             effT.setGravity(Gravity.END);
             tradeCol.addView(effT);
 
             TextView badT = new TextView(this);
             badT.setTextColor(Color.rgb(226, 150, 122));
-            badT.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.0f);
+            badT.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.4f);
             badT.setTypeface(Typeface.MONOSPACE);
             badT.setGravity(Gravity.END);
             tradeCol.addView(badT);
@@ -603,7 +771,7 @@ public class MainActivity extends Activity {
 
             LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            rLp.setMargins(0, i == 0 ? 0 : 6, 0, 0);
+            rLp.setMargins(0, i == 0 ? 0 : dp(4), 0, 0);
             dlgCard.addView(row, rLp);
             choiceRows[i] = row;
             choiceTexts[i] = mainT;
@@ -613,7 +781,7 @@ public class MainActivity extends Activity {
         final FrameLayout.LayoutParams dlgLp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.BOTTOM);
-        dlgLp.setMargins(28, 0, 28, 12);
+        dlgLp.setMargins(dp(20), 0, dp(20), dp(10));
         root.addView(dlgCard, dlgLp);
 
         // Ending / aftermath card
@@ -665,9 +833,10 @@ public class MainActivity extends Activity {
             logText.setLayoutParams(logLp);
             cBarLp.setMargins(0, 0, 20 + safeRight, 16 + safeBottom);
             combatBar.setLayoutParams(cBarLp);
-            introLp.setMargins(28 + safeLeft, 0, 28 + safeRight, 12 + safeBottom);
-            introCard.setLayoutParams(introLp);
-            dlgLp.setMargins(28 + safeLeft, 0, 28 + safeRight, 12 + safeBottom);
+            preInner.setPadding(dp(44) + safeLeft, dp(18) + safeTop, dp(44) + safeRight, dp(16) + safeBottom);
+            narrLp.setMargins(dp(24) + safeLeft, 0, dp(24) + safeRight, dp(12) + safeBottom);
+            narrCard.setLayoutParams(narrLp);
+            dlgLp.setMargins(dp(20) + safeLeft, 0, dp(20) + safeRight, dp(10) + safeBottom);
             dlgCard.setLayoutParams(dlgLp);
             return insets;
         });
@@ -738,7 +907,11 @@ public class MainActivity extends Activity {
                 runGlThenSync(MainActivity::nativeShift);
                 return true;
             case KeyEvent.KEYCODE_BUTTON_Y:
-                runGlThenSync(MainActivity::nativeEndTurn);
+                if (lastIsPrelude) {
+                    runGlThenSync(MainActivity::nativeSkipPrelude);
+                } else {
+                    runGlThenSync(MainActivity::nativeEndTurn);
+                }
                 return true;
             case KeyEvent.KEYCODE_BUTTON_L1:
                 runGlThenSync(MainActivity::nativePadFocusUnit);

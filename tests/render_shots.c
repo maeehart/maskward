@@ -94,14 +94,37 @@ int main(int argc, char **argv) {
         mk_renderer_set_overlay(r, ov, mw_game_build_overlay(&g, ov, 128u));
         mk_renderer_render(r, &g.world, W, H, &rs);
     }
-    snprintf(path, sizeof(path), "%s/mw_dialogue.ppm", out_dir);
+    snprintf(path, sizeof(path), "%s/mw_prelude.ppm", out_dir);
     mk_renderer_read_ppm(W, H, path);
-    printf("SHOT dialogue | draws=%u tris=%u err=0x%x\n", rs.draw_calls, rs.terrain_tris, (unsigned)glGetError());
+    printf("SHOT prelude  | draws=%u tris=%u err=0x%x\n", rs.draw_calls, rs.terrain_tris, (unsigned)glGetError());
 
-    mw_game_begin_story(&g);
-    mw_game_choose_dialogue(&g, 0u);
-    mw_game_choose_dialogue(&g, 1u);
-    mw_game_choose_dialogue(&g, 2u);
+    mw_game_skip_prelude(&g);          /* -> 4 (Bootsteps) */
+    mw_game_advance_story(&g);         /* -> 5 (Choice 1: Kess) */
+    mw_game_choose_dialogue(&g, 0u);   /* BRIBE Kess outcome */
+    mw_game_advance_story(&g);         /* -> 6 (Breach narration + flash) */
+    mw_game_advance_story(&g);         /* -> 7 (Choice 2: The Breach) */
+    for (int i = 0; i < 18; ++i) {
+        mw_game_tick(&g, 0.03f);
+        if (g.tile_colors_dirty) {
+            mk_renderer_set_tile_colors(r, g.tile_colors, MW_MAP_W * MW_MAP_H);
+            g.tile_colors_dirty = 0;
+        }
+        if (g.entity_tints_dirty) {
+            mk_renderer_set_entity_tints(r, g.entity_tints, MW_MAX_ENTITIES);
+            g.entity_tints_dirty = 0;
+        }
+        mk_renderer_set_overlay(r, ov, mw_game_build_overlay(&g, ov, 128u));
+        mk_renderer_render(r, &g.world, W, H, &rs);
+    }
+    snprintf(path, sizeof(path), "%s/mw_breach.ppm", out_dir);
+    mk_renderer_read_ppm(W, H, path);
+    printf("SHOT breach   | draws=%u tris=%u err=0x%x\n", rs.draw_calls, rs.terrain_tris, (unsigned)glGetError());
+
+    mw_game_choose_dialogue(&g, 1u);   /* SAVE MAREN outcome */
+    mw_game_advance_story(&g);         /* -> 8 (Engine Dies) */
+    mw_game_advance_story(&g);         /* -> 9 (Archon Solis) */
+    mw_game_choose_dialogue(&g, 2u);   /* IGNORE outcome */
+    mw_game_advance_story(&g);         /* -> COMBAT */
     for (int i = 0; i < 20; ++i) {
         mw_game_tick(&g, 0.03f);
         if (g.tile_colors_dirty) {
