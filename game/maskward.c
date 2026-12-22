@@ -241,6 +241,44 @@ static void update_entity_tints(MwGame *g) {
     g->entity_tints_dirty = 1;
 }
 
+static void step_world(MwGame *g, float dt) {
+    MK_World *w = &g->world;
+    mk_step_fused_soa(w, dt);
+    /* Salt Cistern is a lit indoor arena: never erase alive guards from the 3D scene
+     * just because a unit stepped behind a 1-tile pillar (LoS checks stay strict for fire). */
+    for (uint32_t i = 0u; i < w->entity_count; ++i) {
+        uint8_t fl = w->flags[i];
+        float norm;
+        int32_t q;
+        MK_Instance *inst;
+        if ((fl & (MK_ENT_ACTIVE | MK_ENT_ALIVE)) != (MK_ENT_ACTIVE | MK_ENT_ALIVE)) continue;
+        if (w->team[i] != MK_TEAM_ENEMY) continue;
+        if (fl & MK_ENT_VISIBLE) continue;
+        fl |= MK_ENT_VISIBLE;
+        w->flags[i] = fl;
+        if (w->instance_count >= w->cfg.max_instances) continue;
+        if (!mk_frustum_sphere_visible(&w->cam, w->px[i], w->py[i], w->pz[i] + 0.9f,
+                                       w->radius[i] + w->cam.cull_radius_pad)) {
+            continue;
+        }
+        norm = fmodf(w->yaw[i], 2.0f * MK_PI_F);
+        if (norm < 0.0f) norm += 2.0f * MK_PI_F;
+        norm /= (2.0f * MK_PI_F);
+        q = (int32_t)(norm * 65536.0f);
+        inst = &w->instances[w->instance_count++];
+        inst->wx         = w->px[i];
+        inst->wy         = w->py[i];
+        inst->wz         = w->pz[i];
+        inst->scale      = 1.0f;
+        inst->yaw_u16    = (uint16_t)(q & 0xFFFF);
+        inst->mesh_id    = w->mesh_id[i];
+        inst->flags_team = (uint16_t)((uint16_t)fl | ((uint16_t)w->team[i] << 8));
+        inst->height_q8  = 256u;
+        inst->rgba_tint  = (fl & MK_ENT_IN_COVER) ? 0xFF5560FFu : 0xFF3E45EBu;
+        inst->entity_id  = i;
+    }
+}
+
 static void set_log(MwGame *g, const char *msg) {
     snprintf(g->event_log, sizeof(g->event_log), "%s", msg ? msg : "");
 }
@@ -507,7 +545,7 @@ static void rebuild_world_for_phase(MwGame *g, int combat_mode) {
         g->phase = MW_PHASE_STORY;
     }
     spawn_scene_cast(g, combat_mode);
-    mk_step_fused_soa(&g->world, 0.016f);
+    step_world(g, 0.016f);
 
     if (combat_mode) {
         float bonus_ap = 0.0f;
@@ -604,7 +642,7 @@ static void sync_story_stage(MwGame *g) {
         spawn_vfx_ring(g, 9.5f, 13.0f, 0.25f, 0xFF4050FFu);
         push_sound(g, MW_SND_BREACH);
         update_entity_tints(g);
-        mk_step_fused_soa(&g->world, 0.016f);
+        step_world(g, 0.016f);
     }
     /* Reflect Kess stepping aside on bribe outcome */
     if ((g->story.flags & MW_FLAG_BRIBED_KESS) && g->kess_id != UINT32_MAX) {
@@ -625,7 +663,7 @@ static void sync_story_stage(MwGame *g) {
             g->world.flags[g->maren_id] &= (uint8_t)~(MK_ENT_ALIVE | MK_ENT_ACTIVE);
         }
     }
-    mk_step_fused_soa(&g->world, 0.016f);
+    step_world(g, 0.016f);
     apply_story_focus(g);
 }
 
@@ -1952,7 +1990,7 @@ int mw_game_load_file(MwGame *g, const char *path) {
     g->world.tactical = b.tactical;
     update_water_colors(g);
     update_entity_tints(g);
-    mk_step_fused_soa(&g->world, 0.016f);
+    step_world(g, 0.016f);
     if (g->phase == MW_PHASE_COMBAT) {
         uint32_t na = mk_tactical_active_unit(&g->world);
         if (na != UINT32_MAX) {
@@ -2063,7 +2101,7 @@ void mw_game_tick(MwGame *g, float dt) {
     }
     mk_cam_update(&g->world.cam);
 
-    mk_step_fused_soa(&g->world, dt);
+    step_world(g, dt);
 
     /* Append dynamic muzzle/tracer glow lights after mk_step_fused_soa resets light_count */
     for (uint32_t i = 0u; i < MW_MAX_VFX && g->world.light_count < MK_MAX_LIGHTS; ++i) {

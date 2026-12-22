@@ -293,12 +293,60 @@ static void test_keep_tarek_and_gamepad_and_extract(void) {
     mw_game_destroy(&g);
 }
 
+static void test_guards_stay_visible_behind_pillar(void) {
+    MwGame g;
+    uint32_t alive_en = 0u, inst_en = 0u;
+    assert(mw_game_init(&g, 16.0f / 9.0f, 555u));
+    while (g.phase == MW_PHASE_STORY) {
+        assert(mw_game_cursor_confirm(&g));
+    }
+    assert(g.phase == MW_PHASE_COMBAT);
+
+    /* Park Oran directly behind high-cover pillar (11,6) and verify (13,6) leaves FoW visible_bits */
+    g.world.px[g.oran_id] = 10.5f;
+    g.world.py[g.oran_id] = 6.5f;
+    g.world.pz[g.oran_id] = 0.0f;
+    if (g.tarek_id != UINT32_MAX) {
+        g.world.px[g.tarek_id] = 10.5f;
+        g.world.py[g.tarek_id] = 6.5f;
+    }
+    for (uint32_t i = 0u; i < g.world.entity_count; ++i) {
+        if ((g.world.flags[i] & MK_ENT_ALIVE) && g.world.team[i] == MK_TEAM_ENEMY) {
+            g.world.px[i] = 13.5f;
+            g.world.py[i] = 6.5f;
+            break;
+        }
+    }
+    g.world.cam.target[0] = 12.5f;
+    g.world.cam.target[1] = 7.5f;
+    g.world.cam.target[2] = 0.0f;
+    g.world.cam.distance = 28.0f;
+    mw_game_tick(&g, 0.016f);
+
+    /* Confirm pillar really blocks FoW to guard at (13,6) while step_world keeps it rendered */
+    assert(!mk_bitset_test(g.world.visible_bits, 6u * MW_MAP_W + 13u));
+    for (uint32_t i = 0u; i < g.world.entity_count; ++i) {
+        if ((g.world.flags[i] & MK_ENT_ALIVE) && g.world.team[i] == MK_TEAM_ENEMY) {
+            ++alive_en;
+            assert(g.world.flags[i] & MK_ENT_VISIBLE);
+            int found = 0;
+            for (uint32_t k = 0u; k < g.world.instance_count; ++k) {
+                if (g.world.instances[k].entity_id == i) { found = 1; break; }
+            }
+            if (found) ++inst_en;
+        }
+    }
+    assert(alive_en > 0u && inst_en == alive_en);
+    mw_game_destroy(&g);
+}
+
 int main(void) {
     test_solo_start_and_losing_tarek();
     test_maren_medic_and_shaken_and_bribe_reinf();
     test_costly_minor_shift_and_detection();
     test_attack_modes_brace_ambush_vfx_and_save();
     test_keep_tarek_and_gamepad_and_extract();
-    printf("ALL MASKWARD v0.5 TESTS PASSED (attack modes, cover/brace, ambush, VFX/lights/popups, sound queue, sequenced AI, Save/Load)\n");
+    test_guards_stay_visible_behind_pillar();
+    printf("ALL MASKWARD v0.5 TESTS PASSED (attack modes, cover/brace, ambush, VFX/lights/popups, sound queue, sequenced AI, Save/Load, guard visibility)\n");
     return 0;
 }
