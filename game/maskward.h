@@ -3,6 +3,7 @@
 
 #include "monokernel.h"
 #include "story.h"
+#include "world_gen.h"
 
 #include <stdint.h>
 
@@ -10,26 +11,28 @@
 extern "C" {
 #endif
 
-#define MW_MAP_W         24u
-#define MW_MAP_H         16u
-#define MW_MAX_ENTITIES  64u
-#define MW_MAX_INST      256u
-#define MW_MAX_LABELS    16u
-#define MW_MAX_POPUPS    16u
-#define MW_MAX_VFX       32u
-#define MW_MAX_AI_Q      32u
-#define MW_MAX_SND_Q     16u
-#define MW_SHIFT_AP_COST 3.0f
-#define MW_SHIFT_HP_COST 6.0f
-#define MW_BRACE_AP_COST 2.0f
+#define MW_MAX_ENTITIES   64u
+#define MW_MAX_INST       256u
+#define MW_MAX_LABELS     24u
+#define MW_MAX_POPUPS     16u
+#define MW_MAX_VFX        32u
+#define MW_MAX_AI_Q       40u
+#define MW_MAX_SND_Q      16u
+#define MW_MAX_INTERACTS  32u
+#define MW_ENC_COUNT      6u
+
+#define MW_SHIFT_AP_COST  3.0f
+#define MW_SHIFT_HP_COST  6.0f
+#define MW_BRACE_AP_COST  2.0f
 #define MW_AMBUSH_AP_COST 3.0f
-#define MW_MED_AP_COST   3.0f
-#define MW_RGBA(r,g,b)   (0xFF000000u | ((uint32_t)(b) << 16) | ((uint32_t)(g) << 8) | (uint32_t)(r))
+#define MW_MED_AP_COST    3.0f
+#define MW_EMP_AP_COST    3.0f
 
 typedef enum MwPhase {
-    MW_PHASE_STORY  = 0, /* Preludes, title card, narration bridges, choices & outcomes */
-    MW_PHASE_COMBAT = 1,
-    MW_PHASE_ENDED  = 2
+    MW_PHASE_STORY   = 0, /* Prologue, title card, or in-world cinematic scene/choice */
+    MW_PHASE_COMBAT  = 1, /* Turn-based tactical encounter */
+    MW_PHASE_ENDED   = 2, /* Epilogue card with one of 4 endings */
+    MW_PHASE_EXPLORE = 3  /* Free analog-stick movement across the 84x56 harbor */
 } MwPhase;
 
 typedef enum MwOutcome {
@@ -42,14 +45,13 @@ typedef enum MwOutcome {
 typedef enum MwAttackMode {
     MW_ATK_SNAP     = 0, /* 3 AP, 0.85x dmg, -5% hit  */
     MW_ATK_AIMED    = 1, /* 5 AP, 1.30x dmg, +20% hit, +20% crit */
-    MW_ATK_SUPPRESS = 2  /* 4 AP, 0.55x dmg, +15% hit, always pins (-25% hit, -3 AP) */
+    MW_ATK_SUPPRESS = 2  /* 4 AP, 0.55x dmg, +15% hit, always pins */
 } MwAttackMode;
 
-/* Per-unit tactical stance / status bits */
 enum {
-    MW_ST_BRACE    = 1u << 0, /* Taking cover / hunkered (-25% hit, -35% in cover, no crits) */
-    MW_ST_AMBUSH   = 1u << 1, /* Overwatch reaction shot when enemy moves into LoS/range */
-    MW_ST_SUPPRESS = 1u << 2  /* Pinned (-25% hit, -3 AP on next turn) */
+    MW_ST_BRACE    = 1u << 0,
+    MW_ST_AMBUSH   = 1u << 1,
+    MW_ST_SUPPRESS = 1u << 2
 };
 
 typedef enum MwSoundId {
@@ -78,7 +80,11 @@ typedef enum MwLabelKind {
     MW_LBL_ENEMY    = 3,
     MW_LBL_EXTRACT  = 4,
     MW_LBL_PRISONER = 5,
-    MW_LBL_MAREN    = 6
+    MW_LBL_MAREN    = 6,
+    MW_LBL_NILA     = 7,
+    MW_LBL_NPC      = 8,
+    MW_LBL_BOSS     = 9,
+    MW_LBL_INTERACT = 10
 } MwLabelKind;
 
 typedef struct MwLabel {
@@ -87,8 +93,8 @@ typedef struct MwLabel {
     float   hp_frac;
     uint8_t kind;
     uint8_t is_active;
-    uint8_t cover_tier;  /* 0=none, 1=low, 2=high */
-    uint8_t stance;      /* MW_ST_* */
+    uint8_t cover_tier;
+    uint8_t stance;
     char    text[36];
 } MwLabel;
 
@@ -108,7 +114,7 @@ typedef struct MwPopupScreen {
 
 typedef struct MwBeamScreen {
     float    x0, y0, x1, y1;
-    float    mx, my;   /* muzzle screen point */
+    float    mx, my;
     float    alpha;
     float    width;
     int      has_muzzle;
@@ -164,10 +170,42 @@ typedef struct MwShotInfo {
     float ap_cost;
 } MwShotInfo;
 
+typedef enum MwInteractKind {
+    MW_INT_LORE     = 0, /* Reads lore terminal param = lore index */
+    MW_INT_SCENE    = 1, /* Starts MwSceneId (param) */
+    MW_INT_MEDCACHE = 2, /* Heals squad +25 HP */
+    MW_INT_SALVAGE  = 3, /* Grants +1 Salvage Cell */
+    MW_INT_VALVE    = 4, /* Foundry steam sabotage */
+    MW_INT_OVERRIDE = 5, /* Archive console shuts down 1 warden */
+    MW_INT_NILA     = 6, /* Rescue Engineer Nila (+ally!) */
+    MW_INT_VOSS     = 7, /* Black market upgrade trade */
+    MW_INT_PIP      = 8, /* Dockhand conversation */
+    MW_INT_CELLMATE = 9, /* Chained engineer in Block B */
+    MW_INT_ENCOUNTER= 10,/* Auto-triggers tactical combat enc_id (param) */
+    MW_INT_SKIFF    = 11 /* Extraction skiff ramp (requires Dren cleared) */
+} MwInteractKind;
+
+typedef struct MwInteract {
+    uint8_t  kind;
+    uint8_t  used;
+    uint8_t  auto_trigger; /* 1 = triggers on walking within radius */
+    uint8_t  param;
+    float    wx, wy, radius;
+    uint32_t abgr;
+    char     label[28];
+} MwInteract;
+
+typedef struct MwMinimapDot {
+    float    nx, ny; /* [0..1] map coordinates */
+    uint32_t argb;
+    uint8_t  kind;   /* 0=player, 1=ally, 2=enemy, 3=objective, 4=interact */
+} MwMinimapDot;
+
 typedef struct MwGame {
     MK_World     world;
     uint8_t     *arena;
     size_t       arena_bytes;
+    MwWorldData  wdata;
 
     MwPhase      phase;
     MwOutcome    outcome;
@@ -177,25 +215,69 @@ typedef struct MwGame {
     uint32_t     oran_id;
     uint32_t     tarek_id;
     uint32_t     maren_id;
+    uint32_t     nila_id;
     uint32_t     kess_id;
+    uint32_t     bram_id;
+    uint32_t     voss_id;
+    uint32_t     pip_id;
+    uint32_t     shard_id;
+    uint32_t     dren_id;
 
-    /* Combat stances & attack mode */
+    /* Per-unit encounter ownership (0..5 for combat enemies, 255 = squad/NPC) */
+    uint8_t      unit_enc[MW_MAX_ENTITIES];
     uint8_t      unit_stance[MW_MAX_ENTITIES];
-    float        unit_flash[MW_MAX_ENTITIES]; /* >0 brief hit flash */
+    float        unit_flash[MW_MAX_ENTITIES];
+    uint8_t      unit_role[MW_MAX_ENTITIES]; /* 0=std, 1=boss, 2=npc, 3=shard */
     MwAttackMode atk_mode;
+
+    /* Multi-zone campaign progress */
+    int          active_encounter; /* -1 in explore, 0..5 in combat */
+    int          pending_enc_after_scene; /* -1 or enc id to launch after current story scene */
+    uint8_t      enc_cleared[MW_ENC_COUNT];
+    uint32_t     enc_cleared_count;
+    uint32_t     salvage;
+    uint32_t     voss_tier;       /* 0 -> +5 dmg, 1 -> +15 max HP */
+    uint32_t     dmg_bonus;
+    uint32_t     max_hp_bonus;
+
+    /* Interactables & info modal card */
+    MwInteract   interacts[MW_MAX_INTERACTS];
+    uint32_t     interact_count;
+    int          nearest_interact; /* -1 or index */
+    int          info_open;
+    char         info_kicker[48];
+    char         info_title[64];
+    char         info_body[420];
+
+    /* Free-stick exploration state */
+    float        move_ix, move_iy;
+    float        walk_phase;
+    float        footstep_timer;
+    int          walk_goal_active;
+    float        walk_gx, walk_gy;
+    int32_t      walk_path[192 * 2];
+    uint32_t     walk_path_len;
+    uint32_t     walk_path_idx;
+    float        crumb_x[16];
+    float        crumb_y[16];
+    uint32_t     crumb_head;
+    float        crumb_dist;
+    uint8_t      last_zone;
+    char         zone_banner[40];
+    float        zone_banner_timer;
 
     /* Minor, costly Mimic quirk */
     uint32_t     shift_charges;
     uint32_t     disguised_turns;
     uint32_t     enemies_killed;
 
-    /* Rising tide surge & bribe alert reinforcement */
+    /* Rising tide surge & bribe reinforcement */
     uint32_t     tide_level;
     uint32_t     tide_start_round;
     uint32_t     last_surge_round;
     int          reinf_spawned;
 
-    /* Sequenced animation queue (enemy turns, ambushes, shot pacing) */
+    /* Sequenced AI queue */
     MwAiStep     ai_q[MW_MAX_AI_Q];
     uint32_t     ai_q_head, ai_q_tail;
     float        ai_timer;
@@ -205,17 +287,17 @@ typedef struct MwGame {
     uint32_t     ai_fooled_count;
     int          ai_pierced;
 
-    /* Active visual effects & floating popups */
+    /* VFX & popups */
     MwVfx        vfx[MW_MAX_VFX];
     MwPopup      popups[MW_MAX_POPUPS];
     float        cam_shake;
     float        shake_ox, shake_oy;
 
-    /* Sound ring drained by platform audio layer */
+    /* Sound event ring */
     uint8_t      snd_q[MW_MAX_SND_Q];
     uint32_t     snd_head, snd_tail;
 
-    /* UI selection & two-tap / gamepad cursor state */
+    /* Selection / cursor / UI */
     uint32_t     selected_enemy;
     int32_t      goal_tx;
     int32_t      goal_ty;
@@ -225,17 +307,17 @@ typedef struct MwGame {
     uint32_t     dlg_cursor;
     int          pad_enemy_cycle;
     int          show_help;
-    int          save_dirty; /* >0 signals platform auto-save entering combat/round */
+    int          save_dirty;
 
-    /* Per-tile color palette & per-entity tint arrays */
-    uint32_t     tile_colors[MW_MAP_W * MW_MAP_H];
+    /* Colors / tints */
+    uint32_t     tile_colors[MW_MAP_SZ];
     int          tile_colors_dirty;
     uint32_t     entity_tints[MW_MAX_ENTITIES];
     int          entity_tints_dirty;
 
-    /* Telemetry / HUD / event banner */
+    /* Telemetry / HUD / camera */
     float        sim_time;
-    float        breach_flash; /* >0 flashes crimson north alarm light */
+    float        breach_flash;
     uint32_t     turns_taken;
     uint32_t     rng_seed;
     char         event_log[160];
@@ -248,14 +330,20 @@ int      mw_game_init(MwGame *g, float aspect, uint32_t seed);
 void     mw_game_destroy(MwGame *g);
 void     mw_game_reset(MwGame *g, uint32_t seed);
 
-/* Cinematic story progression */
+/* Story / info cards */
 int      mw_game_advance_story(MwGame *g);
 void     mw_game_skip_prelude(MwGame *g);
 int      mw_game_choose_dialogue(MwGame *g, uint32_t choice_idx);
 void     mw_game_dlg_move(MwGame *g, int32_t dir);
+void     mw_game_close_info(MwGame *g);
 void     mw_game_toggle_help(MwGame *g);
 
-/* Combat actions & tactical modes */
+/* Free-roam exploration */
+void     mw_game_set_move_input(MwGame *g, float mx, float my);
+int      mw_game_interact(MwGame *g);
+void     mw_game_get_objective(const MwGame *g, float *out_wx, float *out_wy, char *buf, uint32_t buf_sz);
+
+/* Combat / unified controls */
 int      mw_game_tap_world(MwGame *g, float nx, float ny);
 void     mw_game_cursor_move(MwGame *g, int32_t sx, int32_t sy);
 int      mw_game_cursor_confirm(MwGame *g);
@@ -268,27 +356,29 @@ int      mw_game_calc_shot(const MwGame *g, uint32_t att, uint32_t tgt, MwAttack
 int      mw_game_activate_ambush(MwGame *g);
 int      mw_game_activate_brace(MwGame *g);
 int      mw_game_activate_med(MwGame *g);
+int      mw_game_activate_emp(MwGame *g);
 int      mw_game_activate_shift(MwGame *g);
 int      mw_game_end_turn(MwGame *g);
 void     mw_game_recenter_cam(MwGame *g);
 int      mw_game_is_animating(const MwGame *g);
 
-/* Audio event drain */
+/* Audio */
 int      mw_game_pop_sound(MwGame *g);
 
-/* Versioned Save / Load */
+/* Versioned Save / Load (MWSV v2) */
 int      mw_game_save_file(const MwGame *g, const char *path);
 int      mw_game_load_file(MwGame *g, const char *path);
 int      mw_game_has_save_file(const char *path);
 
-/* Per-frame step, 3D markers/VFX, and projected 2D world labels/popups */
+/* Frame step + overlays + minimap */
 void     mw_game_tick(MwGame *g, float dt);
 uint32_t mw_game_build_overlay(MwGame *g, MK_Instance *out, uint32_t max_out);
 uint32_t mw_game_build_labels(const MwGame *g, MwLabel *out, uint32_t max_out);
 uint32_t mw_game_build_popups(const MwGame *g, MwPopupScreen *out, uint32_t max_out);
 uint32_t mw_game_build_beams(const MwGame *g, MwBeamScreen *out, uint32_t max_out);
-int      mw_game_is_extraction_tile(int32_t tx, int32_t ty);
-int      mw_game_is_basin_tile(int32_t tx, int32_t ty);
+uint32_t mw_game_build_minimap(const MwGame *g, MwMinimapDot *out, uint32_t max_out);
+int      mw_game_is_extraction_tile(const MwGame *g, int32_t tx, int32_t ty);
+int      mw_game_is_basin_tile(const MwGame *g, int32_t tx, int32_t ty);
 
 const char *mw_game_build_hud_text(MwGame *g, char *buf, uint32_t buf_sz);
 const char *mw_game_outcome_title(MwOutcome o);

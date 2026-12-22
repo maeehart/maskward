@@ -6,25 +6,61 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+static void save_ppm(const char *path, int w, int h) {
+    size_t row = (size_t)w * 3u;
+    unsigned char *rgb = (unsigned char *)malloc(row * (size_t)h);
+    unsigned char *rgba = (unsigned char *)malloc((size_t)w * (size_t)h * 4u);
+    FILE *fp;
+    if (!rgb || !rgba) { free(rgb); free(rgba); return; }
+    glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+    for (int y = 0; y < h; ++y) {
+        int sy = h - 1 - y;
+        for (int x = 0; x < w; ++x) {
+            size_t si = ((size_t)sy * (size_t)w + (size_t)x) * 4u;
+            size_t di = ((size_t)y  * (size_t)w + (size_t)x) * 3u;
+            rgb[di + 0] = rgba[si + 0];
+            rgb[di + 1] = rgba[si + 1];
+            rgb[di + 2] = rgba[si + 2];
+        }
+    }
+    fp = fopen(path, "wb");
+    if (fp) {
+        fprintf(fp, "P6\n%d %d\n255\n", w, h);
+        fwrite(rgb, 1u, row * (size_t)h, fp);
+        fclose(fp);
+    }
+    free(rgb); free(rgba);
+}
+
+static void snap_zone(MwGame *g, MK_Renderer *ren, MK_Instance *ov, int w, int h,
+                      const char *label, const char *path, float px, float py, float tx, float ty, float tz, float yaw, float dist) {
+    MK_RenderStats rs;
+    uint32_t ov_n;
+    g->world.px[g->oran_id] = px; g->world.py[g->oran_id] = py; g->world.pz[g->oran_id] = mk_sample_ground_z(&g->world, px, py);
+    g->world.cam.target[0] = tx; g->world.cam.target[1] = ty; g->world.cam.target[2] = tz + 0.5f;
+    g->world.cam.yaw = yaw; g->world.cam.pitch = 0.78f; g->world.cam.distance = dist;
+    g->follow_cam_dirty = 0;
+    mk_cam_update(&g->world.cam);
+    mw_game_tick(g, 0.016f);
+    if (g->tile_colors_dirty) { mk_renderer_set_tile_colors(ren, g->tile_colors, MW_MAP_SZ); g->tile_colors_dirty = 0; }
+    if (g->entity_tints_dirty) { mk_renderer_set_entity_tints(ren, g->entity_tints, MW_MAX_ENTITIES); g->entity_tints_dirty = 0; }
+    ov_n = mw_game_build_overlay(g, ov, 160u);
+    mk_renderer_set_overlay(ren, ov, ov_n);
+    mk_renderer_render(ren, &g->world, w, h, &rs);
+    glFinish();
+    save_ppm(path, w, h);
+    printf("SHOT %-8s | draws=%u tris=%u err=0x%x\n", label, rs.draw_calls, rs.terrain_tris, glGetError());
+}
+
 int main(int argc, char **argv) {
     const char *out_dir = (argc > 1) ? argv[1] : "build";
     const int W = 960, H = 540;
-    EGLDisplay dpy;
-    EGLConfig cfg;
-    EGLint ncfg = 0;
-    EGLSurface surf = EGL_NO_SURFACE;
-    EGLContext ctx;
-    GLuint fbo = 0u, col = 0u, dep = 0u;
-    int use_fbo = 0;
-    MwGame g;
-    MK_Renderer *r;
-    MK_RenderCaps caps;
-    MK_RenderStats rs;
-    MK_Instance ov[128];
-    char path[256];
+    EGLDisplay dpy; EGLConfig cfg; EGLint ncfg = 0;
+    EGLSurface surf = EGL_NO_SURFACE; EGLContext ctx;
+    GLuint fbo = 0u, col = 0u, dep = 0u; int use_fbo = 0;
+    MK_RenderCaps caps; MK_Renderer *ren; MwGame g; MK_Instance ov[160]; char path[256];
     const EGLint pbuf_cfg[] = {
-        EGL_SURFACE_TYPE, EGL_PBUFFER_BIT,
-        EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT,
+        EGL_SURFACE_TYPE, EGL_PBUFFER_BIT, EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT,
         EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8,
         EGL_DEPTH_SIZE, 24, EGL_NONE
     };
@@ -36,22 +72,18 @@ int main(int argc, char **argv) {
     const EGLint pb_attr[] = { EGL_WIDTH, W, EGL_HEIGHT, H, EGL_NONE };
     const EGLint ctx_attr[] = { EGL_CONTEXT_CLIENT_VERSION, 3, EGL_NONE };
 
-    dpy = eglGetPlatformDisplay(0x31DD /* EGL_PLATFORM_SURFACELESS_MESA */, EGL_DEFAULT_DISPLAY, NULL);
+    dpy = eglGetPlatformDisplay(0x31DD, EGL_DEFAULT_DISPLAY, NULL);
     if (dpy != EGL_NO_DISPLAY && eglInitialize(dpy, NULL, NULL)) {
         use_fbo = 1;
     } else {
         dpy = eglGetDisplay(EGL_DEFAULT_DISPLAY);
         if (dpy == EGL_NO_DISPLAY || !eglInitialize(dpy, NULL, NULL)) {
-            fprintf(stderr, "EGL init failed\n");
-            return 1;
+            fprintf(stderr, "EGL init failed\n"); return 1;
         }
     }
     eglBindAPI(EGL_OPENGL_ES_API);
     if (!eglChooseConfig(dpy, use_fbo ? sl_cfg : pbuf_cfg, &cfg, 1, &ncfg) || ncfg < 1) {
-        if (!use_fbo) {
-            fprintf(stderr, "EGL config failed\n");
-            return 1;
-        }
+        if (!use_fbo) { fprintf(stderr, "EGL config failed\n"); return 1; }
         cfg = (EGLConfig)0;
     }
     if (!use_fbo) {
@@ -60,95 +92,41 @@ int main(int argc, char **argv) {
     }
     ctx = eglCreateContext(dpy, cfg, EGL_NO_CONTEXT, ctx_attr);
     if (ctx == EGL_NO_CONTEXT || !eglMakeCurrent(dpy, surf, surf, ctx)) {
-        fprintf(stderr, "EGL context failed\n");
-        return 1;
+        fprintf(stderr, "EGL context failed\n"); return 1;
     }
     if (use_fbo) {
-        glGenFramebuffers(1, &fbo);
-        glBindFramebuffer(GL_FRAMEBUFFER, fbo);
-        glGenRenderbuffers(1, &col);
-        glBindRenderbuffer(GL_RENDERBUFFER, col);
+        glGenFramebuffers(1, &fbo); glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+        glGenRenderbuffers(1, &col); glBindRenderbuffer(GL_RENDERBUFFER, col);
         glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, W, H);
         glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, col);
-        glGenRenderbuffers(1, &dep);
-        glBindRenderbuffer(GL_RENDERBUFFER, dep);
+        glGenRenderbuffers(1, &dep); glBindRenderbuffer(GL_RENDERBUFFER, dep);
         glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, W, H);
         glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, dep);
+        glViewport(0, 0, W, H);
     }
 
-    if (!mw_game_init(&g, (float)W / (float)H, 12345u)) return 1;
-    r = mk_renderer_create(MW_MAX_INST, MW_MAP_W, MW_MAP_H, &caps);
-    if (!r) return 1;
-    printf("RENDERER: %s | %s | profile=%d\n", caps.renderer_str, caps.version_str, (int)caps.profile);
+    if (!mw_game_init(&g, (float)W / (float)H, 0x51A7F00Du)) return 1;
+    mw_game_skip_prelude(&g);
+    ren = mk_renderer_create(MW_MAX_INST, MW_MAP_W, MW_MAP_H, &caps);
+    if (!ren) { fprintf(stderr, "mk_renderer_create failed\n"); return 1; }
+    printf("RENDERER: %s | map=%ux%u (%u tiles)\n", caps.renderer_str, MW_MAP_W, MW_MAP_H, MW_MAP_SZ);
 
-    for (int i = 0; i < 3; ++i) {
-        mw_game_tick(&g, 0.016f);
-        if (g.tile_colors_dirty) {
-            mk_renderer_set_tile_colors(r, g.tile_colors, MW_MAP_W * MW_MAP_H);
-            g.tile_colors_dirty = 0;
-        }
-        if (g.entity_tints_dirty) {
-            mk_renderer_set_entity_tints(r, g.entity_tints, MW_MAX_ENTITIES);
-            g.entity_tints_dirty = 0;
-        }
-        mk_renderer_set_overlay(r, ov, mw_game_build_overlay(&g, ov, 128u));
-        mk_renderer_render(r, &g.world, W, H, &rs);
-    }
-    snprintf(path, sizeof(path), "%s/mw_prelude.ppm", out_dir);
-    mk_renderer_read_ppm(W, H, path);
-    printf("SHOT prelude  | draws=%u tris=%u err=0x%x\n", rs.draw_calls, rs.terrain_tris, (unsigned)glGetError());
+    snprintf(path, sizeof(path), "%s/v06_cistern.ppm", out_dir);
+    snap_zone(&g, ren, ov, W, H, "cistern", path, 7.5f, 6.0f, 12.5f, 10.5f, 0.0f, -1.10f, 22.0f);
+    snprintf(path, sizeof(path), "%s/v06_foundry.ppm", out_dir);
+    snap_zone(&g, ren, ov, W, H, "foundry", path, 15.5f, 41.0f, 15.5f, 41.0f, 0.72f, -0.95f, 24.0f);
+    snprintf(path, sizeof(path), "%s/v06_market.ppm", out_dir);
+    snap_zone(&g, ren, ov, W, H, "market",  path, 41.5f, 14.0f, 41.5f, 14.0f, 0.0f, -1.20f, 24.0f);
+    snprintf(path, sizeof(path), "%s/v06_vault.ppm", out_dir);
+    snap_zone(&g, ren, ov, W, H, "vault",   path, 48.0f, 43.0f, 48.0f, 43.0f, 0.0f, -1.05f, 24.0f);
+    snprintf(path, sizeof(path), "%s/v06_yards.ppm", out_dir);
+    snap_zone(&g, ren, ov, W, H, "yards",   path, 70.5f, 14.5f, 70.5f, 14.5f, 0.0f, -1.10f, 24.0f);
+    snprintf(path, sizeof(path), "%s/v06_skydock.ppm", out_dir);
+    snap_zone(&g, ren, ov, W, H, "skydock", path, 73.0f, 43.0f, 73.0f, 43.0f, 0.36f, -1.05f, 24.0f);
 
-    mw_game_skip_prelude(&g);          /* -> 4 (Bootsteps) */
-    mw_game_advance_story(&g);         /* -> 5 (Choice 1: Kess) */
-    mw_game_choose_dialogue(&g, 0u);   /* BRIBE Kess outcome */
-    mw_game_advance_story(&g);         /* -> 6 (Breach narration + flash) */
-    mw_game_advance_story(&g);         /* -> 7 (Choice 2: The Breach) */
-    for (int i = 0; i < 18; ++i) {
-        mw_game_tick(&g, 0.03f);
-        if (g.tile_colors_dirty) {
-            mk_renderer_set_tile_colors(r, g.tile_colors, MW_MAP_W * MW_MAP_H);
-            g.tile_colors_dirty = 0;
-        }
-        if (g.entity_tints_dirty) {
-            mk_renderer_set_entity_tints(r, g.entity_tints, MW_MAX_ENTITIES);
-            g.entity_tints_dirty = 0;
-        }
-        mk_renderer_set_overlay(r, ov, mw_game_build_overlay(&g, ov, 128u));
-        mk_renderer_render(r, &g.world, W, H, &rs);
-    }
-    snprintf(path, sizeof(path), "%s/mw_breach.ppm", out_dir);
-    mk_renderer_read_ppm(W, H, path);
-    printf("SHOT breach   | draws=%u tris=%u err=0x%x\n", rs.draw_calls, rs.terrain_tris, (unsigned)glGetError());
-
-    mw_game_choose_dialogue(&g, 1u);   /* SAVE MAREN outcome */
-    mw_game_advance_story(&g);         /* -> 8 (Engine Dies) */
-    mw_game_advance_story(&g);         /* -> 9 (Archon Solis) */
-    mw_game_choose_dialogue(&g, 2u);   /* IGNORE outcome */
-    mw_game_advance_story(&g);         /* -> COMBAT */
-    for (int i = 0; i < 20; ++i) {
-        mw_game_tick(&g, 0.03f);
-        if (g.tile_colors_dirty) {
-            mk_renderer_set_tile_colors(r, g.tile_colors, MW_MAP_W * MW_MAP_H);
-            g.tile_colors_dirty = 0;
-        }
-        if (g.entity_tints_dirty) {
-            mk_renderer_set_entity_tints(r, g.entity_tints, MW_MAX_ENTITIES);
-            g.entity_tints_dirty = 0;
-        }
-        mk_renderer_set_overlay(r, ov, mw_game_build_overlay(&g, ov, 128u));
-        mk_renderer_render(r, &g.world, W, H, &rs);
-    }
-    snprintf(path, sizeof(path), "%s/mw_combat.ppm", out_dir);
-    mk_renderer_read_ppm(W, H, path);
-    printf("SHOT combat   | draws=%u tris=%u err=0x%x\n", rs.draw_calls, rs.terrain_tris, (unsigned)glGetError());
-
-    mk_renderer_destroy(r);
+    mk_renderer_destroy(ren);
     mw_game_destroy(&g);
-    if (use_fbo) {
-        glDeleteRenderbuffers(1, &dep);
-        glDeleteRenderbuffers(1, &col);
-        glDeleteFramebuffers(1, &fbo);
-    }
+    if (use_fbo) { glDeleteRenderbuffers(1, &col); glDeleteRenderbuffers(1, &dep); glDeleteFramebuffers(1, &fbo); }
     eglDestroyContext(dpy, ctx);
     if (surf != EGL_NO_SURFACE) eglDestroySurface(dpy, surf);
     eglTerminate(dpy);

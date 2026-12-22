@@ -22,6 +22,7 @@ echo "[1/6] Compiling libmaskward.so (arm64-v8a, 16KB page aligned)..."
   "${ROOT}/engine/core/monokernel.c" \
   "${ROOT}/engine/render/renderer_gles3.c" \
   "${ROOT}/game/story.c" \
+  "${ROOT}/game/world_gen.c" \
   "${ROOT}/game/maskward.c" \
   "${ROOT}/android/jni/maskward_jni.c" \
   -o "$OUT/apk/lib/arm64-v8a/libmaskward.so" \
