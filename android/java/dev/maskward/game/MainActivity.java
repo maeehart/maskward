@@ -1,8 +1,12 @@
 package dev.maskward.game;
 
 import android.app.Activity;
+import android.content.Context;
+import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Insets;
+import android.graphics.Paint;
+import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.opengl.GLSurfaceView;
 import android.os.Bundle;
@@ -34,23 +38,34 @@ public class MainActivity extends Activity {
         System.loadLibrary("maskward");
     }
 
-    private static final int BG_HUD        = Color.argb(175, 10, 16, 26);
-    private static final int BG_CARD       = Color.argb(215, 10, 16, 26);
-    private static final int BG_CHOICE     = Color.argb(225, 22, 38, 56);
-    private static final int BG_CHOICE_SEL = Color.argb(245, 34, 96, 128);
-    private static final int BG_ACTION     = Color.argb(220, 22, 92, 114);
-    private static final int BG_VEIL       = Color.argb(235, 180, 132, 32);
+    private static final int BG_HUD        = Color.argb(190, 10, 16, 26);
+    private static final int BG_CARD       = Color.argb(228, 9, 15, 24);
+    private static final int BG_CHOICE     = Color.argb(232, 22, 38, 56);
+    private static final int BG_CHOICE_SEL = Color.argb(248, 30, 96, 128);
+    private static final int BG_ACTION     = Color.argb(225, 22, 108, 130);
+    private static final int BG_VEIL       = Color.argb(238, 180, 132, 32);
     private static final int BG_WARN       = Color.argb(225, 152, 54, 54);
     private static final int BG_DISABLED   = Color.argb(145, 34, 44, 56);
+    private static final int BG_CONSEQ     = Color.argb(200, 26, 68, 56);
+    private static final int BG_HELP       = Color.argb(210, 12, 24, 38);
+
+    private static final int PHASE_INTRO    = 0;
+    private static final int PHASE_DIALOGUE = 1;
+    private static final int PHASE_COMBAT   = 2;
+    private static final int PHASE_ENDED    = 3;
 
     private static native void nativeInit();
     private static native void nativeResize(int width, int height);
     private static native void nativeDraw();
+    private static native int  nativeFillLabels(float[] x, float[] y, float[] hp, int[] kind, int[] act, String[] text);
     private static native void nativeSetAnalog(float rx, float ry, float lt, float rt);
     private static native void nativeOrbit(float dYaw, float dPitch);
     private static native void nativeZoom(float factor);
     private static native void nativePan(float dRight, float dForward);
     private static native void nativeTap(float nx, float ny);
+    private static native void nativeBeginStory();
+    private static native void nativeToggleHelp();
+    private static native int  nativeGetShowHelp();
     private static native void nativePadMove(int dx, int dy);
     private static native void nativePadConfirm();
     private static native void nativePadCancel();
@@ -61,21 +76,116 @@ public class MainActivity extends Activity {
     private static native void nativeEndTurn();
     private static native void nativeReset();
     private static native void nativeRecenter();
-    private static native int nativeGetPhase();
-    private static native int nativeGetDlgCursor();
-    private static native int nativeGetShiftState();
-    private static native int nativeGetSpeakerAccent();
-    private static native String nativeGetHud();
-    private static native String nativeGetLog();
+    private static native int  nativeGetPhase();
+    private static native int  nativeGetDlgCursor();
+    private static native int  nativeGetShiftState();
+    private static native int  nativeGetSpeakerAccent();
+    private static native String   nativeGetHud();
+    private static native String   nativeGetLog();
     private static native String[] nativeGetDialoguePack();
-    private static native String nativeGetSummaryText();
+    private static native String   nativeGetSummaryText();
+
+    /* Lightweight 2D Canvas overlay projecting character names, HP bars & ESCAPE PAD from 3D world */
+    private static final class LabelView extends View {
+        private static final int MAX_L = 16;
+        private final float[] xs = new float[MAX_L];
+        private final float[] ys = new float[MAX_L];
+        private final float[] hps = new float[MAX_L];
+        private final int[] kinds = new int[MAX_L];
+        private final int[] acts = new int[MAX_L];
+        private final String[] texts = new String[MAX_L];
+        private final Paint bgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint borderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint txtPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint barBgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint barFgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF pill = new RectF();
+        private boolean active = true;
+
+        LabelView(Context ctx) {
+            super(ctx);
+            float sp = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 9.5f,
+                    ctx.getResources().getDisplayMetrics());
+            txtPaint.setTextSize(sp);
+            txtPaint.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
+            txtPaint.setTextAlign(Paint.Align.CENTER);
+            borderPaint.setStyle(Paint.Style.STROKE);
+            borderPaint.setStrokeWidth(2.2f);
+            barBgPaint.setColor(Color.argb(200, 14, 18, 24));
+        }
+
+        void setActive(boolean on) {
+            active = on;
+            if (on) postInvalidateOnAnimation();
+        }
+
+        private static int accentForKind(int kind) {
+            switch (kind) {
+                case 0: return Color.rgb(92, 232, 174);  /* ORAN */
+                case 1: return Color.rgb(242, 108, 120); /* TAREK ALLY */
+                case 2: return Color.rgb(242, 186, 72);  /* KESS WARDEN */
+                case 3: return Color.rgb(122, 190, 242); /* GUARD */
+                case 4: return Color.rgb(72, 238, 152);  /* ESCAPE PAD */
+                default: return Color.rgb(242, 108, 120); /* PRISONER */
+            }
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            int w = getWidth(), h = getHeight();
+            if (w <= 1 || h <= 1) return;
+            int n = nativeFillLabels(xs, ys, hps, kinds, acts, texts);
+            Paint.FontMetrics fm = txtPaint.getFontMetrics();
+            float textH = fm.descent - fm.ascent;
+            for (int i = 0; i < n; ++i) {
+                String t = texts[i];
+                if (t == null || t.isEmpty()) continue;
+                float px = xs[i] * (float) w;
+                float py = ys[i] * (float) h;
+                int acc = accentForKind(kinds[i]);
+                boolean isAct = acts[i] != 0;
+                float tw = txtPaint.measureText(t);
+                float padX = 12f, padY = 6f;
+                boolean hasHp = hps[i] >= 0f;
+                float barH = hasHp ? 6f : 0f;
+                float gap = hasHp ? 4f : 0f;
+                float pw = Math.max(tw + padX * 2f, hasHp ? 68f : 0f);
+                float ph = textH + padY * 2f + barH + gap;
+
+                pill.set(px - pw * 0.5f, py - ph, px + pw * 0.5f, py);
+                bgPaint.setColor(kinds[i] == 4 ? Color.argb(215, 16, 62, 48) : Color.argb(198, 10, 16, 26));
+                c.drawRoundRect(pill, 8f, 8f, bgPaint);
+                if (isAct || kinds[i] == 4 || kinds[i] == 0) {
+                    borderPaint.setColor(acc);
+                    c.drawRoundRect(pill, 8f, 8f, borderPaint);
+                }
+                txtPaint.setColor(kinds[i] == 4 ? Color.rgb(160, 255, 200) : Color.rgb(240, 246, 252));
+                c.drawText(t, px, pill.top + padY - fm.ascent, txtPaint);
+
+                if (hasHp) {
+                    float bx0 = pill.left + 8f;
+                    float bx1 = pill.right - 8f;
+                    float by0 = pill.bottom - padY - barH + 2f;
+                    float by1 = by0 + barH;
+                    c.drawRect(bx0, by0, bx1, by1, barBgPaint);
+                    barFgPaint.setColor(acc);
+                    c.drawRect(bx0, by0, bx0 + (bx1 - bx0) * Math.max(0f, Math.min(1f, hps[i])), by1, barFgPaint);
+                }
+            }
+            if (active) postInvalidateOnAnimation();
+        }
+    }
 
     private GLSurfaceView glView;
-    private TextView hudText, logText;
-    private LinearLayout dlgCard, endCard, combatBar;
+    private LabelView labelView;
+    private TextView hudText, logText, helpBanner;
+    private Button helpBtn;
+    private LinearLayout introCard, dlgCard, endCard, combatBar;
     private View dlgAccent;
-    private TextView dlgTitle, dlgSpeaker, dlgBody, endBody;
-    private final Button[] choiceBtns = new Button[3];
+    private TextView dlgConseq, dlgTitle, dlgSpeaker, dlgRole, dlgBody, endBody;
+    private final LinearLayout[] choiceRows = new LinearLayout[3];
+    private final TextView[] choiceTexts = new TextView[3];
+    private final TextView[] choiceEffects = new TextView[3];
     private Button shiftBtn, turnBtn;
     private final Handler uiHandler = new Handler(Looper.getMainLooper());
     private int viewW = 1, viewH = 1;
@@ -138,29 +248,42 @@ public class MainActivity extends Activity {
         }
         logText.setText(lg);
 
-        if (phase == 0) {
-            dlgCard.setVisibility(View.VISIBLE);
-            combatBar.setVisibility(View.GONE);
+        introCard.setVisibility(phase == PHASE_INTRO ? View.VISIBLE : View.GONE);
+        dlgCard.setVisibility(phase == PHASE_DIALOGUE ? View.VISIBLE : View.GONE);
+        combatBar.setVisibility(phase == PHASE_COMBAT ? View.VISIBLE : View.GONE);
+        helpBtn.setVisibility(phase == PHASE_COMBAT ? View.VISIBLE : View.GONE);
+        endCard.setVisibility(phase == PHASE_ENDED ? View.VISIBLE : View.GONE);
+
+        if (phase == PHASE_DIALOGUE) {
             logText.setVisibility(View.GONE);
-            endCard.setVisibility(View.GONE);
+            helpBanner.setVisibility(View.GONE);
             String[] pack = nativeGetDialoguePack();
             int sel = nativeGetDlgCursor();
-            if (pack != null && pack.length >= 6) {
+            if (pack != null && pack.length >= 11) {
                 dlgAccent.setBackgroundColor(nativeGetSpeakerAccent());
                 dlgTitle.setText(pack[0]);
                 dlgSpeaker.setText(pack[1]);
-                dlgBody.setText(pack[2]);
+                dlgRole.setText("·  " + pack[2]);
+                dlgBody.setText(pack[3]);
+                if (pack[4] != null && !pack[4].isEmpty()) {
+                    dlgConseq.setText("↳  " + pack[4]);
+                    dlgConseq.setVisibility(View.VISIBLE);
+                } else {
+                    dlgConseq.setVisibility(View.GONE);
+                }
                 for (int i = 0; i < 3; ++i) {
                     boolean active = (i == sel);
-                    choiceBtns[i].setText((active ? "▶ " : "   ") + pack[3 + i]);
-                    choiceBtns[i].setBackgroundColor(active ? BG_CHOICE_SEL : BG_CHOICE);
-                    choiceBtns[i].setTextColor(active ? Color.WHITE : Color.rgb(212, 226, 238));
+                    choiceRows[i].setBackgroundColor(active ? BG_CHOICE_SEL : BG_CHOICE);
+                    choiceTexts[i].setText((active ? "▶ " : "   ") + pack[5 + i]);
+                    choiceTexts[i].setTextColor(active ? Color.WHITE : Color.rgb(218, 232, 244));
+                    choiceEffects[i].setText("→ " + pack[8 + i]);
+                    choiceEffects[i].setTextColor(active ? Color.rgb(160, 255, 206) : Color.rgb(122, 214, 178));
                 }
             }
-        } else if (phase == 1) {
-            dlgCard.setVisibility(View.GONE);
-            endCard.setVisibility(View.GONE);
-            combatBar.setVisibility(View.VISIBLE);
+        } else if (phase == PHASE_COMBAT) {
+            boolean showH = nativeGetShowHelp() != 0;
+            helpBanner.setVisibility(showH ? View.VISIBLE : View.GONE);
+            helpBtn.setBackgroundColor(showH ? BG_ACTION : BG_HUD);
             logText.setVisibility(lg.isEmpty() ? View.GONE : View.VISIBLE);
 
             int st = nativeGetShiftState();
@@ -168,7 +291,7 @@ public class MainActivity extends Activity {
             boolean veiled = (st & 256) != 0;
             boolean oranActive = (st & 512) != 0;
             if (veiled) {
-                shiftBtn.setText("[X] VEILED");
+                shiftBtn.setText("[X] DISGUISED");
                 shiftBtn.setBackgroundColor(BG_VEIL);
                 shiftBtn.setEnabled(false);
             } else {
@@ -178,11 +301,11 @@ public class MainActivity extends Activity {
                 shiftBtn.setEnabled(canUse);
             }
         } else {
-            dlgCard.setVisibility(View.GONE);
-            combatBar.setVisibility(View.GONE);
             logText.setVisibility(View.GONE);
-            endCard.setVisibility(View.VISIBLE);
-            endBody.setText(nativeGetSummaryText());
+            helpBanner.setVisibility(View.GONE);
+            if (phase == PHASE_ENDED) {
+                endBody.setText(nativeGetSummaryText());
+            }
         }
     }
 
@@ -236,6 +359,11 @@ public class MainActivity extends Activity {
         root.addView(glView, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
+        /* Projected 3D world labels (above GL, below cards/HUD) */
+        labelView = new LabelView(this);
+        root.addView(labelView, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+
         // Top-left HUD strip
         hudText = new TextView(this);
         hudText.setTextColor(Color.rgb(232, 242, 250));
@@ -249,14 +377,36 @@ public class MainActivity extends Activity {
         hudLp.setMargins(20, 14, 0, 0);
         root.addView(hudText, hudLp);
 
-        // Top-right mini pills (CAM, RST)
+        // First-turn quick guide right below top HUD
+        helpBanner = new TextView(this);
+        helpBanner.setTextColor(Color.rgb(230, 242, 252));
+        helpBanner.setBackgroundColor(BG_HELP);
+        helpBanner.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+        helpBanner.setLineSpacing(2.5f, 1.12f);
+        helpBanner.setPadding(20, 10, 20, 10);
+        helpBanner.setText(
+                "GOAL: Move ORAN (green) onto the ESCAPE PAD on the right — or defeat every guard.\n" +
+                "HOW: D-Pad/Tap tile -> A/Tap again to move  ·  RB/Tap enemy -> A to shoot  ·  X = SHIFT disguise (guards ignore you 1 turn)  ·  Y = End Turn  ·  LB = find unit");
+        final FrameLayout.LayoutParams helpLp = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP | Gravity.START);
+        helpLp.setMargins(20, 74, 24, 0);
+        root.addView(helpBanner, helpLp);
+
+        // Top-right mini pills (?, CAM, RST)
         final LinearLayout topBar = new LinearLayout(this);
         topBar.setOrientation(LinearLayout.HORIZONTAL);
+        helpBtn = makeChip("?", BG_HUD);
+        helpBtn.setOnClickListener(v -> runGlThenSync(MainActivity::nativeToggleHelp));
         Button camBtn = makeChip("CAM", BG_HUD);
         camBtn.setOnClickListener(v -> glView.queueEvent(MainActivity::nativeRecenter));
         Button rstBtn = makeChip("RST", BG_WARN);
         rstBtn.setOnClickListener(v -> runGlThenSync(MainActivity::nativeReset));
-        topBar.addView(camBtn);
+        topBar.addView(helpBtn);
+        LinearLayout.LayoutParams camLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        camLp.setMargins(10, 0, 0, 0);
+        topBar.addView(camBtn, camLp);
         LinearLayout.LayoutParams rstLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         rstLp.setMargins(10, 0, 0, 0);
@@ -301,11 +451,79 @@ public class MainActivity extends Activity {
         cBarLp.setMargins(0, 0, 20, 16);
         root.addView(combatBar, cBarLp);
 
+        // Intro briefing card (shown above bottom half over live cistern)
+        introCard = new LinearLayout(this);
+        introCard.setOrientation(LinearLayout.VERTICAL);
+        introCard.setBackgroundColor(BG_CARD);
+        introCard.setPadding(30, 16, 30, 16);
+
+        LinearLayout titleRow = new LinearLayout(this);
+        titleRow.setOrientation(LinearLayout.HORIZONTAL);
+        titleRow.setGravity(Gravity.CENTER_VERTICAL);
+        TextView titleTv = new TextView(this);
+        titleTv.setText("MASKWARD");
+        titleTv.setTextColor(Color.rgb(120, 240, 190));
+        titleTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f);
+        titleTv.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
+        titleRow.addView(titleTv);
+        TextView subTv = new TextView(this);
+        subTv.setText("   ACT I · THE SALT CISTERN");
+        subTv.setTextColor(Color.rgb(180, 206, 224));
+        subTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        subTv.setTypeface(Typeface.MONOSPACE);
+        titleRow.addView(subTv);
+        introCard.addView(titleRow);
+
+        TextView briefTv = new TextView(this);
+        briefTv.setTextColor(Color.rgb(232, 240, 248));
+        briefTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+        briefTv.setLineSpacing(2.5f, 1.12f);
+        briefTv.setPadding(0, 8, 0, 8);
+        briefTv.setText(
+                "• WHO YOU ARE:  Oran — a captured shapeshifter. Use SHIFT to copy a guard's face and walk past enemies unseen.\n" +
+                "• THE WAR:  You stole a secret cipher from the machine-run Concord. Now their boat is arriving—and rebel pilgrims broke in to grab it.\n" +
+                "• YOUR GOAL:  Make 3 quick choices that change the fight, then escape to the green ESCAPE PAD on the right (or defeat all guards).");
+        introCard.addView(briefTv);
+
+        LinearLayout introBottom = new LinearLayout(this);
+        introBottom.setOrientation(LinearLayout.HORIZONTAL);
+        introBottom.setGravity(Gravity.CENTER_VERTICAL);
+        TextView castTv = new TextView(this);
+        castTv.setText("GREEN = Oran (You)   ·   RED = Tarek (Rebel)   ·   YELLOW = Kess (Warden)   ·   BLUE = Guards");
+        castTv.setTextColor(Color.rgb(172, 202, 220));
+        castTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+        castTv.setTypeface(Typeface.MONOSPACE);
+        LinearLayout.LayoutParams castLp = new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.0f);
+        introBottom.addView(castTv, castLp);
+        Button startBtn = makeChip("[A] BEGIN ESCAPE  →", BG_ACTION);
+        startBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        startBtn.setPadding(34, 14, 34, 14);
+        startBtn.setOnClickListener(v -> runGlThenSync(MainActivity::nativeBeginStory));
+        introBottom.addView(startBtn);
+        introCard.addView(introBottom);
+
+        final FrameLayout.LayoutParams introLp = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM);
+        introLp.setMargins(28, 0, 28, 12);
+        root.addView(introCard, introLp);
+
         // Bottom narrative dialogue card (dialogue phase)
         dlgCard = new LinearLayout(this);
         dlgCard.setOrientation(LinearLayout.VERTICAL);
         dlgCard.setBackgroundColor(BG_CARD);
-        dlgCard.setPadding(24, 14, 24, 14);
+        dlgCard.setPadding(24, 12, 24, 12);
+
+        dlgConseq = new TextView(this);
+        dlgConseq.setTextColor(Color.rgb(176, 255, 212));
+        dlgConseq.setBackgroundColor(BG_CONSEQ);
+        dlgConseq.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+        dlgConseq.setPadding(16, 5, 16, 5);
+        LinearLayout.LayoutParams cqLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        cqLp.setMargins(0, 0, 0, 8);
+        dlgCard.addView(dlgConseq, cqLp);
 
         LinearLayout hdrRow = new LinearLayout(this);
         hdrRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -318,46 +536,60 @@ public class MainActivity extends Activity {
         dlgSpeaker.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
         LinearLayout.LayoutParams spLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        spLp.setMargins(14, 0, 20, 0);
+        spLp.setMargins(12, 0, 10, 0);
         hdrRow.addView(dlgSpeaker, spLp);
+        dlgRole = new TextView(this);
+        dlgRole.setTextColor(Color.rgb(184, 214, 232));
+        dlgRole.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+        LinearLayout.LayoutParams rlLp = new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.0f);
+        hdrRow.addView(dlgRole, rlLp);
         dlgTitle = new TextView(this);
-        dlgTitle.setTextColor(Color.rgb(168, 198, 218));
-        dlgTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+        dlgTitle.setTextColor(Color.rgb(138, 174, 198));
+        dlgTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
         dlgTitle.setTypeface(Typeface.MONOSPACE);
         hdrRow.addView(dlgTitle);
-        TextView padHint = new TextView(this);
-        padHint.setText("   ·  D-Pad + [A]");
-        padHint.setTextColor(Color.rgb(126, 162, 186));
-        padHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
-        padHint.setTypeface(Typeface.MONOSPACE);
-        hdrRow.addView(padHint);
         dlgCard.addView(hdrRow);
 
         dlgBody = new TextView(this);
-        dlgBody.setTextColor(Color.rgb(228, 236, 244));
-        dlgBody.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        dlgBody.setTextColor(Color.rgb(228, 238, 246));
+        dlgBody.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
         dlgBody.setLineSpacing(2.0f, 1.08f);
-        dlgBody.setPadding(0, 8, 0, 10);
+        dlgBody.setPadding(0, 6, 0, 8);
         dlgCard.addView(dlgBody);
 
         for (int i = 0; i < 3; ++i) {
             final int idx = i;
-            Button b = new Button(this);
-            b.setAllCaps(false);
-            b.setFocusable(false);
-            b.setFocusableInTouchMode(false);
-            b.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-            b.setTextColor(Color.rgb(238, 246, 255));
-            b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-            b.setBackgroundColor(i == 0 ? BG_CHOICE_SEL : BG_CHOICE);
-            b.setPadding(22, 8, 22, 8);
-            b.setMinimumHeight(0);
-            b.setOnClickListener(v -> runGlThenSync(() -> nativeChoose(idx)));
-            LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setBackgroundColor(i == 0 ? BG_CHOICE_SEL : BG_CHOICE);
+            row.setPadding(20, 10, 20, 10);
+            row.setFocusable(false);
+            row.setOnClickListener(v -> runGlThenSync(() -> nativeChoose(idx)));
+
+            TextView mainT = new TextView(this);
+            mainT.setTextColor(Color.WHITE);
+            mainT.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.8f);
+            row.addView(mainT, new LinearLayout.LayoutParams(
+                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.0f));
+
+            TextView effT = new TextView(this);
+            effT.setTextColor(Color.rgb(122, 214, 178));
+            effT.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.8f);
+            effT.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+            LinearLayout.LayoutParams efLp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            efLp.setMargins(16, 0, 0, 0);
+            row.addView(effT, efLp);
+
+            LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            cLp.setMargins(0, i == 0 ? 0 : 7, 0, 0);
-            dlgCard.addView(b, cLp);
-            choiceBtns[i] = b;
+            rLp.setMargins(0, i == 0 ? 0 : 6, 0, 0);
+            dlgCard.addView(row, rLp);
+            choiceRows[i] = row;
+            choiceTexts[i] = mainT;
+            choiceEffects[i] = effT;
         }
         final FrameLayout.LayoutParams dlgLp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT,
@@ -406,12 +638,16 @@ public class MainActivity extends Activity {
             }
             hudLp.setMargins(20 + safeLeft, 14 + safeTop, 0, 0);
             hudText.setLayoutParams(hudLp);
+            helpLp.setMargins(20 + safeLeft, 74 + safeTop, 24 + safeRight, 0);
+            helpBanner.setLayoutParams(helpLp);
             topBarLp.setMargins(0, 14 + safeTop, 20 + safeRight, 0);
             topBar.setLayoutParams(topBarLp);
             logLp.setMargins(20 + safeLeft, 0, 0, 18 + safeBottom);
             logText.setLayoutParams(logLp);
             cBarLp.setMargins(0, 0, 20 + safeRight, 16 + safeBottom);
             combatBar.setLayoutParams(cBarLp);
+            introLp.setMargins(28 + safeLeft, 0, 28 + safeRight, 12 + safeBottom);
+            introCard.setLayoutParams(introLp);
             dlgLp.setMargins(28 + safeLeft, 0, 28 + safeRight, 12 + safeBottom);
             dlgCard.setLayoutParams(dlgLp);
             return insets;
@@ -474,7 +710,7 @@ public class MainActivity extends Activity {
                 return true;
             case KeyEvent.KEYCODE_BUTTON_B:
             case KeyEvent.KEYCODE_BACK:
-                if (nativeGetPhase() == 1) {
+                if (nativeGetPhase() == PHASE_COMBAT) {
                     runGlThenSync(MainActivity::nativePadCancel);
                     return true;
                 }
@@ -502,13 +738,13 @@ public class MainActivity extends Activity {
             case KeyEvent.KEYCODE_BUTTON_START:
                 runGlThenSync(() -> {
                     int p = nativeGetPhase();
-                    if (p == 1) nativeEndTurn();
+                    if (p == PHASE_COMBAT) nativeEndTurn();
                     else nativePadConfirm();
                 });
                 return true;
             case KeyEvent.KEYCODE_BUTTON_SELECT: {
                 long now = SystemClock.uptimeMillis();
-                if (nativeGetPhase() == 2 || (now - lastSelectMs) < 1800L) {
+                if (nativeGetPhase() == PHASE_ENDED || (now - lastSelectMs) < 1800L) {
                     lastSelectMs = 0L;
                     localNotice = null;
                     runGlThenSync(MainActivity::nativeReset);
@@ -548,8 +784,7 @@ public class MainActivity extends Activity {
     }
 
     private static float dz(float v, float thresh) {
-        if (Math.abs(v) < thresh) return 0.0f;
-        return v;
+        return Math.abs(v) < thresh ? 0.0f : v;
     }
 
     @Override
@@ -696,10 +931,12 @@ public class MainActivity extends Activity {
         glView.onResume();
         glView.requestFocus();
         applySurfaceFrameRate();
+        labelView.setActive(true);
         uiHandler.post(uiTick);
     }
 
     @Override protected void onPause() {
+        labelView.setActive(false);
         uiHandler.removeCallbacks(uiTick);
         uiHandler.removeCallbacks(padRepeat);
         heldDx = heldDy = 0;

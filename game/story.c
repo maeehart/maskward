@@ -5,93 +5,108 @@
 
 static const MwDialogueNode G_SCENE1_NODES[MW_STORY_NODE_COUNT] = {
     {
-        "I · THE RISING GATE",
+        "CHOICE 1/3 · THE FLOODGATE",
         "WARDEN KESS",
+        "Corrupt jailer holding you in the pit (yellow figure)",
         0xFFD8A040u,
-        "Brine climbs past your knees inside Verkh's salt cistern. Above the grate, "
-        "Kess checks his seal-watch. \"The Archon skiff drops in four minutes, mimic. "
-        "Give me one reason I shouldn't lock the shutter and let the tide collect.\"",
+        MW_FOCUS_ORAN_KESS,
+        "You are trapped chest-deep in a flooding cell. The rich machine-run Concord "
+        "sent a boat to collect a stolen cipher key from you. Warden Kess wants to "
+        "drown you early and take the payout himself. How do you buy time?",
         {
             {
                 "DECEIVE",
-                "Throw the dead dock-captain's voice through the grate",
-                "Kess blanches and calls off his pad guard. (-1 Trooper)",
+                "Mimic his dead captain's voice through the grate to spook him",
+                "-1 enemy guard",
+                "Kess panicked and sent one guard away from the boat pad.",
                 MW_FLAG_KESS_RATTLED,
                 0, -1, 0
             },
             {
-                "DEFY",
-                "Mock Kess's terror of the Aurelian Concord",
-                "Kess storms closer off cover, reckless and bruised. (-8 Kess HP)",
+                "TAUNT",
+                "Mock Kess for being terrified of his Concord bosses",
+                "Kess rushes closer (-8 HP)",
+                "Kess lost his temper and stormed off cover toward your pit.",
                 MW_FLAG_KESS_ENRAGED,
                 1, 0, 1
             },
             {
-                "OBSERVE",
-                "Stay silent and worry the corroded sluice bolt loose",
-                "You slip into cover early with a burst of momentum. (+2 R1 AP)",
+                "SNEAK",
+                "Stay quiet and pry a rusted bolt off the cell gate",
+                "Start in dry cover (+2 AP)",
+                "You broke out early onto the dry walkway with extra AP.",
                 MW_FLAG_BOLT_LOOSE,
                 0, 0, 0
             }
         }
     },
     {
-        "II · THE BREACH",
+        "CHOICE 2/3 · THE EXPLOSION",
         "BROTHER TAREK",
+        "Captured Vaelor rebel scout in the red cell (red figure)",
         0xFFCF4850u,
-        "A dry concussion splits the north vault. Crimson alarms wash the wet limestone. "
-        "In the alcove cell, a tall obsidian-armored pilgrim wrenches at his latch: "
-        "\"Speak the salt-name, shapeshifter—or take the cipher and leave me to drown.\"",
+        MW_FOCUS_TAREK,
+        "A bomb blasts open the north wall and red alarms light the room. "
+        "A fellow prisoner—Tarek, a tough rebel fighter—hammers at his locked door. "
+        "A Concord clerk is choking in the water nearby. You only have seconds:",
         {
             {
-                "ALLY",
-                "Call the Vaelor passphrase and trip Tarek's latch",
-                "Tarek breaks free and joins your escape squad. (+1 Ally)",
+                "FREE TAREK",
+                "Unlock Tarek's cell so he fights beside you",
+                "+1 Ally fighter",
+                "Tarek broke free — you now control BOTH Oran and Tarek!",
                 MW_FLAG_TAREK_FREED,
                 2, 0, 1
             },
             {
-                "PRAGMATIC",
-                "Snatch Kess's cipher key and wear a guard's face",
-                "Mimic veil active! Enemies ignore you until provoked.",
+                "STEAL KEY",
+                "Grab Kess's spare key and shapeshift into a guard's face",
+                "Start DISGUISED (1 turn)",
+                "You wear a guard's face! Enemies ignore you until you attack.",
                 MW_FLAG_CIPHER_TAKEN,
                 -1, 1, -1
             },
             {
-                "MERCY",
-                "Drag the choking Concord clerk onto the dry stone",
-                "The envoy's vanguard hesitates at the ramp. (-1 Guard)",
+                "SAVE CLERK",
+                "Pull the drowning Concord clerk onto dry stone",
+                "-1 enemy guard",
+                "The clerk yelled for mercy — one ramp guard lowered his gun and fell back.",
                 MW_FLAG_CLERK_SPARED,
                 0, -1, 2
             }
         }
     },
     {
-        "III · THE ARCHON'S OFFER",
+        "CHOICE 3/3 · THE BOAT OFFER",
         "ENVOY LYRA",
+        "Concord spy arriving on the glowing green boat pad (right)",
         0xFF4AD0E8u,
-        "A calm voice drifts over the pier horn as skiff lamps slice the spray: "
-        "\"Oran of no house. Hand over the key. The machines can mend your bones, "
-        "still your storms, and give you a quiet garden forever.\"",
+        MW_FOCUS_BOAT_PAD,
+        "A loudspeaker echoes off the wet stone from the green boat pad on the right: "
+        "\"Hand over the cipher, shapeshifter. Join the Concord and live safe forever "
+        "under our machines.\" What is your last answer before the fight starts?",
         {
             {
-                "COVENANT",
-                "\"Better a rough grave than a gilded cage.\"",
-                "Resolve hardens against the Archon offer. (+10 Max HP)",
+                "DEFY HER",
+                "\"Never. Better a rough escape than a gilded cage.\"",
+                "+10 Max HP",
+                "Your resolve hardened — Oran starts tougher (+10 Max HP).",
                 MW_FLAG_DEFIANT_OATH,
                 1, 1, 1
             },
             {
-                "DRIFTER",
-                "\"I sell to neither empire—only to the tide.\"",
-                "Travel light and run for the pier. (+2 Max AP)",
+                "RUN SOLO",
+                "\"I serve neither side — only getting off this rock.\"",
+                "+2 Max AP (faster)",
+                "Travel light and sprint for the green boat pad (+2 Max AP).",
                 MW_FLAG_FREE_AGENT,
                 0, -1, 0
             },
             {
-                "STALL",
-                "\"Keep talking, pawn. Buy me one more breath.\"",
-                "You bank another pulse for your stolen face. (+1 Shift Charge)",
+                "STALL HER",
+                "\"Keep talking. Buy me one more breath.\"",
+                "+1 SHIFT disguise charge",
+                "You banked an extra Mimic disguise pulse (+1 SHIFT charge).",
                 MW_FLAG_STALLED_LYRA,
                 0, 1, 0
             }
@@ -134,15 +149,15 @@ int mw_story_is_complete(const MwStoryState *s) {
 const char *mw_story_flag_summary(uint32_t flags, char *buf, uint32_t buf_sz) {
     size_t used = 0u;
     static const struct { uint32_t bit; const char *name; } kNames[] = {
-        { MW_FLAG_KESS_RATTLED, "Rattled Kess" },
-        { MW_FLAG_KESS_ENRAGED, "Enraged Kess" },
-        { MW_FLAG_BOLT_LOOSE,   "Prized Bolt" },
-        { MW_FLAG_TAREK_FREED,  "Freed Tarek" },
-        { MW_FLAG_CIPHER_TAKEN, "Stole Cipher" },
-        { MW_FLAG_CLERK_SPARED, "Spared Clerk" },
-        { MW_FLAG_DEFIANT_OATH, "Refused Concord" },
-        { MW_FLAG_FREE_AGENT,   "Unbound" },
-        { MW_FLAG_STALLED_LYRA, "Stalled Lyra" }
+        { MW_FLAG_KESS_RATTLED, "Scared Kess (-1 guard)" },
+        { MW_FLAG_KESS_ENRAGED, "Baited Kess (-8 HP)" },
+        { MW_FLAG_BOLT_LOOSE,   "Broke gate early (+2 AP)" },
+        { MW_FLAG_TAREK_FREED,  "Freed Tarek (+1 ally)" },
+        { MW_FLAG_CIPHER_TAKEN, "Disguised start" },
+        { MW_FLAG_CLERK_SPARED, "Saved clerk (-1 guard)" },
+        { MW_FLAG_DEFIANT_OATH, "Defied Lyra (+10 HP)" },
+        { MW_FLAG_FREE_AGENT,   "Solo runner (+2 Max AP)" },
+        { MW_FLAG_STALLED_LYRA, "Stalled Lyra (+1 SHIFT)" }
     };
     if (!buf || buf_sz == 0u) return "";
     buf[0] = '\0';

@@ -14,12 +14,14 @@ extern "C" {
 #define MW_MAP_H        16u
 #define MW_MAX_ENTITIES 64u
 #define MW_MAX_INST     256u
+#define MW_MAX_LABELS   16u
 #define MW_RGBA(r,g,b)  (0xFF000000u | ((uint32_t)(b) << 16) | ((uint32_t)(g) << 8) | (uint32_t)(r))
 
 typedef enum MwPhase {
-    MW_PHASE_DIALOGUE = 0,
-    MW_PHASE_COMBAT   = 1,
-    MW_PHASE_ENDED    = 2
+    MW_PHASE_INTRO    = 0,
+    MW_PHASE_DIALOGUE = 1,
+    MW_PHASE_COMBAT   = 2,
+    MW_PHASE_ENDED    = 3
 } MwPhase;
 
 typedef enum MwOutcome {
@@ -28,6 +30,24 @@ typedef enum MwOutcome {
     MW_OUTCOME_CLEARED   = 2,
     MW_OUTCOME_CAPTURED  = 3
 } MwOutcome;
+
+typedef enum MwLabelKind {
+    MW_LBL_ORAN     = 0,
+    MW_LBL_ALLY     = 1,
+    MW_LBL_WARDEN   = 2,
+    MW_LBL_ENEMY    = 3,
+    MW_LBL_EXTRACT  = 4,
+    MW_LBL_PRISONER = 5
+} MwLabelKind;
+
+typedef struct MwLabel {
+    float       sx;       /* Normalized screen X [0..1] */
+    float       sy;       /* Normalized screen Y [0..1], 0=top */
+    float       hp_frac;  /* [0..1] or <0 for non-unit signifiers */
+    uint8_t     kind;     /* MwLabelKind */
+    uint8_t     is_active;
+    char        text[28];
+} MwLabel;
 
 typedef struct MwGame {
     MK_World     world;
@@ -61,6 +81,7 @@ typedef struct MwGame {
     int32_t      cursor_ty;
     uint32_t     dlg_cursor;
     int          pad_enemy_cycle;
+    int          show_help;
 
     /* Per-tile color palette & per-entity tint arrays (pushed to renderer when dirty) */
     uint32_t     tile_colors[MW_MAP_W * MW_MAP_H];
@@ -73,7 +94,8 @@ typedef struct MwGame {
     uint32_t     turns_taken;
     uint32_t     rng_seed;
     char         event_log[160];
-    char         hud_line[160];
+    char         last_consequence[160];
+    char         hud_line[192];
     int          follow_cam_dirty;
     float        cam_goal[3];
 } MwGame;
@@ -82,9 +104,11 @@ int      mw_game_init(MwGame *g, float aspect, uint32_t seed);
 void     mw_game_destroy(MwGame *g);
 void     mw_game_reset(MwGame *g, uint32_t seed);
 
-/* Story progression (valid in MW_PHASE_DIALOGUE) */
+/* Intro / Story progression */
+int      mw_game_begin_story(MwGame *g);
 int      mw_game_choose_dialogue(MwGame *g, uint32_t choice_idx);
 void     mw_game_dlg_move(MwGame *g, int32_t dir);
+void     mw_game_toggle_help(MwGame *g);
 
 /* Combat actions (valid in MW_PHASE_COMBAT) */
 int      mw_game_tap_world(MwGame *g, float nx, float ny);
@@ -97,9 +121,10 @@ int      mw_game_activate_shift(MwGame *g);
 int      mw_game_end_turn(MwGame *g);
 void     mw_game_recenter_cam(MwGame *g);
 
-/* Per-frame step & overlay generation */
+/* Per-frame step, 3D markers, and projected 2D world labels */
 void     mw_game_tick(MwGame *g, float dt);
 uint32_t mw_game_build_overlay(MwGame *g, MK_Instance *out, uint32_t max_out);
+uint32_t mw_game_build_labels(const MwGame *g, MwLabel *out, uint32_t max_out);
 int      mw_game_is_extraction_tile(int32_t tx, int32_t ty);
 int      mw_game_is_basin_tile(int32_t tx, int32_t ty);
 

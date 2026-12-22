@@ -292,6 +292,27 @@ static void reset_camera_overview(MwGame *g) {
     g->follow_cam_dirty = 0;
 }
 
+static void apply_dialogue_focus(MwGame *g) {
+    const MwDialogueNode *n = mw_story_get_node(g->story.node_index);
+    if (!n) return;
+    if (n->focus_kind == MW_FOCUS_TAREK) {
+        g->cam_goal[0] = 9.5f;
+        g->cam_goal[1] = 10.2f;
+        g->cam_goal[2] = 0.35f;
+        g->follow_cam_dirty = 1;
+    } else if (n->focus_kind == MW_FOCUS_BOAT_PAD) {
+        g->cam_goal[0] = 18.0f;
+        g->cam_goal[1] = 5.2f;
+        g->cam_goal[2] = 0.65f;
+        g->follow_cam_dirty = 1;
+    } else {
+        g->cam_goal[0] = 9.0f;
+        g->cam_goal[1] = 5.2f;
+        g->cam_goal[2] = 0.25f;
+        g->follow_cam_dirty = 1;
+    }
+}
+
 static void set_cam_follow_active(MwGame *g) {
     uint32_t act = mk_tactical_active_unit(&g->world);
     if (act == UINT32_MAX || act >= g->world.entity_count) return;
@@ -342,13 +363,15 @@ static void rebuild_world_for_phase(MwGame *g, int combat_mode) {
             g->cursor_ty = (int32_t)g->world.py[act];
         }
         g->phase = MW_PHASE_COMBAT;
+        g->show_help = 1;
         g->world.cam.yaw      = -1.52f;
         g->world.cam.pitch    = 0.64f;
         g->world.cam.distance = 18.0f;
         mk_cam_update(&g->world.cam);
         set_cam_follow_active(g);
     } else {
-        g->phase = MW_PHASE_DIALOGUE;
+        g->phase = MW_PHASE_INTRO;
+        g->show_help = 0;
         reset_camera_overview(g);
     }
 }
@@ -390,9 +413,24 @@ void mw_game_reset(MwGame *g, uint32_t seed) {
     if (!g || !g->arena) return;
     g->rng_seed = seed ? seed : 0x51A7F00Du;
     g->sim_time = 0.0f;
+    g->last_consequence[0] = '\0';
     mw_story_reset(&g->story);
     rebuild_world_for_phase(g, 0);
-    set_log(g, "Answer Kess to begin your escape from the salt cistern.");
+    set_log(g, "Read your mission briefing, then begin your escape.");
+}
+
+int mw_game_begin_story(MwGame *g) {
+    if (!g || g->phase != MW_PHASE_INTRO) return 0;
+    g->phase = MW_PHASE_DIALOGUE;
+    g->dlg_cursor = 0u;
+    g->last_consequence[0] = '\0';
+    apply_dialogue_focus(g);
+    return 1;
+}
+
+void mw_game_toggle_help(MwGame *g) {
+    if (!g || g->phase != MW_PHASE_COMBAT) return;
+    g->show_help = g->show_help ? 0 : 1;
 }
 
 int mw_game_choose_dialogue(MwGame *g, uint32_t choice_idx) {
@@ -400,14 +438,21 @@ int mw_game_choose_dialogue(MwGame *g, uint32_t choice_idx) {
     if (!g || g->phase != MW_PHASE_DIALOGUE) return 0;
     if (!mw_story_choose(&g->story, choice_idx, &fb)) return 0;
     g->dlg_cursor = 0u;
-    if (fb) set_log(g, fb);
+    if (fb) {
+        snprintf(g->last_consequence, sizeof(g->last_consequence), "%s", fb);
+        set_log(g, fb);
+    }
     if (mw_story_is_complete(&g->story)) {
         rebuild_world_for_phase(g, 1);
         if (g->disguised_turns > 0u) {
-            set_log(g, "Escape! Mimic veil active — reach the emerald skiff pad!");
+            set_log(g, "DISGUISED! Reach the green ESCAPE PAD (right) — guards ignore you until you shoot.");
+        } else if (g->tarek_id != UINT32_MAX) {
+            set_log(g, "Escape with Oran & Tarek! Move to the green ESCAPE PAD (right) or defeat all guards.");
         } else {
-            set_log(g, "Escape! D-Pad/tap to move & fire, reach the skiff pad!");
+            set_log(g, "Escape! Move Oran to the green ESCAPE PAD (right) or defeat all guards.");
         }
+    } else {
+        apply_dialogue_focus(g);
     }
     return 1;
 }
@@ -508,6 +553,7 @@ static int perform_attack(MwGame *g, uint32_t act, uint32_t eid) {
     g->selected_enemy = UINT32_MAX;
     g->goal_tx = g->goal_ty = -1;
     if (res != 0) {
+        g->show_help = 0;
         spawn_tracer(&g->world, act, eid);
         if (act == g->oran_id && g->disguised_turns > 0u) {
             g->disguised_turns = 0u;
@@ -534,6 +580,7 @@ static int perform_attack(MwGame *g, uint32_t act, uint32_t eid) {
 
 static int perform_move(MwGame *g, uint32_t act, int32_t tx, int32_t ty) {
     if (mk_tactical_move(&g->world, act, tx, ty)) {
+        g->show_help = 0;
         g->goal_tx = g->goal_ty = -1;
         if (g->cursor_active) {
             g->cursor_tx = tx;
@@ -648,6 +695,9 @@ void mw_game_cursor_move(MwGame *g, int32_t sx, int32_t sy) {
 int mw_game_cursor_confirm(MwGame *g) {
     uint32_t act, eid;
     if (!g) return 0;
+    if (g->phase == MW_PHASE_INTRO) {
+        return mw_game_begin_story(g);
+    }
     if (g->phase == MW_PHASE_DIALOGUE) {
         return mw_game_choose_dialogue(g, g->dlg_cursor);
     }
@@ -899,8 +949,10 @@ int mw_game_end_turn(MwGame *g) {
 
 void mw_game_recenter_cam(MwGame *g) {
     if (!g) return;
-    if (g->phase == MW_PHASE_DIALOGUE) {
+    if (g->phase == MW_PHASE_INTRO) {
         reset_camera_overview(g);
+    } else if (g->phase == MW_PHASE_DIALOGUE) {
+        apply_dialogue_focus(g);
     } else {
         set_cam_follow_active(g);
     }
@@ -936,6 +988,75 @@ void mw_game_tick(MwGame *g, float dt) {
     mk_step_fused_soa(&g->world, dt);
 }
 
+static int project_world_label(const MK_Camera3D *c, float wx, float wy, float wz,
+                               float *out_sx, float *out_sy) {
+    const float *vp = c->view_proj;
+    float cx = vp[0] * wx + vp[4] * wy + vp[8]  * wz + vp[12];
+    float cy = vp[1] * wx + vp[5] * wy + vp[9]  * wz + vp[13];
+    float cw = vp[3] * wx + vp[7] * wy + vp[11] * wz + vp[15];
+    float sx, sy;
+    if (cw <= 0.1f) return 0;
+    sx = (cx / cw) * 0.5f + 0.5f;
+    sy = 0.5f - (cy / cw) * 0.5f;
+    if (sx < -0.05f || sx > 1.05f || sy < 0.02f || sy > 0.98f) return 0;
+    *out_sx = sx;
+    *out_sy = sy;
+    return 1;
+}
+
+uint32_t mw_game_build_labels(const MwGame *g, MwLabel *out, uint32_t max_out) {
+    uint32_t cnt = 0u;
+    uint32_t act;
+    float sx, sy;
+    if (!g || !out || max_out == 0u || g->phase == MW_PHASE_ENDED) return 0u;
+    act = (g->phase == MW_PHASE_COMBAT) ? mk_tactical_active_unit(&g->world) : UINT32_MAX;
+
+    /* Always label the green boat escape pad so the goal is unmistakable */
+    if (cnt < max_out && project_world_label(&g->world.cam, 21.8f, 6.5f, 2.35f, &sx, &sy)) {
+        MwLabel *l = &out[cnt++];
+        l->sx = sx; l->sy = sy; l->hp_frac = -1.0f;
+        l->kind = MW_LBL_EXTRACT; l->is_active = 1u;
+        snprintf(l->text, sizeof(l->text), "ESCAPE PAD");
+    }
+
+    for (uint32_t i = 0u; i < g->world.entity_count && cnt < max_out; ++i) {
+        MwLabel *l;
+        float max_hp, hp_f;
+        if (!(g->world.flags[i] & MK_ENT_ALIVE)) continue;
+        if (g->world.team[i] != MK_TEAM_SQUAD && g->world.team[i] != MK_TEAM_ENEMY) continue;
+        if (!project_world_label(&g->world.cam, g->world.px[i], g->world.py[i],
+                                 g->world.pz[i] + 2.75f, &sx, &sy)) {
+            continue;
+        }
+        max_hp = g->world.cold[i].max_hp > 0.1f ? g->world.cold[i].max_hp : 1.0f;
+        hp_f = g->world.hp[i] / max_hp;
+        if (hp_f < 0.0f) hp_f = 0.0f;
+        if (hp_f > 1.0f) hp_f = 1.0f;
+
+        l = &out[cnt++];
+        l->sx = sx;
+        l->sy = sy;
+        l->hp_frac = (g->phase == MW_PHASE_COMBAT) ? hp_f : -1.0f;
+        l->is_active = (i == act) ? 1u : 0u;
+        if (i == g->oran_id) {
+            l->kind = MW_LBL_ORAN;
+            snprintf(l->text, sizeof(l->text), "%s",
+                     (g->disguised_turns > 0u) ? "ORAN [VEILED]" : "ORAN (YOU)");
+        } else if (i == g->tarek_id) {
+            l->kind = (g->phase == MW_PHASE_COMBAT) ? MW_LBL_ALLY : MW_LBL_PRISONER;
+            snprintf(l->text, sizeof(l->text), "%s",
+                     (g->phase == MW_PHASE_COMBAT) ? "TAREK (ALLY)" : "TAREK (REBEL)");
+        } else if (i == g->kess_id) {
+            l->kind = MW_LBL_WARDEN;
+            snprintf(l->text, sizeof(l->text), "KESS (WARDEN)");
+        } else {
+            l->kind = MW_LBL_ENEMY;
+            snprintf(l->text, sizeof(l->text), "GUARD");
+        }
+    }
+    return cnt;
+}
+
 uint32_t mw_game_build_overlay(MwGame *g, MK_Instance *out, uint32_t max_out) {
     uint32_t cnt = 0u;
     float bob = 0.14f * sinf(g->sim_time * 3.8f);
@@ -945,7 +1066,7 @@ uint32_t mw_game_build_overlay(MwGame *g, MK_Instance *out, uint32_t max_out) {
     add_marker(out, &cnt, max_out, 21.5f, 6.5f, 0.72f, 1.35f + bob, 1.05f, 0xFF88FF44u, 0xFFE00001u);
     add_marker(out, &cnt, max_out, 22.5f, 6.5f, 0.72f, 1.35f - bob, 1.05f, 0xFF88FF44u, 0xFFE00002u);
 
-    if (g->phase == MW_PHASE_DIALOGUE) {
+    if (g->phase == MW_PHASE_INTRO || g->phase == MW_PHASE_DIALOGUE) {
         if (g->oran_id != UINT32_MAX) {
             add_marker(out, &cnt, max_out, g->world.px[g->oran_id], g->world.py[g->oran_id],
                        g->world.pz[g->oran_id], 2.45f + bob, 1.15f, 0xFF98F5A0u, 0xFFE00010u);
@@ -953,6 +1074,10 @@ uint32_t mw_game_build_overlay(MwGame *g, MK_Instance *out, uint32_t max_out) {
         if (g->kess_id != UINT32_MAX) {
             add_marker(out, &cnt, max_out, g->world.px[g->kess_id], g->world.py[g->kess_id],
                        g->world.pz[g->kess_id], 2.45f - bob, 1.05f, 0xFF40B8F0u, 0xFFE00011u);
+        }
+        if (g->tarek_id != UINT32_MAX && g->phase == MW_PHASE_DIALOGUE && g->story.node_index == 1u) {
+            add_marker(out, &cnt, max_out, g->world.px[g->tarek_id], g->world.py[g->tarek_id],
+                       g->world.pz[g->tarek_id], 2.65f + bob, 1.25f, 0xFF5555FFu, 0xFFE00012u);
         }
         return cnt;
     }
@@ -1017,8 +1142,8 @@ uint32_t mw_game_build_overlay(MwGame *g, MK_Instance *out, uint32_t max_out) {
 
 const char *mw_game_outcome_title(MwOutcome o) {
     switch (o) {
-        case MW_OUTCOME_EXTRACTED: return "EXTRACTED";
-        case MW_OUTCOME_CLEARED:   return "CISTERN CLEARED";
+        case MW_OUTCOME_EXTRACTED: return "ESCAPED!";
+        case MW_OUTCOME_CLEARED:   return "ALL GUARDS DEFEATED!";
         case MW_OUTCOME_CAPTURED:  return "CAPTURED";
         default:                   return "IN PROGRESS";
     }
@@ -1026,18 +1151,22 @@ const char *mw_game_outcome_title(MwOutcome o) {
 
 const char *mw_game_build_hud_text(MwGame *g, char *buf, uint32_t buf_sz) {
     if (!g || !buf || buf_sz == 0u) return "";
-    if (g->phase == MW_PHASE_DIALOGUE) {
-        snprintf(buf, buf_sz, "MASKWARD · Act I: The Salt Cistern  (%u/%u)",
+    if (g->phase == MW_PHASE_INTRO) {
+        snprintf(buf, buf_sz, "MASKWARD · Act I: The Salt Cistern");
+    } else if (g->phase == MW_PHASE_DIALOGUE) {
+        snprintf(buf, buf_sz, "MASKWARD · Choice %u/%u (answers change the fight)",
                  g->story.node_index + 1u, MW_STORY_NODE_COUNT);
     } else if (g->phase == MW_PHASE_COMBAT) {
         uint32_t act = mk_tactical_active_unit(&g->world);
-        const char *who = (act == g->tarek_id) ? "TAREK" : "ORAN";
+        uint32_t enemies = count_alive_enemies(g);
+        const char *who = (act == g->tarek_id) ? "TAREK (Ally)" : "ORAN (You)";
         float hp = (act != UINT32_MAX) ? g->world.hp[act] : 0.0f;
+        float mhp = (act != UINT32_MAX) ? g->world.cold[act].max_hp : 1.0f;
         float ap = (act != UINT32_MAX) ? g->world.cold[act].ap : 0.0f;
-        snprintf(buf, buf_sz, "R%u · %s  HP %.0f  AP %.1f  SHIFT %u%s%s",
-                 g->world.tactical.round_index, who, hp, ap, g->shift_charges,
-                 g->disguised_turns > 0u ? " [VEILED]" : "",
-                 g->world.tactical.round_index >= 3u ? " · TIDE RISING!" : " · Reach Pad →");
+        snprintf(buf, buf_sz, "R%u · %s · HP %.0f/%.0f · AP %.1f · %u guards left%s%s",
+                 g->world.tactical.round_index, who, hp, mhp, ap, enemies,
+                 g->disguised_turns > 0u ? " · DISGUISED" : "",
+                 g->world.tactical.round_index >= 3u ? " · TIDE SURGING!" : "");
     } else {
         snprintf(buf, buf_sz, "MASKWARD · %s  (Round %u · %u down)",
                  mw_game_outcome_title(g->outcome), g->world.tactical.round_index, g->enemies_killed);

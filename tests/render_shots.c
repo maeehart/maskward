@@ -98,6 +98,7 @@ int main(int argc, char **argv) {
     mk_renderer_read_ppm(W, H, path);
     printf("SHOT dialogue | draws=%u tris=%u err=0x%x\n", rs.draw_calls, rs.terrain_tris, (unsigned)glGetError());
 
+    mw_game_begin_story(&g);
     mw_game_choose_dialogue(&g, 0u);
     mw_game_choose_dialogue(&g, 1u);
     mw_game_choose_dialogue(&g, 2u);

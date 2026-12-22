@@ -4,6 +4,7 @@
 #include <GLES3/gl3.h>
 #include <android/log.h>
 #include <jni.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -26,6 +27,10 @@ static volatile float g_analog_ry = 0.0f;
 static volatile float g_analog_lt = 0.0f;
 static volatile float g_analog_rt = 0.0f;
 
+static pthread_mutex_t g_lbl_mtx = PTHREAD_MUTEX_INITIALIZER;
+static MwLabel         g_lbl_snap[MW_MAX_LABELS];
+static uint32_t        g_lbl_count = 0u;
+
 static double now_ms(void) {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
@@ -38,7 +43,6 @@ JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeInit(JNIEnv *en
     if (!g_game_ready) {
         g_game_ready = mw_game_init(&g_game, (float)g_vw / (float)g_vh, 0x51A7F00Du);
     } else {
-        /* Force palette/tint re-upload after EGL context recreate */
         g_game.tile_colors_dirty = 1;
         g_game.entity_tints_dirty = 1;
     }
@@ -64,7 +68,8 @@ JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeDraw(JNIEnv *en
     float dt = (float)((t - g_last_ms) * 0.001);
     float rx, ry, lt, rt, cdt;
     MK_RenderStats rs;
-    uint32_t ov_n;
+    MwLabel tmp_lbl[MW_MAX_LABELS];
+    uint32_t ov_n, lbl_n;
     (void)env; (void)cls;
     if (g_last_ms > 0.0) {
         g_fps_acc += (t - g_last_ms);
@@ -100,6 +105,53 @@ JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeDraw(JNIEnv *en
     ov_n = mw_game_build_overlay(&g_game, g_overlay, 128u);
     mk_renderer_set_overlay(g_ren, g_overlay, ov_n);
     mk_renderer_render(g_ren, &g_game.world, g_vw, g_vh, &rs);
+
+    lbl_n = mw_game_build_labels(&g_game, tmp_lbl, MW_MAX_LABELS);
+    pthread_mutex_lock(&g_lbl_mtx);
+    g_lbl_count = lbl_n;
+    if (lbl_n > 0u) memcpy(g_lbl_snap, tmp_lbl, (size_t)lbl_n * sizeof(MwLabel));
+    pthread_mutex_unlock(&g_lbl_mtx);
+}
+
+JNIEXPORT jint JNICALL Java_dev_maskward_game_MainActivity_nativeFillLabels(
+    JNIEnv *env, jclass cls,
+    jfloatArray outX, jfloatArray outY, jfloatArray outHp,
+    jintArray outKind, jintArray outAct, jobjectArray outText
+) {
+    MwLabel snap[MW_MAX_LABELS];
+    uint32_t n;
+    jsize cap;
+    (void)cls;
+    pthread_mutex_lock(&g_lbl_mtx);
+    n = g_lbl_count;
+    if (n > 0u) memcpy(snap, g_lbl_snap, (size_t)n * sizeof(MwLabel));
+    pthread_mutex_unlock(&g_lbl_mtx);
+
+    cap = (*env)->GetArrayLength(env, outX);
+    if (cap < 0) return 0;
+    if (n > (uint32_t)cap) n = (uint32_t)cap;
+    if (n == 0u) return 0;
+
+    {
+        jfloat xs[MW_MAX_LABELS], ys[MW_MAX_LABELS], hps[MW_MAX_LABELS];
+        jint kinds[MW_MAX_LABELS], acts[MW_MAX_LABELS];
+        for (uint32_t i = 0u; i < n; ++i) {
+            xs[i] = snap[i].sx;
+            ys[i] = snap[i].sy;
+            hps[i] = snap[i].hp_frac;
+            kinds[i] = (jint)snap[i].kind;
+            acts[i] = (jint)snap[i].is_active;
+            jstring s = (*env)->NewStringUTF(env, snap[i].text);
+            (*env)->SetObjectArrayElement(env, outText, (jsize)i, s);
+            (*env)->DeleteLocalRef(env, s);
+        }
+        (*env)->SetFloatArrayRegion(env, outX, 0, (jsize)n, xs);
+        (*env)->SetFloatArrayRegion(env, outY, 0, (jsize)n, ys);
+        (*env)->SetFloatArrayRegion(env, outHp, 0, (jsize)n, hps);
+        (*env)->SetIntArrayRegion(env, outKind, 0, (jsize)n, kinds);
+        (*env)->SetIntArrayRegion(env, outAct, 0, (jsize)n, acts);
+    }
+    return (jint)n;
 }
 
 JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeSetAnalog(JNIEnv *env, jclass cls, jfloat rx, jfloat ry, jfloat lt, jfloat rt) {
@@ -134,6 +186,24 @@ JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeTap(JNIEnv *env
     if (!g_game_ready) return;
     (void)mw_game_tap_world(&g_game, nx, ny);
     LOGI("Tap (%.2f, %.2f) -> %s", nx, ny, g_game.event_log);
+}
+
+JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeBeginStory(JNIEnv *env, jclass cls) {
+    (void)env; (void)cls;
+    if (!g_game_ready) return;
+    (void)mw_game_begin_story(&g_game);
+    LOGI("BeginStory -> phase=%d", (int)g_game.phase);
+}
+
+JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeToggleHelp(JNIEnv *env, jclass cls) {
+    (void)env; (void)cls;
+    if (!g_game_ready) return;
+    mw_game_toggle_help(&g_game);
+}
+
+JNIEXPORT jint JNICALL Java_dev_maskward_game_MainActivity_nativeGetShowHelp(JNIEnv *env, jclass cls) {
+    (void)env; (void)cls;
+    return (g_game_ready && g_game.show_help) ? 1 : 0;
 }
 
 JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativePadMove(JNIEnv *env, jclass cls, jint dx, jint dy) {
@@ -202,7 +272,7 @@ JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeReset(JNIEnv *e
     (void)env; (void)cls;
     if (!g_game_ready) return;
     mw_game_reset(&g_game, 0x51A7F00Du);
-    LOGI("Reset scene");
+    LOGI("Reset scene -> INTRO");
 }
 
 JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeRecenter(JNIEnv *env, jclass cls) {
@@ -226,7 +296,6 @@ JNIEXPORT jint JNICALL Java_dev_maskward_game_MainActivity_nativeGetDlgCursor(JN
 JNIEXPORT jint JNICALL Java_dev_maskward_game_MainActivity_nativeGetShiftState(JNIEnv *env, jclass cls) {
     (void)env; (void)cls;
     if (!g_game_ready) return 0;
-    /* low 8 bits: charges, bit 8: veiled, bit 9: oran active */
     {
         uint32_t act = mk_tactical_active_unit(&g_game.world);
         int st = (int)(g_game.shift_charges & 0xFFu);
@@ -245,8 +314,8 @@ JNIEXPORT jint JNICALL Java_dev_maskward_game_MainActivity_nativeGetSpeakerAccen
 }
 
 JNIEXPORT jstring JNICALL Java_dev_maskward_game_MainActivity_nativeGetHud(JNIEnv *env, jclass cls) {
-    char buf[220];
-    char core[180];
+    char buf[240];
+    char core[196];
     (void)cls;
     if (!g_game_ready) return (*env)->NewStringUTF(env, "Loading Maskward...");
     mw_game_build_hud_text(&g_game, core, sizeof(core));
@@ -261,39 +330,42 @@ JNIEXPORT jstring JNICALL Java_dev_maskward_game_MainActivity_nativeGetLog(JNIEn
 
 JNIEXPORT jobjectArray JNICALL Java_dev_maskward_game_MainActivity_nativeGetDialoguePack(JNIEnv *env, jclass cls) {
     jclass strCls = (*env)->FindClass(env, "java/lang/String");
-    jobjectArray arr = (*env)->NewObjectArray(env, 6, strCls, NULL);
+    jobjectArray arr = (*env)->NewObjectArray(env, 11, strCls, NULL);
     const MwDialogueNode *n;
     char cbuf[192];
     (void)cls;
     if (!g_game_ready || g_game.phase != MW_PHASE_DIALOGUE) {
-        for (int i = 0; i < 6; ++i) (*env)->SetObjectArrayElement(env, arr, i, (*env)->NewStringUTF(env, ""));
+        for (int i = 0; i < 11; ++i) (*env)->SetObjectArrayElement(env, arr, i, (*env)->NewStringUTF(env, ""));
         return arr;
     }
     n = mw_story_get_node(g_game.story.node_index);
     if (!n) return arr;
     (*env)->SetObjectArrayElement(env, arr, 0, (*env)->NewStringUTF(env, n->title));
     (*env)->SetObjectArrayElement(env, arr, 1, (*env)->NewStringUTF(env, n->speaker));
-    (*env)->SetObjectArrayElement(env, arr, 2, (*env)->NewStringUTF(env, n->body));
+    (*env)->SetObjectArrayElement(env, arr, 2, (*env)->NewStringUTF(env, n->speaker_role));
+    (*env)->SetObjectArrayElement(env, arr, 3, (*env)->NewStringUTF(env, n->body));
+    (*env)->SetObjectArrayElement(env, arr, 4, (*env)->NewStringUTF(env, g_game.last_consequence));
     for (int i = 0; i < 3; ++i) {
         snprintf(cbuf, sizeof(cbuf), "[%s]  %s", n->choices[i].tag, n->choices[i].label);
-        (*env)->SetObjectArrayElement(env, arr, 3 + i, (*env)->NewStringUTF(env, cbuf));
+        (*env)->SetObjectArrayElement(env, arr, 5 + i, (*env)->NewStringUTF(env, cbuf));
+        (*env)->SetObjectArrayElement(env, arr, 8 + i, (*env)->NewStringUTF(env, n->choices[i].effect_hint));
     }
     return arr;
 }
 
 JNIEXPORT jstring JNICALL Java_dev_maskward_game_MainActivity_nativeGetSummaryText(JNIEnv *env, jclass cls) {
     char flags[256];
-    char buf[512];
+    char buf[560];
     float hp = (g_game_ready && g_game.oran_id != UINT32_MAX) ? g_game.world.hp[g_game.oran_id] : 0.0f;
     (void)cls;
     if (!g_game_ready) return (*env)->NewStringUTF(env, "");
     mw_story_flag_summary(g_game.story.flags, flags, sizeof(flags));
     snprintf(buf, sizeof(buf),
              "%s\n"
-             "Rounds: %u  ·  Oran HP: %.0f  ·  Enemies down: %u\n"
-             "Choices: %s\n"
-             "Covenant %+d  ·  Concord Suspicion %+d  ·  Humanity %+d\n"
-             "Next: Act I, Scene II — The Salvage Ship (coming next).",
+             "Rounds: %u  ·  Oran HP: %.0f  ·  Guards defeated: %u\n"
+             "Your choices: %s\n"
+             "Covenant (rebels) %+d  ·  Concord Suspicion %+d  ·  Humanity %+d\n"
+             "Next chapter: Act I, Scene II — The Salvage Ship",
              mw_game_outcome_title(g_game.outcome),
              g_game.world.tactical.round_index, hp, g_game.enemies_killed,
              flags[0] ? flags : "None",
