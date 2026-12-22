@@ -6,17 +6,19 @@
 
 > **Original IP notice:** *Maskward* is a completely original sci-fi setting, cast, and script. It explores the broad genre question of whether humanity should yield self-rule to benevolent superintelligent AIs — with zero borrowed characters, factions, locations, terminology, or text.
 
-## Screenshots (v0.5, Mali-G57 MC2 · 2388×1080 · 119–120 fps · Performance Game Mode)
+## Screenshots (v0.5 + High-Poly Characters, Mali-G57 MC2 · 2388×1080 · 119–120 fps · Performance Game Mode)
 
-| Firing VFX — Suppress Burst & Pin | Ambush Stance & Floating Popups | Combat HUD & Cover Badges |
+| Sculpted Operative (Oran Close-Up) | Sculpted Heavy Guard (Close-Up) | Firing VFX Over High-Poly Units |
 |---|---|---|
-| ![Firing VFX](docs/phone_v05_firing.png) | ![Ambush set](docs/phone_v05_ambush.png) | ![Combat HUD](docs/phone_v05_combat.png) |
+| ![Oran close-up](docs/phone_hp_oran_closeup.png) | ![Guard close-up](docs/phone_hp_guard_closeup.png) | ![Firing VFX](docs/phone_hp_firing.png) |
 
-| Prologue 1/3 with `LOAD SAVE` | Target Preview (Cover & Shot%) | Dynamic Outcome — Tarek Walks Out |
+| Combat HUD & Sculpted Squad | Ambush Stance & Floating Popups | Prologue 1/3 with `LOAD SAVE` |
 |---|---|---|
-| ![Prologue load save](docs/phone_v05_prologue_load.png) | ![Target preview](docs/phone_v05_target.png) | ![Tarek walks out](docs/phone_v04_tarek_left.png) |
+| ![Combat HUD](docs/phone_hp_combat.png) | ![Ambush set](docs/phone_v05_ambush.png) | ![Prologue load save](docs/phone_v05_prologue_load.png) |
 
 ## What's New in v0.5
+
+- **Sculpted High-Poly Character Meshes (via `monokernel-iso` `a4ea2b6`):** Replaced the blocky 8–9 box characters (`118`/`106` tris) with smooth-shaded, articulated tactical figures: **Operative** (`MK_MESH_RANGER`: `2,872` verts, `4,142` tris — sleek helmet, wrap-around visor, comms pods, twin backpack canisters, whip antenna, sculpted torso/limbs/boots, two-handed carbine with optic & muzzle brake) and **Heavy Enforcer** (`MK_MESH_ENEMY`: `2,618` verts, `3,660` tris — riot helmet, cheek respirators, blast collar, heavy pauldrons, dual-exhaust power pack, tassets, drum-mag pulse rifle). Armor luminance stays `<= 0.68` so only visors, optics, and beacons glow while armor catches real directional sunlight, rim lighting, and dynamic point-light bounce.
 
 - **Directional Cover & `BRACE` (`2 AP`):** Crates and cistern walls grant `LOW COV` or `FULL COV` pills directly above unit nameplates. Taking `BRACE` hunkers down (`-25%` enemy hit chance, `-35%` when already in cover, immune to crits; badge reads `BRACED` or `BRACE+COV`).
 - **Three Attack Modes (cycle with `LB` or tap the top combat row):**
@@ -42,7 +44,7 @@
   - **Decision 3/3 · Archon Solis:** `[DEFY IT]` (`+8 Max HP`, `+1` pier guard) · `[ADMIT DOUBT]` (delays flood & holds 1 guard, Tarek walks out!) · `[IGNORE IT]` (`+2 R1 AP`, Maren shaken R1).
 - **Shapeshifting is a small, costly last resort (`SHIFT`):** Max `1` use per scene, costs **`3.0 AP` AND `6.0 HP` metabolic strain** (refuses at `<= 8 HP`), and is pierced up close (`4.5` tiles for regular guards, `7.0` tiles for Warden Kess).
 - **Aftermath summary:** Outcome, survivors/departures, philosophical stance (`Fierce Human Autonomy` → `Sympathetic to Stewardship`), `Autonomy / Conscience / Alert`, and every trade-off.
-- **Edge-to-edge 120 Hz Android APK (`dev.maskward.game` v0.5.0):** Zero-Gradle NDK r28 build (`207K` `libmaskward.so`, `249K` APK) with `android:isGame="true"`, `android:appCategory="game"`, `res/xml/game_mode_config.xml`, Android **Performance** Game Mode, and automatic **Moto Gametime** activation.
+- **Edge-to-edge 120 Hz Android APK (`dev.maskward.game` v0.5.0):** Zero-Gradle NDK r28 build (`232K` `libmaskward.so`, `273K` APK) with `android:isGame="true"`, `android:appCategory="game"`, `res/xml/game_mode_config.xml`, Android **Performance** Game Mode, and automatic **Moto Gametime** activation.
 
 ## Project Layout
 
@@ -97,7 +99,7 @@ make apk
 
 - **Host C99 unit tests:** `ALL MASKWARD v0.5 TESTS PASSED` (10-beat cinematic story, gain/lose Tarek, Maren active/passive heal & shaken, bribe R3 backup, costly minor SHIFT, `SNAP`/`AIMED`/`SUPPRESS` + `PINNED`, `BRACE`, `AMBUSH` armed, dynamic point lights, beam/popup projection, `MWSV` v1 Save/Load round-trip + corrupt-checksum rejection, sequential AI completion, extraction).
 - **Headless Mesa `llvmpipe` (`960×540`):** `SHOT prelude | draws=4 tris=4872 err=0x0`, `SHOT breach | draws=4 tris=4872 err=0x0`, `SHOT combat | draws=4 tris=4872 err=0x0`.
-- **Android hardware (Mali-G57 MC2, `2388×1080`, `PERFORMANCE` Game Mode + Moto Gametime active):** `207K` `libmaskward.so`, `249K` `maskward-debug.apk`, cold launch `264–317 ms`, `119–120 fps`, `Procedural sound bank ready (15 effects)`, auto-save + manual `SAV`/`LD` + `LOAD SAVE` verified, and live screenshots verified (`docs/phone_v05_firing.png`, `docs/phone_v05_ambush.png`, `docs/phone_v05_combat.png`, `docs/phone_v05_target.png`, `docs/phone_v05_prologue_load.png`) with zero crashes/GL errors.
+- **Android hardware (Mali-G57 MC2, `2388×1080`, `PERFORMANCE` Game Mode + Moto Gametime active):** `232K` `libmaskward.so`, `273K` `maskward-debug.apk`, cold launch **`254 ms`** (`308 ms` on restart), **`119–120 fps`** with sculpted high-poly meshes (`4,142` / `3,660` tris), `Procedural sound bank ready (15 effects)`, auto-save + manual `SAV`/`LD` + `LOAD SAVE` verified, and live screenshots verified (`docs/phone_hp_oran_closeup.png`, `docs/phone_hp_guard_closeup.png`, `docs/phone_hp_firing.png`, `docs/phone_hp_combat.png`, `docs/phone_v05_ambush.png`, `docs/phone_v05_prologue_load.png`) with zero crashes/GL errors.
 
 ## License
 
