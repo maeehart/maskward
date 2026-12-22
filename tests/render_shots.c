@@ -107,6 +107,7 @@ int main(int argc, char **argv) {
 
     if (!mw_game_init(&g, (float)W / (float)H, 0x51A7F00Du)) return 1;
     mw_game_skip_prelude(&g);
+    mw_game_skip_cine(&g);
     ren = mk_renderer_create(MW_MAX_INST, MW_MAP_W, MW_MAP_H, &caps);
     if (!ren) { fprintf(stderr, "mk_renderer_create failed\n"); return 1; }
     printf("RENDERER: %s | map=%ux%u (%u tiles)\n", caps.renderer_str, MW_MAP_W, MW_MAP_H, MW_MAP_SZ);

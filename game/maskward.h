@@ -18,8 +18,17 @@ extern "C" {
 #define MW_MAX_VFX        32u
 #define MW_MAX_AI_Q       40u
 #define MW_MAX_SND_Q      16u
-#define MW_MAX_INTERACTS  32u
-#define MW_ENC_COUNT      6u
+#define MW_MAX_INTERACTS   32u
+#define MW_ENC_COUNT       6u
+#define MW_MAX_CONES       12u
+#define MW_CONE_PTS        17u
+#define MW_MAX_RINGS       12u
+#define MW_RING_SEG        20u
+#define MW_CONE_SHOW_DIST  13.5f
+#define MW_CONE_FULL_DIST  9.5f
+#define MW_RING_SHOW_DIST  13.5f
+#define MW_RING_FULL_DIST  9.5f
+#define MW_ALERT_FILL_TIME 0.50f
 
 #define MW_SHIFT_AP_COST  3.0f
 #define MW_SHIFT_HP_COST  6.0f
@@ -32,8 +41,17 @@ typedef enum MwPhase {
     MW_PHASE_STORY   = 0, /* Prologue, title card, or in-world cinematic scene/choice */
     MW_PHASE_COMBAT  = 1, /* Turn-based tactical encounter */
     MW_PHASE_ENDED   = 2, /* Epilogue card with one of 4 endings */
-    MW_PHASE_EXPLORE = 3  /* Free analog-stick movement across the 84x56 harbor */
+    MW_PHASE_EXPLORE = 3, /* Free analog-stick movement across the 84x56 harbor */
+    MW_PHASE_CINE    = 4  /* In-world camera swoop, letterbox & speaker strap beat */
 } MwPhase;
+
+typedef enum MwCineMode {
+    MW_CINE_NONE    = 0,
+    MW_CINE_OPENING = 1, /* Establishing shot: Cell -> Kess & cones -> Breach -> Oran */
+    MW_CINE_SCENE   = 2, /* Camera swoop framing Oran + speaker before MW_PHASE_STORY */
+    MW_CINE_COMBAT  = 3, /* SPOTTED! swoop before starting tactical encounter */
+    MW_CINE_WALKOUT = 4  /* Departing ally physically walks away into the shadows */
+} MwCineMode;
 
 typedef enum MwOutcome {
     MW_OUTCOME_NONE      = 0,
@@ -201,6 +219,26 @@ typedef struct MwMinimapDot {
     uint8_t  kind;   /* 0=player, 1=ally, 2=enemy, 3=objective, 4=interact */
 } MwMinimapDot;
 
+typedef struct MwConeScreen {
+    uint32_t pt_count;
+    float    sx[MW_CONE_PTS];
+    float    sy[MW_CONE_PTS];
+    float    alpha;
+    float    alert;
+    uint32_t argb;
+} MwConeScreen;
+
+typedef struct MwRingScreen {
+    uint32_t pt_count;
+    float    sx[MW_RING_SEG];
+    float    sy[MW_RING_SEG];
+    float    cx, cy;
+    float    alpha;
+    uint8_t  kind;   /* 0 = neutral [A] story, 1 = hostile checkpoint/ambush */
+    float    alert;  /* 0..1 tension fill */
+    char     label[28];
+} MwRingScreen;
+
 typedef struct MwGame {
     MK_World     world;
     uint8_t     *arena;
@@ -324,15 +362,45 @@ typedef struct MwGame {
     char         hud_line[192];
     int          follow_cam_dirty;
     float        cam_goal[3];
+
+    /* v0.7 Cinematic Director & Guard Vision/Alert (transient, excluded from MWSV v2) */
+    MwCineMode   cine_mode;
+    float        cine_t;
+    float        cine_dur;
+    int          cine_target_scene;
+    int          cine_target_enc;
+    uint32_t     cine_focus_unit;
+    uint32_t     cine_walkout_unit;
+    float        cine_walkout_dx;
+    float        cine_walkout_dy;
+    float        cine_letterbox;
+    int          cine_breach_fired;
+    int          opening_cine_done;
+    float        cine_cam_from[3];
+    float        cine_cam_to[3];
+    float        cine_yaw_from;
+    float        cine_yaw_to;
+    float        cine_dist_from;
+    float        cine_dist_to;
+    char         cine_strap_title[64];
+    char         cine_strap_sub[96];
+    uint32_t     cine_strap_argb;
+    float        unit_base_yaw[MW_MAX_ENTITIES];
+    float        unit_alert[MW_MAX_ENTITIES];
+    uint8_t      interact_barked[MW_MAX_INTERACTS];
+    float        bark_cooldown;
+    float        alert_active;
+    int          alert_inter_idx;
 } MwGame;
 
 int      mw_game_init(MwGame *g, float aspect, uint32_t seed);
 void     mw_game_destroy(MwGame *g);
 void     mw_game_reset(MwGame *g, uint32_t seed);
 
-/* Story / info cards */
+/* Story / info cards / cinematic staging */
 int      mw_game_advance_story(MwGame *g);
 void     mw_game_skip_prelude(MwGame *g);
+void     mw_game_skip_cine(MwGame *g);
 int      mw_game_choose_dialogue(MwGame *g, uint32_t choice_idx);
 void     mw_game_dlg_move(MwGame *g, int32_t dir);
 void     mw_game_close_info(MwGame *g);
@@ -342,6 +410,7 @@ void     mw_game_toggle_help(MwGame *g);
 void     mw_game_set_move_input(MwGame *g, float mx, float my);
 int      mw_game_interact(MwGame *g);
 void     mw_game_get_objective(const MwGame *g, float *out_wx, float *out_wy, char *buf, uint32_t buf_sz);
+int      mw_game_point_in_guard_cone(const MwGame *g, uint32_t gid, float wx, float wy);
 
 /* Combat / unified controls */
 int      mw_game_tap_world(MwGame *g, float nx, float ny);
@@ -370,13 +439,15 @@ int      mw_game_save_file(const MwGame *g, const char *path);
 int      mw_game_load_file(MwGame *g, const char *path);
 int      mw_game_has_save_file(const char *path);
 
-/* Frame step + overlays + minimap */
+/* Frame step + overlays + minimap + projected cones/rings */
 void     mw_game_tick(MwGame *g, float dt);
 uint32_t mw_game_build_overlay(MwGame *g, MK_Instance *out, uint32_t max_out);
 uint32_t mw_game_build_labels(const MwGame *g, MwLabel *out, uint32_t max_out);
 uint32_t mw_game_build_popups(const MwGame *g, MwPopupScreen *out, uint32_t max_out);
 uint32_t mw_game_build_beams(const MwGame *g, MwBeamScreen *out, uint32_t max_out);
 uint32_t mw_game_build_minimap(const MwGame *g, MwMinimapDot *out, uint32_t max_out);
+uint32_t mw_game_build_cones(const MwGame *g, MwConeScreen *out, uint32_t max_out);
+uint32_t mw_game_build_rings(const MwGame *g, MwRingScreen *out, uint32_t max_out);
 int      mw_game_is_extraction_tile(const MwGame *g, int32_t tx, int32_t ty);
 int      mw_game_is_basin_tile(const MwGame *g, int32_t tx, int32_t ty);
 

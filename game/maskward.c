@@ -338,7 +338,7 @@ static void populate_interacts(MwGame *g) {
     add_interact(g, MW_INT_CELLMATE, 0, 0,  3.5f, 10.5f, 2.5f, 0xFFF0D060u, "CELLMATE");
     add_interact(g, MW_INT_LORE,     0, 0,  3.5f,  2.5f, 2.3f, 0xFF88D8FFu, "LOG: NOTICE 411");
     add_interact(g, MW_INT_SCENE,    1, MW_SCENE_KESS,   17.5f, 10.5f, 4.2f, 0xFF44C8FFu, "WARDEN KESS");
-    add_interact(g, MW_INT_SCENE,    1, MW_SCENE_BREACH, 12.5f, 21.0f, 3.8f, 0xFF5555FFu, "NORTH BREACH");
+    add_interact(g, MW_INT_SCENE,    0, MW_SCENE_BREACH, 12.5f, 21.0f, 3.6f, 0xFF5555FFu, "NORTH BREACH");
     add_interact(g, MW_INT_MEDCACHE, 1, 0, 21.5f, 22.5f, 1.8f, 0xFF68F088u, "MED-CACHE");
 
     /* Zone 2: Rust Foundry */
@@ -361,7 +361,7 @@ static void populate_interacts(MwGame *g) {
     add_interact(g, MW_INT_LORE,     0, 4, 40.5f, 50.5f, 2.5f, 0xFF88D8FFu, "LOG: ORAN FILE");
     add_interact(g, MW_INT_ENCOUNTER,1, 3, 46.5f, 36.5f, 3.8f, 0xFF6AB8FFu, "VAULT WARDENS");
     add_interact(g, MW_INT_OVERRIDE, 0, 0, 46.0f, 48.0f, 2.7f, 0xFF88F0FFu, "OVERRIDE");
-    add_interact(g, MW_INT_SCENE,    1, MW_SCENE_SHARD,  55.5f, 43.5f, 3.8f, 0xFFFFE870u, "ARCHON SHARD");
+    add_interact(g, MW_INT_SCENE,    0, MW_SCENE_SHARD,  55.5f, 43.5f, 3.6f, 0xFFFFE870u, "ARCHON SHARD");
 
     /* Zone 5: Cargo Yards */
     add_interact(g, MW_INT_LORE,     0, 5, 63.5f, 22.5f, 2.4f, 0xFF88D8FFu, "LOG: MANIFEST");
@@ -401,6 +401,7 @@ static void populate_cast(MwGame *g) {
 
     /* Encounter 1: Rust Foundry Smelter */
     g->bram_id = spawn_unit(g, 16.0f, 38.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 42.0f, 13.0f, 10.5f, 8.0f, 1u, 0u);
+    if (g->bram_id != UINT32_MAX) g->world.yaw[g->bram_id] = -MK_PI_F * 0.5f;
     (void)spawn_unit(g, 14.0f, 43.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 30.0f, 12.0f, 10.5f, 8.0f, 1u, 0u);
     (void)spawn_unit(g, 24.0f, 45.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 30.0f, 12.0f, 10.5f, 8.0f, 1u, 0u);
     (void)spawn_unit(g,  6.0f, 46.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 28.0f, 11.0f, 10.0f, 8.0f, 1u, 0u);
@@ -428,6 +429,14 @@ static void populate_cast(MwGame *g) {
     (void)spawn_unit(g, 71.0f, 38.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 36.0f, 13.0f, 11.5f, 8.0f, 5u, 0u);
     (void)spawn_unit(g, 71.0f, 48.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 36.0f, 13.0f, 11.5f, 8.0f, 5u, 0u);
     (void)spawn_unit(g, 75.0f, 41.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 34.0f, 14.0f, 12.0f, 8.0f, 5u, 0u);
+
+    /* Face dormant encounter guards toward incoming player lanes and record base yaw */
+    for (uint32_t i = 0u; i < g->world.entity_count && i < MW_MAX_ENTITIES; ++i) {
+        if (g->unit_enc[i] >= 2u && g->unit_enc[i] <= 5u) {
+            g->world.yaw[i] = MK_PI_F;
+        }
+        g->unit_base_yaw[i] = g->world.yaw[i];
+    }
 }
 
 static uint32_t count_alive_enemies(const MwGame *g) {
@@ -513,6 +522,20 @@ static void reset_world_and_campaign(MwGame *g, uint32_t seed) {
     g->turns_taken = 0u;
     g->snd_head = g->snd_tail = 0u;
     g->save_dirty = 0;
+
+    g->cine_mode = MW_CINE_NONE;
+    g->cine_t = 0.0f; g->cine_dur = 0.0f;
+    g->cine_target_scene = -1; g->cine_target_enc = -1;
+    g->cine_focus_unit = UINT32_MAX; g->cine_walkout_unit = UINT32_MAX;
+    g->cine_letterbox = 0.0f; g->cine_breach_fired = 0;
+    g->opening_cine_done = 0;
+    g->cine_strap_title[0] = '\0'; g->cine_strap_sub[0] = '\0'; g->cine_strap_argb = 0xFF5EE8C2u;
+    memset(g->unit_base_yaw, 0, sizeof(g->unit_base_yaw));
+    memset(g->unit_alert, 0, sizeof(g->unit_alert));
+    memset(g->interact_barked, 0, sizeof(g->interact_barked));
+    g->bark_cooldown = 0.0f;
+    g->alert_active = 0.0f;
+    g->alert_inter_idx = -1;
 
     mk_world_reset(&g->world);
     mw_world_build(&g->world, g->tile_colors, &g->wdata, g->tide_level);
@@ -750,12 +773,50 @@ static void apply_scene_consequences(MwGame *g, MwSceneId sid) {
             }
         }
         if ((f & MW_FLAG_MAREN_LEFT) && g->maren_id != UINT32_MAX) {
-            g->world.flags[g->maren_id] &= (uint8_t)~(MK_ENT_ALIVE | MK_ENT_ACTIVE);
+            uint32_t wid = g->maren_id;
+            g->cine_walkout_unit = wid;
             g->maren_id = UINT32_MAX;
+            g->cine_walkout_dx = -1.0f; g->cine_walkout_dy = -0.35f;
+            g->cine_mode = MW_CINE_WALKOUT;
+            g->cine_t = 0.0f; g->cine_dur = 1.05f;
+            g->cine_focus_unit = wid;
+            g->cine_cam_from[0] = g->world.cam.target[0];
+            g->cine_cam_from[1] = g->world.cam.target[1];
+            g->cine_cam_from[2] = g->world.cam.target[2];
+            g->cine_cam_to[0] = g->world.px[wid] - 1.5f;
+            g->cine_cam_to[1] = g->world.py[wid];
+            g->cine_cam_to[2] = g->world.pz[wid] + 0.5f;
+            g->cine_yaw_from = g->cine_yaw_to = g->world.cam.yaw;
+            g->cine_dist_from = g->world.cam.distance; g->cine_dist_to = 15.5f;
+            snprintf(g->cine_strap_title, sizeof(g->cine_strap_title), "MAREN WALKS OUT");
+            snprintf(g->cine_strap_sub, sizeof(g->cine_strap_sub), "Leaves your squad in protest");
+            g->cine_strap_argb = 0xFFE0525Cu;
+            g->phase = MW_PHASE_CINE;
+            update_entity_tints(g);
+            return;
         }
         if ((f & MW_FLAG_TAREK_LEFT) && g->tarek_id != UINT32_MAX) {
-            g->world.flags[g->tarek_id] &= (uint8_t)~(MK_ENT_ALIVE | MK_ENT_ACTIVE);
+            uint32_t wid = g->tarek_id;
+            g->cine_walkout_unit = wid;
             g->tarek_id = UINT32_MAX;
+            g->cine_walkout_dx = -1.0f; g->cine_walkout_dy = 0.35f;
+            g->cine_mode = MW_CINE_WALKOUT;
+            g->cine_t = 0.0f; g->cine_dur = 1.05f;
+            g->cine_focus_unit = wid;
+            g->cine_cam_from[0] = g->world.cam.target[0];
+            g->cine_cam_from[1] = g->world.cam.target[1];
+            g->cine_cam_from[2] = g->world.cam.target[2];
+            g->cine_cam_to[0] = g->world.px[wid] - 1.5f;
+            g->cine_cam_to[1] = g->world.py[wid];
+            g->cine_cam_to[2] = g->world.pz[wid] + 0.5f;
+            g->cine_yaw_from = g->cine_yaw_to = g->world.cam.yaw;
+            g->cine_dist_from = g->world.cam.distance; g->cine_dist_to = 15.5f;
+            snprintf(g->cine_strap_title, sizeof(g->cine_strap_title), "TAREK WALKS OUT");
+            snprintf(g->cine_strap_sub, sizeof(g->cine_strap_sub), "Breaks ranks into the Vault shadows");
+            g->cine_strap_argb = 0xFFE0525Cu;
+            g->phase = MW_PHASE_CINE;
+            update_entity_tints(g);
+            return;
         }
         g->phase = MW_PHASE_EXPLORE;
     } else if (sid == MW_SCENE_FINALE) {
@@ -775,20 +836,300 @@ static void apply_scene_consequences(MwGame *g, MwSceneId sid) {
     }
 }
 
+/* ---- v0.7 Guard Vision Cones & Cinematic Director ---- */
+static float smoothstep01(float t) {
+    t = clampf(t, 0.0f, 1.0f);
+    return t * t * (3.0f - 2.0f * t);
+}
+
+static int guard_vision_spec(const MwGame *g, uint32_t uid, float *out_range, float *out_half_fov) {
+    uint8_t enc;
+    if (!g || uid >= g->world.entity_count || uid >= MW_MAX_ENTITIES) return 0;
+    if (!(g->world.flags[uid] & MK_ENT_ALIVE)) return 0;
+    if (g->world.team[uid] != MK_TEAM_NEUTRAL) return 0;
+    enc = g->unit_enc[uid];
+    if (enc >= MW_ENC_COUNT || g->enc_cleared[enc]) return 0;
+    if (uid == g->kess_id) {
+        *out_range = 7.2f; *out_half_fov = 0.56f; return 1;
+    }
+    if (uid == g->bram_id) {
+        *out_range = 6.2f; *out_half_fov = 0.52f; return 1;
+    }
+    if (uid == g->dren_id) {
+        *out_range = 7.6f; *out_half_fov = 0.60f; return 1;
+    }
+    *out_range = 5.6f; *out_half_fov = 0.48f;
+    return 1;
+}
+
+int mw_game_point_in_guard_cone(const MwGame *g, uint32_t gid, float wx, float wy) {
+    float range = 0.0f, half_fov = 0.0f;
+    float gx, gy, gz, dx, dy, d, ang, da;
+    if (!guard_vision_spec(g, gid, &range, &half_fov)) return 0;
+    gx = g->world.px[gid]; gy = g->world.py[gid]; gz = g->world.pz[gid];
+    dx = wx - gx; dy = wy - gy;
+    d = sqrtf(dx * dx + dy * dy);
+    if (d > range) return 0;
+    if (d < 0.75f) return 1;
+    ang = atan2f(dy, dx);
+    da = fabsf(wrap_angle_f(ang - g->world.yaw[gid]));
+    if (da > half_fov) return 0;
+    return mk_has_los_3d(&g->world, gx, gy, gz, wx, wy, mk_sample_ground_z(&g->world, wx, wy));
+}
+
+static uint32_t find_speaker_for_scene(const MwGame *g, MwSceneId sid) {
+    if (sid == MW_SCENE_KESS)  return g->kess_id;
+    if (sid == MW_SCENE_BRAM)  return g->bram_id;
+    if (sid == MW_SCENE_SHARD) return g->shard_id;
+    if (sid == MW_SCENE_MARKET) {
+        for (uint32_t i = 0u; i < g->world.entity_count; ++i) {
+            if (g->unit_enc[i] == 2u && (g->world.flags[i] & MK_ENT_ALIVE)) return i;
+        }
+    }
+    return UINT32_MAX;
+}
+
+static void start_cine_opening(MwGame *g) {
+    g->opening_cine_done = 1;
+    g->cine_mode = MW_CINE_OPENING;
+    g->cine_t = 0.0f;
+    g->cine_dur = 4.6f;
+    g->cine_target_scene = -1;
+    g->cine_target_enc = -1;
+    g->cine_focus_unit = g->kess_id;
+    g->cine_walkout_unit = UINT32_MAX;
+    g->move_ix = 0.0f; g->move_iy = 0.0f;
+    g->walk_goal_active = 0; g->walk_path_len = 0u; g->walk_path_idx = 0u;
+    reset_camera_to_oran(g);
+    snprintf(g->cine_strap_title, sizeof(g->cine_strap_title), "DETENTION BLOCK B");
+    snprintf(g->cine_strap_sub, sizeof(g->cine_strap_sub), "Escape Verkh Harbor before dawn");
+    g->cine_strap_argb = 0xFF5EE8C2u;
+    g->phase = MW_PHASE_CINE;
+    push_sound(g, MW_SND_UI_CONFIRM);
+}
+
+static void start_cine_scene(MwGame *g, MwSceneId sid, uint32_t speaker_uid, float fx, float fy) {
+    const char *st = "", *ss = "";
+    uint32_t col = 0xFF5EE8C2u;
+    mw_story_scene_strap(sid, &st, &ss, &col);
+    g->cine_mode = MW_CINE_SCENE;
+    g->cine_t = 0.0f;
+    g->cine_dur = (sid == MW_SCENE_BREACH) ? 1.35f : 1.15f;
+    g->cine_target_scene = (int)sid;
+    g->cine_target_enc = -1;
+    g->cine_focus_unit = speaker_uid;
+    g->cine_walkout_unit = UINT32_MAX;
+    g->cine_breach_fired = 0;
+    g->alert_active = 0.0f; g->alert_inter_idx = -1;
+    memset(g->unit_alert, 0, sizeof(g->unit_alert));
+    g->move_ix = 0.0f; g->move_iy = 0.0f;
+    g->walk_goal_active = 0; g->walk_path_len = 0u; g->walk_path_idx = 0u;
+
+    g->cine_cam_from[0] = g->world.cam.target[0];
+    g->cine_cam_from[1] = g->world.cam.target[1];
+    g->cine_cam_from[2] = g->world.cam.target[2];
+    if (g->oran_id != UINT32_MAX) {
+        g->cine_cam_to[0] = 0.45f * g->world.px[g->oran_id] + 0.55f * fx;
+        g->cine_cam_to[1] = 0.45f * g->world.py[g->oran_id] + 0.55f * fy;
+        g->world.yaw[g->oran_id] = atan2f(fy - g->world.py[g->oran_id], fx - g->world.px[g->oran_id]);
+        if (speaker_uid != UINT32_MAX && speaker_uid < g->world.entity_count &&
+            (g->world.flags[speaker_uid] & MK_ENT_ALIVE)) {
+            g->world.yaw[speaker_uid] = atan2f(g->world.py[g->oran_id] - g->world.py[speaker_uid],
+                                               g->world.px[g->oran_id] - g->world.px[speaker_uid]);
+        }
+    } else {
+        g->cine_cam_to[0] = fx; g->cine_cam_to[1] = fy;
+    }
+    g->cine_cam_to[2] = mk_sample_ground_z(&g->world, fx, fy) + 0.45f;
+    g->cine_yaw_from = g->world.cam.yaw;
+    g->cine_yaw_to = g->world.cam.yaw;
+    g->cine_dist_from = g->world.cam.distance;
+    g->cine_dist_to = 14.2f;
+    snprintf(g->cine_strap_title, sizeof(g->cine_strap_title), "%s", st);
+    snprintf(g->cine_strap_sub, sizeof(g->cine_strap_sub), "%s", ss);
+    g->cine_strap_argb = col;
+    g->phase = MW_PHASE_CINE;
+    push_sound(g, sid == MW_SCENE_BREACH ? MW_SND_UI_CONFIRM : MW_SND_UI_TICK);
+}
+
+static void start_cine_combat(MwGame *g, int enc_id, uint32_t spotter_uid, float fx, float fy) {
+    g->cine_mode = MW_CINE_COMBAT;
+    g->cine_t = 0.0f;
+    g->cine_dur = 1.00f;
+    g->cine_target_scene = -1;
+    g->cine_target_enc = enc_id;
+    g->cine_focus_unit = spotter_uid;
+    g->cine_walkout_unit = UINT32_MAX;
+    g->alert_active = 0.0f; g->alert_inter_idx = -1;
+    memset(g->unit_alert, 0, sizeof(g->unit_alert));
+    g->move_ix = 0.0f; g->move_iy = 0.0f;
+    g->walk_goal_active = 0; g->walk_path_len = 0u; g->walk_path_idx = 0u;
+
+    g->cine_cam_from[0] = g->world.cam.target[0];
+    g->cine_cam_from[1] = g->world.cam.target[1];
+    g->cine_cam_from[2] = g->world.cam.target[2];
+    g->cine_cam_to[0] = fx; g->cine_cam_to[1] = fy;
+    g->cine_cam_to[2] = mk_sample_ground_z(&g->world, fx, fy) + 0.5f;
+    g->cine_yaw_from = g->cine_yaw_to = g->world.cam.yaw;
+    g->cine_dist_from = g->world.cam.distance;
+    g->cine_dist_to = 15.8f;
+    if (enc_id == 5) {
+        snprintf(g->cine_strap_title, sizeof(g->cine_strap_title), "CAPTAIN DREN");
+        snprintf(g->cine_strap_sub, sizeof(g->cine_strap_sub), "Sky-Dock Commander · Blocks the Extraction Skiff");
+    } else if (enc_id == 4) {
+        snprintf(g->cine_strap_title, sizeof(g->cine_strap_title), "CARGO YARD AMBUSH");
+        snprintf(g->cine_strap_sub, sizeof(g->cine_strap_sub), "Spotted! Sniper holding the crane deck");
+    } else if (enc_id == 3) {
+        snprintf(g->cine_strap_title, sizeof(g->cine_strap_title), "ARCHIVE WARDENS");
+        snprintf(g->cine_strap_sub, sizeof(g->cine_strap_sub), "Security alert — rifles raised");
+    } else {
+        snprintf(g->cine_strap_title, sizeof(g->cine_strap_title), "CONTACT!");
+        snprintf(g->cine_strap_sub, sizeof(g->cine_strap_sub), "Hostile squad engaged");
+    }
+    g->cine_strap_argb = 0xFFFF5A5Au;
+    g->phase = MW_PHASE_CINE;
+    spawn_popup(g, fx, fy, mk_sample_ground_z(&g->world, fx, fy), "SPOTTED!", 0xFFFF5858u);
+    push_sound(g, MW_SND_BREACH);
+}
+
+static void finish_cine(MwGame *g) {
+    MwCineMode m = g->cine_mode;
+    int tscene = g->cine_target_scene;
+    int tenc = g->cine_target_enc;
+    uint32_t wid = g->cine_walkout_unit;
+    g->cine_mode = MW_CINE_NONE;
+    g->cine_t = 0.0f; g->cine_dur = 0.0f;
+    g->cine_target_scene = -1; g->cine_target_enc = -1;
+    g->cine_focus_unit = UINT32_MAX; g->cine_walkout_unit = UINT32_MAX;
+    g->cine_strap_title[0] = '\0'; g->cine_strap_sub[0] = '\0';
+
+    if (m == MW_CINE_OPENING) {
+        g->phase = MW_PHASE_EXPLORE;
+        reset_camera_to_oran(g);
+        g->save_dirty = 1;
+        set_log(g, "Detention Block B. Watch amber sight cones — press [A] at glowing markers.");
+    } else if (m == MW_CINE_SCENE && tscene >= 0 && tscene < (int)MW_SCENE_COUNT) {
+        mw_story_begin_scene(&g->story, (MwSceneId)tscene);
+        g->phase = MW_PHASE_STORY;
+        g->dlg_cursor = 0u;
+    } else if (m == MW_CINE_COMBAT && tenc >= 0) {
+        start_encounter(g, tenc);
+    } else if (m == MW_CINE_WALKOUT) {
+        if (wid != UINT32_MAX && wid < g->world.entity_count) {
+            g->world.flags[wid] &= (uint8_t)~(MK_ENT_ALIVE | MK_ENT_ACTIVE);
+        }
+        g->phase = MW_PHASE_EXPLORE;
+        if (g->oran_id != UINT32_MAX) {
+            g->cam_goal[0] = g->world.px[g->oran_id];
+            g->cam_goal[1] = g->world.py[g->oran_id];
+            g->cam_goal[2] = g->world.pz[g->oran_id] + 0.5f;
+            g->follow_cam_dirty = 1;
+        }
+        g->save_dirty = 1;
+        update_entity_tints(g);
+    } else {
+        g->phase = MW_PHASE_EXPLORE;
+    }
+}
+
+void mw_game_skip_cine(MwGame *g) {
+    if (!g || g->phase != MW_PHASE_CINE) return;
+    if (g->cine_mode == MW_CINE_SCENE && g->cine_target_scene >= 0) {
+        g->world.cam.target[0] = g->cine_cam_to[0];
+        g->world.cam.target[1] = g->cine_cam_to[1];
+        g->world.cam.target[2] = g->cine_cam_to[2];
+        g->world.cam.distance = g->cine_dist_to;
+        mk_cam_update(&g->world.cam);
+    }
+    push_sound(g, MW_SND_UI_TICK);
+    finish_cine(g);
+}
+
+static void update_cine(MwGame *g, float dt) {
+    g->cine_t += dt;
+    if (g->cine_mode == MW_CINE_OPENING) {
+        float t = g->cine_t;
+        float tx = 3.5f, ty = 5.5f, dist = 18.5f, yaw = -1.10f;
+        if (t < 0.85f) {
+            tx = 3.5f; ty = 5.5f; dist = 15.5f; yaw = -1.10f;
+            snprintf(g->cine_strap_title, sizeof(g->cine_strap_title), "DETENTION BLOCK B");
+            snprintf(g->cine_strap_sub, sizeof(g->cine_strap_sub), "Escape Verkh Harbor before dawn");
+            g->cine_strap_argb = 0xFF5EE8C2u;
+        } else if (t < 2.65f) {
+            float k = smoothstep01((t - 0.85f) / 0.90f);
+            tx = 3.5f + (17.5f - 3.5f) * k;
+            ty = 5.5f + (10.5f - 5.5f) * k;
+            dist = 15.5f + (16.5f - 15.5f) * k;
+            yaw = -1.10f;
+            snprintf(g->cine_strap_title, sizeof(g->cine_strap_title), "WARDEN KESS · JAILER");
+            snprintf(g->cine_strap_sub, sizeof(g->cine_strap_sub), "Avoid amber sight cones or confront her for the gate code");
+            g->cine_strap_argb = 0xFFF2C15Au;
+        } else if (t < 3.75f) {
+            float k = smoothstep01((t - 2.65f) / 0.65f);
+            tx = 17.5f + (12.5f - 17.5f) * k;
+            ty = 10.5f + (21.0f - 10.5f) * k;
+            dist = 16.5f + (17.5f - 16.5f) * k;
+            yaw = -1.10f;
+            snprintf(g->cine_strap_title, sizeof(g->cine_strap_title), "NORTH BREACH");
+            snprintf(g->cine_strap_sub, sizeof(g->cine_strap_sub), "Vaelor sabotage wall — press [A] at the gold ring");
+            g->cine_strap_argb = 0xFFFF6858u;
+        } else {
+            float k = smoothstep01((t - 3.75f) / 0.85f);
+            tx = 12.5f + (3.5f - 12.5f) * k;
+            ty = 21.0f + (5.5f - 21.0f) * k;
+            dist = 17.5f + (18.5f - 17.5f) * k;
+            yaw = -1.10f;
+        }
+        g->world.cam.target[0] = tx;
+        g->world.cam.target[1] = ty;
+        g->world.cam.target[2] = 0.5f;
+        g->world.cam.distance = dist;
+        g->world.cam.yaw = yaw;
+    } else if (g->cine_mode == MW_CINE_SCENE || g->cine_mode == MW_CINE_COMBAT) {
+        float k = smoothstep01(g->cine_t / (g->cine_dur > 0.05f ? g->cine_dur : 1.0f));
+        g->world.cam.target[0] = g->cine_cam_from[0] + (g->cine_cam_to[0] - g->cine_cam_from[0]) * k;
+        g->world.cam.target[1] = g->cine_cam_from[1] + (g->cine_cam_to[1] - g->cine_cam_from[1]) * k;
+        g->world.cam.target[2] = g->cine_cam_from[2] + (g->cine_cam_to[2] - g->cine_cam_from[2]) * k;
+        g->world.cam.distance  = g->cine_dist_from + (g->cine_dist_to - g->cine_dist_from) * k;
+        if (g->cine_mode == MW_CINE_SCENE && g->cine_target_scene == (int)MW_SCENE_BREACH &&
+            !g->cine_breach_fired && g->cine_t >= 0.45f) {
+            g->cine_breach_fired = 1;
+            g->breach_flash = 1.0f;
+            g->cam_shake = 0.48f;
+            spawn_vfx_ring(g, 12.5f, 22.5f, 0.25f, 0xFF4050FFu);
+            spawn_vfx_sparks(g, 12.5f, 22.5f, 0.4f, 0xFF48A0FFu, 12);
+            push_sound(g, MW_SND_BREACH);
+        }
+    } else if (g->cine_mode == MW_CINE_WALKOUT) {
+        uint32_t wid = g->cine_walkout_unit;
+        float k = smoothstep01(g->cine_t / (g->cine_dur > 0.05f ? g->cine_dur : 1.0f));
+        g->world.cam.target[0] = g->cine_cam_from[0] + (g->cine_cam_to[0] - g->cine_cam_from[0]) * k;
+        g->world.cam.target[1] = g->cine_cam_from[1] + (g->cine_cam_to[1] - g->cine_cam_from[1]) * k;
+        g->world.cam.target[2] = g->cine_cam_from[2] + (g->cine_cam_to[2] - g->cine_cam_from[2]) * k;
+        g->world.cam.distance  = g->cine_dist_from + (g->cine_dist_to - g->cine_dist_from) * k;
+        if (wid != UINT32_MAX && wid < g->world.entity_count) {
+            g->world.px[wid] += g->cine_walkout_dx * 3.8f * dt;
+            g->world.py[wid] += g->cine_walkout_dy * 3.8f * dt;
+            g->world.pz[wid] = mk_sample_ground_z(&g->world, g->world.px[wid], g->world.py[wid]);
+            g->world.yaw[wid] = atan2f(g->cine_walkout_dy, g->cine_walkout_dx);
+        }
+    }
+    if (g->cine_t >= g->cine_dur) {
+        finish_cine(g);
+    }
+}
+
 void mw_game_skip_prelude(MwGame *g) {
     if (!g || g->phase != MW_PHASE_STORY || g->story.active_scene != MW_SCENE_PROLOGUE) return;
     mw_story_skip_prologue(&g->story);
-    g->phase = MW_PHASE_EXPLORE;
-    reset_camera_to_oran(g);
-    g->save_dirty = 1;
-    push_sound(g, MW_SND_UI_CONFIRM);
-    set_log(g, "Detention Block B. Move freely with the left stick. Press [A] to inspect or talk.");
+    start_cine_opening(g);
 }
 
 int mw_game_advance_story(MwGame *g) {
     uint32_t finished_scene;
     if (!g) return 0;
     if (g->info_open) { mw_game_close_info(g); return 1; }
+    if (g->phase == MW_PHASE_CINE) { mw_game_skip_cine(g); return 1; }
     if (g->phase != MW_PHASE_STORY) return 0;
     finished_scene = g->story.active_scene;
     if (!mw_story_advance(&g->story)) return 0;
@@ -796,10 +1137,7 @@ int mw_game_advance_story(MwGame *g) {
     g->dlg_cursor = 0u;
     if (!g->story.scene_active) {
         if (finished_scene == MW_SCENE_PROLOGUE) {
-            g->phase = MW_PHASE_EXPLORE;
-            reset_camera_to_oran(g);
-            g->save_dirty = 1;
-            set_log(g, "Detention Block B. Walk freely with the stick. Press [A] near people or terminals.");
+            start_cine_opening(g);
         } else {
             apply_scene_consequences(g, (MwSceneId)finished_scene);
         }
@@ -873,16 +1211,11 @@ static int trigger_interact(MwGame *g, uint32_t idx) {
         }
         case MW_INT_SCENE:
             it->used = 1u;
-            mw_story_begin_scene(&g->story, (MwSceneId)it->param);
-            g->phase = MW_PHASE_STORY;
-            g->dlg_cursor = 0u;
-            g->move_ix = 0.0f; g->move_iy = 0.0f;
-            g->walk_goal_active = 0;
-            push_sound(g, MW_SND_UI_CONFIRM);
+            start_cine_scene(g, (MwSceneId)it->param, find_speaker_for_scene(g, (MwSceneId)it->param), it->wx, it->wy);
             return 1;
         case MW_INT_ENCOUNTER:
             it->used = 1u;
-            start_encounter(g, (int)it->param);
+            start_cine_combat(g, (int)it->param, UINT32_MAX, it->wx, it->wy);
             return 1;
         case MW_INT_MEDCACHE:
             it->used = 1u;
@@ -998,10 +1331,7 @@ static int trigger_interact(MwGame *g, uint32_t idx) {
                           "Captain Dren holds the launch lock! Defeat Dren and his squad to unlock the extraction skiff.");
                 return 1;
             }
-            mw_story_begin_scene(&g->story, MW_SCENE_FINALE);
-            g->phase = MW_PHASE_STORY;
-            g->dlg_cursor = 0u;
-            push_sound(g, MW_SND_UI_CONFIRM);
+            start_cine_scene(g, MW_SCENE_FINALE, UINT32_MAX, it->wx, it->wy);
             return 1;
         default:
             return 0;
@@ -1011,6 +1341,7 @@ static int trigger_interact(MwGame *g, uint32_t idx) {
 int mw_game_interact(MwGame *g) {
     if (!g) return 0;
     if (g->info_open) { mw_game_close_info(g); return 1; }
+    if (g->phase == MW_PHASE_CINE) { mw_game_skip_cine(g); return 1; }
     if (g->phase == MW_PHASE_STORY) return mw_game_advance_story(g);
     if (g->phase != MW_PHASE_EXPLORE) return 0;
     if (g->nearest_interact >= 0 && (uint32_t)g->nearest_interact < g->interact_count) {
@@ -1168,26 +1499,129 @@ static void update_explore(MwGame *g, float dt) {
         push_sound(g, MW_SND_UI_TICK);
     }
 
-    /* Check interactables & auto-triggers */
+    if (g->bark_cooldown > 0.0f) g->bark_cooldown = fmaxf(0.0f, g->bark_cooldown - dt);
+
+    /* Patrol idle watch-sweep on nearby dormant guards + live LoS cone check */
+    uint32_t spotter_uid = UINT32_MAX;
+    int spotted_inter = -1;
+    int spotted_is_scene = 0;
+    for (uint32_t i = 0u; i < g->world.entity_count && i < MW_MAX_ENTITIES; ++i) {
+        float range = 0.0f, hfov = 0.0f;
+        if (!guard_vision_spec(g, i, &range, &hfov)) {
+            g->unit_alert[i] = 0.0f;
+            continue;
+        }
+        if (g->unit_alert[i] < 0.02f) {
+            g->world.yaw[i] = wrap_angle_f(g->unit_base_yaw[i] +
+                                           sinf(g->sim_time * 0.95f + (float)i * 1.3f) * 0.28f);
+        } else {
+            float tyaw = atan2f(oy - g->world.py[i], ox - g->world.px[i]);
+            float dyaw = wrap_angle_f(tyaw - g->world.yaw[i]);
+            g->world.yaw[i] = wrap_angle_f(g->world.yaw[i] + dyaw * clampf(dt * 10.0f, 0.0f, 1.0f));
+        }
+        /* Map guard encounter ownership to its active story scene or combat trigger */
+        int target_inter = -1;
+        int is_scn = 0;
+        uint8_t enc = g->unit_enc[i];
+        for (uint32_t k = 0u; k < g->interact_count; ++k) {
+            const MwInteract *it = &g->interacts[k];
+            if (it->used) continue;
+            if (enc == 0u && it->kind == MW_INT_SCENE && it->param == MW_SCENE_KESS)   { target_inter = (int)k; is_scn = 1; break; }
+            if (enc == 1u && it->kind == MW_INT_SCENE && it->param == MW_SCENE_BRAM)   { target_inter = (int)k; is_scn = 1; break; }
+            if (enc == 2u && it->kind == MW_INT_SCENE && it->param == MW_SCENE_MARKET) { target_inter = (int)k; is_scn = 1; break; }
+            if (enc >= 3u && it->kind == MW_INT_ENCOUNTER && it->param == enc)         { target_inter = (int)k; is_scn = 0; break; }
+        }
+        if (target_inter < 0) {
+            g->unit_alert[i] = fmaxf(0.0f, g->unit_alert[i] - dt * 2.0f);
+            continue;
+        }
+        if (mw_game_point_in_guard_cone(g, i, ox, oy)) {
+            g->unit_alert[i] = fminf(1.0f, g->unit_alert[i] + dt / MW_ALERT_FILL_TIME);
+            if (spotter_uid == UINT32_MAX || g->unit_alert[i] > g->unit_alert[spotter_uid]) {
+                spotter_uid = i;
+                spotted_inter = target_inter;
+                spotted_is_scene = is_scn;
+            }
+        } else {
+            g->unit_alert[i] = fmaxf(0.0f, g->unit_alert[i] - dt * 1.8f);
+        }
+    }
+
+    /* Check interactables, outer warning barks, loot auto-pickup & hostile ring detection */
     for (uint32_t i = 0u; i < g->interact_count; ++i) {
         const MwInteract *it = &g->interacts[i];
-        float dx, dy, d;
+        float dx, dy, d, prompt_rad;
         if (it->used && it->kind != MW_INT_LORE && it->kind != MW_INT_VOSS &&
             it->kind != MW_INT_PIP && it->kind != MW_INT_CELLMATE && it->kind != MW_INT_SKIFF) {
             continue;
         }
         dx = it->wx - ox; dy = it->wy - oy;
         d = sqrtf(dx * dx + dy * dy);
-        if (it->auto_trigger && !it->used && d <= it->radius) {
+        /* Instant pickups (med-cache / salvage) */
+        if ((it->kind == MW_INT_MEDCACHE || it->kind == MW_INT_SALVAGE) && !it->used && d <= it->radius) {
             (void)trigger_interact(g, i);
             return;
         }
-        if (d <= it->radius + 0.45f && d < best_d) {
+        /* Subtle outer warning bark for checkpoint scenes */
+        if (it->kind == MW_INT_SCENE && it->auto_trigger && !it->used &&
+            !g->interact_barked[i] && g->bark_cooldown <= 0.0f && d <= it->radius + 2.6f) {
+            const char *bark = mw_story_scene_bark((MwSceneId)it->param);
+            g->interact_barked[i] = 1u;
+            g->bark_cooldown = 2.0f;
+            if (bark && bark[0]) {
+                uint32_t spk = find_speaker_for_scene(g, (MwSceneId)it->param);
+                float bx = (spk != UINT32_MAX) ? g->world.px[spk] : it->wx;
+                float by = (spk != UINT32_MAX) ? g->world.py[spk] : it->wy;
+                spawn_popup(g, bx, by, mk_sample_ground_z(&g->world, bx, by), bark, 0xFFFFD870u);
+                push_sound(g, MW_SND_UI_TICK);
+            }
+        }
+        /* Hostile auto-trigger rings feed tension meter instead of hard-cutting */
+        if (it->auto_trigger && !it->used &&
+            (it->kind == MW_INT_SCENE || it->kind == MW_INT_ENCOUNTER) && d <= it->radius) {
+            if (spotted_inter < 0) {
+                spotted_inter = (int)i;
+                spotted_is_scene = (it->kind == MW_INT_SCENE);
+                if (it->kind == MW_INT_SCENE) spotter_uid = find_speaker_for_scene(g, (MwSceneId)it->param);
+            }
+        }
+        /* Neutral scenes & proactive [A] talk outside hostile rings */
+        prompt_rad = (it->kind == MW_INT_SCENE) ? (it->radius + 2.0f) : (it->radius + 0.45f);
+        if (d <= prompt_rad && d < best_d) {
             best_d = d;
             best_idx = (int)i;
         }
     }
     g->nearest_interact = best_idx;
+
+    if (spotted_inter >= 0) {
+        if (g->alert_active <= 0.01f) {
+            push_sound(g, MW_SND_UI_TICK);
+            set_log(g, spotted_is_scene ? "Spotted! Step back behind cover or press [A] to speak."
+                                        : "Entering sightline! Step back behind cover to avoid ambush.");
+        }
+        g->alert_inter_idx = spotted_inter;
+        g->alert_active = fminf(1.0f, g->alert_active + dt / MW_ALERT_FILL_TIME);
+        if (spotter_uid != UINT32_MAX && spotter_uid < MW_MAX_ENTITIES) {
+            g->unit_alert[spotter_uid] = fmaxf(g->unit_alert[spotter_uid], g->alert_active);
+        }
+        if (g->alert_active >= 1.0f) {
+            MwInteract *it = &g->interacts[spotted_inter];
+            it->used = 1u;
+            g->alert_active = 0.0f; g->alert_inter_idx = -1;
+            if (spotted_is_scene) {
+                start_cine_scene(g, (MwSceneId)it->param,
+                                 spotter_uid != UINT32_MAX ? spotter_uid : find_speaker_for_scene(g, (MwSceneId)it->param),
+                                 it->wx, it->wy);
+            } else {
+                start_cine_combat(g, (int)it->param, spotter_uid, it->wx, it->wy);
+            }
+            return;
+        }
+    } else {
+        g->alert_active = fmaxf(0.0f, g->alert_active - dt * 1.8f);
+        if (g->alert_active <= 0.0f) g->alert_inter_idx = -1;
+    }
 }
 
 /* ---- Tactical combat helpers (all v0.5 mechanics + Nila EMP) ---- */
@@ -1722,6 +2156,7 @@ int mw_game_tap_world(MwGame *g, float nx, float ny) {
     int32_t tx, ty;
     if (!g) return 0;
     if (g->info_open) { mw_game_close_info(g); return 1; }
+    if (g->phase == MW_PHASE_CINE) { mw_game_skip_cine(g); return 1; }
     if (g->phase == MW_PHASE_STORY || g->phase == MW_PHASE_ENDED) return 0;
     if (!mk_cam_pick_ground(&g->world.cam, nx, ny, 0.0f, hit)) return 0;
     tx = (int32_t)floorf(hit[0]); ty = (int32_t)floorf(hit[1]);
@@ -1789,6 +2224,7 @@ int mw_game_cursor_confirm(MwGame *g) {
     uint32_t act;
     if (!g) return 0;
     if (g->info_open) { mw_game_close_info(g); return 1; }
+    if (g->phase == MW_PHASE_CINE) { mw_game_skip_cine(g); return 1; }
     if (g->phase == MW_PHASE_STORY) {
         const MwStoryBeat *b = mw_story_current(&g->story);
         if (b && b->kind == MW_BEAT_CHOICE && !g->story.showing_outcome) {
@@ -2023,6 +2459,14 @@ int mw_game_load_file(MwGame *g, const char *path) {
     g->selected_enemy = UINT32_MAX; g->goal_tx = -1; g->goal_ty = -1;
     g->move_ix = 0.0f; g->move_iy = 0.0f; g->walk_goal_active = 0;
     g->walk_path_len = 0u; g->walk_path_idx = 0u;
+    g->cine_mode = MW_CINE_NONE; g->cine_t = 0.0f; g->cine_dur = 0.0f;
+    g->cine_target_scene = -1; g->cine_target_enc = -1;
+    g->cine_focus_unit = UINT32_MAX; g->cine_walkout_unit = UINT32_MAX;
+    g->cine_letterbox = 0.0f; g->cine_breach_fired = 0;
+    g->opening_cine_done = 1;
+    g->alert_active = 0.0f; g->alert_inter_idx = -1; g->bark_cooldown = 0.0f;
+    memset(g->unit_alert, 0, sizeof(g->unit_alert));
+    memset(g->interact_barked, 0, sizeof(g->interact_barked));
 
     mk_world_reset(&g->world);
     mw_world_build(&g->world, g->tile_colors, &g->wdata, g->tide_level);
@@ -2040,6 +2484,7 @@ int mw_game_load_file(MwGame *g, const char *path) {
                                       0.42f, e->hp, 18.0f, e->team, e->flags, e->mesh, 0u);
         if (id != UINT32_MAX && id < MW_MAX_ENTITIES) {
             g->world.yaw[id] = e->yaw;
+            g->unit_base_yaw[id] = e->yaw;
             g->world.cold[id].max_hp = e->max_hp;
             g->world.cold[id].damage = e->dmg;
             g->world.cold[id].weapon_range = e->range;
@@ -2077,6 +2522,10 @@ void mw_game_tick(MwGame *g, float dt) {
 
     if (g->breach_flash > 0.0f) g->breach_flash = fmaxf(0.0f, g->breach_flash - dt * 1.4f);
     if (g->zone_banner_timer > 0.0f) g->zone_banner_timer = fmaxf(0.0f, g->zone_banner_timer - dt);
+    {
+        float lb_goal = (g->phase == MW_PHASE_CINE) ? 1.0f : 0.0f;
+        g->cine_letterbox += (lb_goal - g->cine_letterbox) * clampf(dt * 8.0f, 0.0f, 1.0f);
+    }
     for (uint32_t i = 0u; i < g->world.entity_count && i < MW_MAX_ENTITIES; ++i) {
         if (g->unit_flash[i] > 0.0f) {
             g->unit_flash[i] = fmaxf(0.0f, g->unit_flash[i] - dt);
@@ -2103,13 +2552,15 @@ void mw_game_tick(MwGame *g, float dt) {
 
     if (g->phase == MW_PHASE_STORY && mw_story_is_fullscreen(&g->story)) {
         g->world.cam.yaw += dt * 0.09f;
+    } else if (g->phase == MW_PHASE_CINE) {
+        update_cine(g, dt);
     } else if (g->phase == MW_PHASE_EXPLORE) {
         update_explore(g, dt);
     } else if (g->phase == MW_PHASE_COMBAT) {
         tick_ai_queue(g, dt);
     }
 
-    if (g->follow_cam_dirty) {
+    if (g->follow_cam_dirty && g->phase != MW_PHASE_CINE) {
         float k = clampf(dt * 7.5f, 0.0f, 1.0f);
         float *t = g->world.cam.target;
         t[0] += (g->cam_goal[0] - t[0]) * k;
@@ -2177,14 +2628,18 @@ uint32_t mw_game_build_labels(const MwGame *g, MwLabel *out, uint32_t max_out) {
     float max_sy = (g->phase == MW_PHASE_STORY) ? 0.48f : 0.90f;
     if (!g || !out || max_out == 0u || g->phase == MW_PHASE_ENDED) return 0u;
     if (g->phase == MW_PHASE_STORY && (mw_story_is_fullscreen(&g->story) || g->story.showing_outcome)) return 0u;
+    if (g->phase == MW_PHASE_CINE && g->cine_mode != MW_CINE_OPENING) return 0u;
 
-    /* Unit nameplates (nearby in explore, all active in combat) */
+    /* Unit nameplates (nearby in explore, focused in opening cine, all active in combat) */
     for (uint32_t i = 0u; i < g->world.entity_count && cnt < max_out; ++i) {
         float sx, sy, dx, dy, dist;
+        int role_mode = (g->phase == MW_PHASE_EXPLORE || g->phase == MW_PHASE_CINE);
+        const char *al_pfx = "";
         if (!(g->world.flags[i] & MK_ENT_ALIVE)) continue;
         dx = g->world.px[i] - ox; dy = g->world.py[i] - oy;
         dist = sqrtf(dx * dx + dy * dy);
         if (g->phase == MW_PHASE_EXPLORE && dist > 15.0f && g->world.team[i] != MK_TEAM_SQUAD) continue;
+        if (g->phase == MW_PHASE_CINE && i != g->oran_id && i != g->kess_id) continue;
         if (g->phase == MW_PHASE_COMBAT && g->world.team[i] == MK_TEAM_NEUTRAL && dist > 14.0f) continue;
         if (g->phase == MW_PHASE_COMBAT && g->unit_enc[i] != 255u &&
             g->unit_enc[i] != (uint8_t)g->active_encounter && dist > 14.0f) continue;
@@ -2195,21 +2650,24 @@ uint32_t mw_game_build_labels(const MwGame *g, MwLabel *out, uint32_t max_out) {
         l->sx = sx; l->sy = sy;
         l->hp_frac = (g->phase == MW_PHASE_COMBAT && g->world.team[i] != MK_TEAM_NEUTRAL)
                      ? clampf(g->world.hp[i] / mhp, 0.0f, 1.0f) : -1.0f;
-        l->is_active = (i == act) ? 1u : 0u;
+        l->is_active = (i == act || (g->phase == MW_PHASE_EXPLORE && i < MW_MAX_ENTITIES && g->unit_alert[i] > 0.08f)) ? 1u : 0u;
         l->cover_tier = (g->phase == MW_PHASE_COMBAT && g->world.team[i] != MK_TEAM_NEUTRAL)
                       ? (uint8_t)eval_tile_cover_tier(&g->world, (int32_t)g->world.px[i], (int32_t)g->world.py[i]) : 0u;
         l->stance = (i < MW_MAX_ENTITIES) ? g->unit_stance[i] : 0u;
+        if (role_mode && i < MW_MAX_ENTITIES && g->unit_alert[i] > 0.08f) {
+            al_pfx = (g->unit_alert[i] >= 0.72f) ? "! " : "? ";
+        }
         if (i == g->oran_id)       { l->kind = MW_LBL_ORAN; snprintf(l->text, sizeof(l->text), "%s", g->disguised_turns > 0u ? "ORAN [MASKED]" : "ORAN"); }
-        else if (i == g->tarek_id) { l->kind = MW_LBL_ALLY; snprintf(l->text, sizeof(l->text), "TAREK"); }
-        else if (i == g->maren_id) { l->kind = MW_LBL_MAREN; snprintf(l->text, sizeof(l->text), "MAREN"); }
-        else if (i == g->nila_id)  { l->kind = MW_LBL_NILA; snprintf(l->text, sizeof(l->text), "NILA"); }
-        else if (i == g->kess_id)  { l->kind = MW_LBL_WARDEN; snprintf(l->text, sizeof(l->text), "KESS"); }
-        else if (i == g->bram_id)  { l->kind = MW_LBL_WARDEN; snprintf(l->text, sizeof(l->text), "BRAM"); }
-        else if (i == g->voss_id)  { l->kind = MW_LBL_NPC; snprintf(l->text, sizeof(l->text), "VOSS (SHOP)"); }
-        else if (i == g->pip_id)   { l->kind = MW_LBL_NPC; snprintf(l->text, sizeof(l->text), "PIP"); }
-        else if (i == g->shard_id) { l->kind = MW_LBL_EXTRACT; snprintf(l->text, sizeof(l->text), "SOLIS SHARD"); }
-        else if (i == g->dren_id)  { l->kind = MW_LBL_BOSS; snprintf(l->text, sizeof(l->text), "CAPT. DREN"); }
-        else                       { l->kind = MW_LBL_ENEMY; snprintf(l->text, sizeof(l->text), "GUARD"); }
+        else if (i == g->tarek_id) { l->kind = MW_LBL_ALLY; snprintf(l->text, sizeof(l->text), "%s", role_mode ? "TAREK · REBEL" : "TAREK"); }
+        else if (i == g->maren_id) { l->kind = MW_LBL_MAREN; snprintf(l->text, sizeof(l->text), "%s", role_mode ? "MAREN · MEDIC" : "MAREN"); }
+        else if (i == g->nila_id)  { l->kind = MW_LBL_NILA; snprintf(l->text, sizeof(l->text), "%s", role_mode ? "NILA · EMP" : "NILA"); }
+        else if (i == g->kess_id)  { l->kind = MW_LBL_WARDEN; snprintf(l->text, sizeof(l->text), "%s%s", al_pfx, role_mode ? "KESS · JAILER" : "KESS"); }
+        else if (i == g->bram_id)  { l->kind = MW_LBL_WARDEN; snprintf(l->text, sizeof(l->text), "%s%s", al_pfx, role_mode ? "BRAM · FOREMAN" : "BRAM"); }
+        else if (i == g->voss_id)  { l->kind = MW_LBL_NPC; snprintf(l->text, sizeof(l->text), "VOSS · TRADER"); }
+        else if (i == g->pip_id)   { l->kind = MW_LBL_NPC; snprintf(l->text, sizeof(l->text), "PIP · DOCKHAND"); }
+        else if (i == g->shard_id) { l->kind = MW_LBL_EXTRACT; snprintf(l->text, sizeof(l->text), "SOLIS · AI CORE"); }
+        else if (i == g->dren_id)  { l->kind = MW_LBL_BOSS; snprintf(l->text, sizeof(l->text), "%s%s", al_pfx, role_mode ? "DREN · CAPTAIN" : "CAPT. DREN"); }
+        else                       { l->kind = MW_LBL_ENEMY; snprintf(l->text, sizeof(l->text), "%sGUARD", al_pfx); }
     }
 
     /* Nearby interactable labels in exploration mode */
@@ -2408,6 +2866,151 @@ uint32_t mw_game_build_minimap(const MwGame *g, MwMinimapDot *out, uint32_t max_
     return cnt;
 }
 
+static int project_world_point_raw(const MK_Camera3D *cam, float wx, float wy, float wz,
+                                   float *out_sx, float *out_sy) {
+    const float *m = cam->view_proj;
+    float cx = m[0] * wx + m[4] * wy + m[8]  * wz + m[12];
+    float cy = m[1] * wx + m[5] * wy + m[9]  * wz + m[13];
+    float cw = m[3] * wx + m[7] * wy + m[11] * wz + m[15];
+    float sx, sy;
+    if (cw <= 0.1f) return 0;
+    sx = 0.5f + 0.5f * (cx / cw);
+    sy = 0.5f - 0.5f * (cy / cw);
+    if (sx < -0.5f || sx > 1.5f || sy < -0.4f || sy > 1.5f) return 0;
+    *out_sx = sx; *out_sy = sy;
+    return 1;
+}
+
+uint32_t mw_game_build_cones(const MwGame *g, MwConeScreen *out, uint32_t max_out) {
+    uint32_t cnt = 0u;
+    int opening_show = 0;
+    float ox = 0.0f, oy = 0.0f;
+    if (!g || !out || max_out == 0u) return 0u;
+    if (g->phase == MW_PHASE_CINE && g->cine_mode == MW_CINE_OPENING &&
+        g->cine_t >= 0.80f && g->cine_t <= 3.10f) {
+        opening_show = 1;
+    } else if (g->phase != MW_PHASE_EXPLORE) {
+        return 0u;
+    }
+    if (g->oran_id != UINT32_MAX) {
+        ox = g->world.px[g->oran_id];
+        oy = g->world.py[g->oran_id];
+    }
+
+    for (uint32_t i = 0u; i < g->world.entity_count && cnt < max_out; ++i) {
+        float range = 0.0f, hfov = 0.0f, alpha = 1.0f;
+        float gx, gy, gz, d, sx, sy;
+        MwConeScreen *c;
+        uint32_t pcnt = 0u;
+        if (!guard_vision_spec(g, i, &range, &hfov)) continue;
+        gx = g->world.px[i]; gy = g->world.py[i]; gz = g->world.pz[i];
+        if (opening_show) {
+            if (g->unit_enc[i] != 0u) continue;
+            alpha = 0.90f;
+        } else {
+            d = sqrtf((gx - ox) * (gx - ox) + (gy - oy) * (gy - oy));
+            if (d > MW_CONE_SHOW_DIST) continue;
+            alpha = clampf((MW_CONE_SHOW_DIST - d) / (MW_CONE_SHOW_DIST - MW_CONE_FULL_DIST), 0.0f, 1.0f);
+        }
+        if (alpha <= 0.02f) continue;
+        if (!project_world_point_raw(&g->world.cam, gx, gy, gz + 0.08f, &sx, &sy)) continue;
+        c = &out[cnt];
+        c->sx[pcnt] = sx; c->sy[pcnt] = sy; pcnt++;
+        for (uint32_t r = 0u; r < (MW_CONE_PTS - 1u); ++r) {
+            float frac = (float)r / (float)(MW_CONE_PTS - 2u);
+            float ang = g->world.yaw[i] - hfov + frac * (2.0f * hfov);
+            float ca = cosf(ang), sa = sinf(ang);
+            float hit_d = range;
+            for (float sd = 0.25f; sd <= range; sd += 0.20f) {
+                float px = gx + ca * sd;
+                float py = gy + sa * sd;
+                uint8_t t = mk_get_tile(&g->world, (int32_t)floorf(px), (int32_t)floorf(py));
+                if ((t & MK_TILE_HIGH_COVER) || !mk_has_los_3d(&g->world, gx, gy, gz, px, py, gz)) {
+                    hit_d = sd > 0.20f ? (sd - 0.12f) : 0.18f;
+                    break;
+                }
+            }
+            float ex = gx + ca * hit_d;
+            float ey = gy + sa * hit_d;
+            float ez = mk_sample_ground_z(&g->world, ex, ey) + 0.08f;
+            if (!project_world_point_raw(&g->world.cam, ex, ey, ez, &sx, &sy)) {
+                sx = c->sx[pcnt - 1u]; sy = c->sy[pcnt - 1u];
+            }
+            c->sx[pcnt] = sx; c->sy[pcnt] = sy; pcnt++;
+        }
+        c->pt_count = pcnt;
+        c->alpha = alpha;
+        c->alert = (i < MW_MAX_ENTITIES) ? g->unit_alert[i] : 0.0f;
+        if (c->alert >= 0.65f)      c->argb = 0xFFFF4242u;
+        else if (c->alert >= 0.05f) c->argb = 0xFFFF8838u;
+        else                        c->argb = 0xFFF2B848u;
+        ++cnt;
+    }
+    return cnt;
+}
+
+uint32_t mw_game_build_rings(const MwGame *g, MwRingScreen *out, uint32_t max_out) {
+    uint32_t cnt = 0u;
+    int opening_show = 0;
+    float ox = 0.0f, oy = 0.0f;
+    if (!g || !out || max_out == 0u) return 0u;
+    if (g->phase == MW_PHASE_CINE && g->cine_mode == MW_CINE_OPENING &&
+        g->cine_t >= 2.20f && g->cine_t <= 3.90f) {
+        opening_show = 1;
+    } else if (g->phase != MW_PHASE_EXPLORE) {
+        return 0u;
+    }
+    if (g->oran_id != UINT32_MAX) {
+        ox = g->world.px[g->oran_id];
+        oy = g->world.py[g->oran_id];
+    }
+
+    for (uint32_t i = 0u; i < g->interact_count && cnt < max_out; ++i) {
+        const MwInteract *it = &g->interacts[i];
+        float d, alpha = 1.0f, rz, cx, cy;
+        MwRingScreen *rg;
+        uint32_t pcnt = 0u;
+        if (it->used && it->kind != MW_INT_SKIFF) continue;
+        if (it->kind != MW_INT_SCENE && it->kind != MW_INT_ENCOUNTER && it->kind != MW_INT_SKIFF) continue;
+        if (it->kind == MW_INT_SKIFF && !g->enc_cleared[5]) continue;
+        if (opening_show) {
+            if (!(it->kind == MW_INT_SCENE && it->param == MW_SCENE_BREACH)) continue;
+            alpha = 0.92f;
+        } else {
+            d = sqrtf((it->wx - ox) * (it->wx - ox) + (it->wy - oy) * (it->wy - oy));
+            if (d > MW_RING_SHOW_DIST) continue;
+            alpha = clampf((MW_RING_SHOW_DIST - d) / (MW_RING_SHOW_DIST - MW_RING_FULL_DIST), 0.0f, 1.0f);
+        }
+        if (alpha <= 0.02f) continue;
+        rz = mk_sample_ground_z(&g->world, it->wx, it->wy) + 0.08f;
+        if (!project_world_point_raw(&g->world.cam, it->wx, it->wy, rz, &cx, &cy)) continue;
+        rg = &out[cnt];
+        for (uint32_t s = 0u; s < MW_RING_SEG; ++s) {
+            float ang = (2.0f * MK_PI_F * (float)s) / (float)MW_RING_SEG;
+            float rx = it->wx + cosf(ang) * it->radius;
+            float ry = it->wy + sinf(ang) * it->radius;
+            float sx, sy;
+            if (!project_world_point_raw(&g->world.cam, rx, ry, rz, &sx, &sy)) continue;
+            rg->sx[pcnt] = sx; rg->sy[pcnt] = sy; pcnt++;
+        }
+        if (pcnt < 6u) continue;
+        rg->pt_count = pcnt;
+        rg->cx = cx; rg->cy = cy;
+        rg->alpha = alpha;
+        rg->kind = (it->auto_trigger && (it->kind == MW_INT_SCENE || it->kind == MW_INT_ENCOUNTER)) ? 1u : 0u;
+        rg->alert = (g->alert_inter_idx == (int)i) ? g->alert_active : 0.0f;
+        if (rg->kind == 0u) {
+            snprintf(rg->label, sizeof(rg->label), "[A] %s", it->label);
+        } else if (it->kind == MW_INT_SCENE && (it->param == MW_SCENE_KESS || it->param == MW_SCENE_BRAM)) {
+            rg->label[0] = '\0'; /* Named warden pill already sits above speaker */
+        } else {
+            snprintf(rg->label, sizeof(rg->label), "%s", it->label);
+        }
+        ++cnt;
+    }
+    return cnt;
+}
+
 const char *mw_game_outcome_title(MwOutcome o) {
     switch (o) {
         case MW_OUTCOME_EXTRACTED: return "ESCAPED!";
@@ -2419,7 +3022,9 @@ const char *mw_game_outcome_title(MwOutcome o) {
 
 const char *mw_game_build_hud_text(MwGame *g, char *buf, uint32_t buf_sz) {
     if (!g || !buf || buf_sz == 0u) return "";
-    if (g->phase == MW_PHASE_STORY) {
+    if (g->phase == MW_PHASE_CINE) {
+        snprintf(buf, buf_sz, "MASKWARD · %s", g->cine_strap_title);
+    } else if (g->phase == MW_PHASE_STORY) {
         const MwStoryBeat *b = mw_story_current(&g->story);
         snprintf(buf, buf_sz, "MASKWARD · %s", b ? b->kicker : "ACT I");
     } else if (g->phase == MW_PHASE_EXPLORE) {

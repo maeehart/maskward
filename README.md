@@ -2,9 +2,13 @@
 
 **A branching-narrative tactical escape game** built in freestanding C99 on top of [`monokernel-iso`](https://github.com/maeehart/monokernel-iso) (included as the `engine/` git submodule).
 
-*Current milestone: **v0.6.0 — Seamless 84×56 Harbor (12.25× Area), Free-Stick Exploration, 6-Choice Campaign & 4 Endings***
+*Current milestone: **v0.7.0 — Cinematic Director, Close-Only LoS Sight Cones, `[A]` Neutral Triggers & Character Clarity** (offline build/tests verified; phone install pending reconnect)*
 
 > **Original IP notice:** *Maskward* is a completely original sci-fi setting, cast, and script. It explores the broad genre question of whether humanity should yield self-rule to benevolent superintelligent AIs — with zero borrowed characters, factions, locations, terminology, or text.
+
+## v0.7.0 Offline Preview (Projected Cones, Trigger Ring & Role Nameplates)
+
+![v0.7 Salt Cistern cone and ring preview](docs/v07_preview_cistern.png)
 
 ## Live Phone Screenshots (v0.6.0 · Mali-G57 MC2 · 2388×1080 · 111–119 fps · Performance Game Mode)
 
@@ -102,11 +106,18 @@ make all test shots
 make apk
 ```
 
-### Verified Test Results (v0.6.0)
+### What's New in v0.7.0
 
-- **Host C99 unit tests:** `ALL MASKWARD v0.6 TESTS PASSED (84x56=4704 tiles 12.25x area, 6 zones, free-stick explore, interactables, Nila/Voss, loyalty departures, 4 endings, Save/Load v2)` — also asserts Warden Kess spawns on dry stone, A\* tap-to-walk clears the cell doorway/wall, and pillar FoW occlusion keeps alive guards visible.
-- **Headless Mesa `llvmpipe` (`960×540`):** All 6 biomes (`cistern`, `foundry`, `market`, `vault`, `yards`, `skydock`) rendered with **`draws=4 tris=37240 err=0x0`**.
-- **Android hardware (Mali-G57 MC2, `2388×1080`, `PERFORMANCE` Game Mode):** `304K` `libmaskward.so`, `349K` `maskward-debug.apk`, cold launch **`316 ms`** (`506 ms` immediately post-install), **`111–119 fps`** steady live exploring/walking/dialogue, zero GL or runtime errors.
+- **Character Role Clarity:** Prologue III now explicitly introduces **Warden Kess** as the corrupt Detention Block B jailer who sells captives to the highest bidder; world nameplates show roles (`KESS · JAILER`, `BRAM · FOREMAN`, `VOSS · TRADER`, `PIP · DOCKHAND`, `SOLIS · AI CORE`, `DREN · CAPTAIN`, `TAREK · REBEL`, `MAREN · MEDIC`, `NILA · EMP`); outer-ring warning barks announce confrontations before they fire.
+- **Close-Only LoS-Clipped Guard Sight Cones & Floor Trigger Rings:** Drawn on `LabelView` Layer 0 (zero engine churn). Sight cones smoothly fade in **only when close by** (`<= 13.5` tiles, full `<= 9.5` tiles), clip directly against high-cover walls/pillars, sweep subtly during idle patrol, and shift amber → orange → red as the **`0.50 s` `? → !` alert meter** fills (stepping back cancels!).
+- **`[A]` Neutral Triggers vs Hostile Sightlines:** Neutral story thresholds (`NORTH BREACH`, `SOLIS SHARD`, `SKIFF RAMP`) require pressing **`[A]`** inside gold dashed rings; hostile checkpoints & ambushes (`Kess`, `Bram`, `Market`, `Vault Wardens`, `Yard Ambush`, `Capt. Dren`) use crimson rings + sight cones (plus proactive `[A]` outside the ring).
+- **Cinematic Director (`MW_PHASE_CINE`, transient — `MWSV` v2 compatible):** Adds cinema letterbox bars, lower-third speaker intro straps, opening establishing pan (*Cell → Kess & cones → North Breach → Oran*), camera swoops before scenes & combat, timed Breach explosion VFX, and animated loyalty walk-outs (`Tarek` / `Maren` physically walk off-screen). Every beat is skippable via **`[A]`**, **`[B]`**, **`[Y]`**, **`Start`**, or tap.
+
+### Verified Test Results (v0.7.0 Offline)
+
+- **Host C99 unit tests:** `ALL MASKWARD v0.7 TESTS PASSED (cine director, opening pan, LoS close-only cones, ?->! alert cancel, [A] neutral scenes, walk-out staging, Kess clarity, Save v2)`.
+- **Headless Mesa `llvmpipe` (`960×540`):** All 6 biomes (`cistern`, `foundry`, `market`, `vault`, `yards`, `skydock`) rendered with **`draws=4 tris=37240 err=0x0`**, plus offline cone/ring projection preview (`docs/v07_preview_cistern.png`).
+- **Offline Android APK build (NDK r28, arm64-v8a):** **`324K`** `libmaskward.so`, **`369K`** `maskward-debug.apk` (`dev.maskward.game` v0.7.0). Live phone install, `2388×1080` visual check, and fps confirmation are **pending phone reconnect** (v0.6.0 phone baseline was `111–119 fps`, `316 ms` cold launch).
 
 ## License
 

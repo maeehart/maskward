@@ -30,10 +30,25 @@ static void clear_active_enc(MwGame *g) {
     wait_ai(g);
 }
 
+static void skip_to_explore(MwGame *g) {
+    mw_game_skip_prelude(g);
+    if (g->phase == MW_PHASE_CINE) mw_game_skip_cine(g);
+    assert(g->phase == MW_PHASE_EXPLORE);
+}
+
 static void test_world_scale_and_connectivity(void) {
     MwGame g;
     assert(MW_MAP_W * MW_MAP_H >= 3840u); /* >= 10x original 24x16 (384) area */
     assert(mw_game_init(&g, 16.0f / 9.0f, 101u));
+    /* Prologue III explicitly introduces Warden Kess upfront */
+    {
+        MwStoryState s;
+        mw_story_reset(&s);
+        assert(mw_story_advance(&s));
+        assert(mw_story_advance(&s));
+        const MwStoryBeat *p3 = mw_story_current(&s);
+        assert(p3 && strstr(p3->prose, "Warden Kess") != NULL);
+    }
     /* All 6 districts seamlessly connected by walkable A* paths */
     assert_path(&g,  3,  5, 12, 10); /* Cell -> Cistern */
     assert_path(&g, 12, 10, 12, 22); /* Cistern -> Breach */
@@ -50,13 +65,69 @@ static void test_world_scale_and_connectivity(void) {
     mw_game_destroy(&g);
 }
 
+static void test_opening_cine_and_close_only_cones(void) {
+    MwGame g;
+    MwConeScreen cones[MW_MAX_CONES];
+    MwRingScreen rings[MW_MAX_RINGS];
+    MwLabel lbls[MW_MAX_LABELS];
+    uint32_t cn, rn, ln;
+    int saw_kess_role = 0;
+
+    assert(mw_game_init(&g, 16.0f / 9.0f, 151u));
+    assert(g.phase == MW_PHASE_STORY);
+    mw_game_skip_prelude(&g);
+    assert(g.phase == MW_PHASE_CINE && g.cine_mode == MW_CINE_OPENING);
+
+    /* Advance into Kess segment of opening establishing shot -> Cistern cones appear */
+    for (int i = 0; i < 36; ++i) mw_game_tick(&g, 0.04f); /* ~1.44s */
+    assert(g.phase == MW_PHASE_CINE && strstr(g.cine_strap_title, "KESS") != NULL);
+    cn = mw_game_build_cones(&g, cones, MW_MAX_CONES);
+    assert(cn > 0u);
+    ln = mw_game_build_labels(&g, lbls, MW_MAX_LABELS);
+    for (uint32_t i = 0u; i < ln; ++i) {
+        if (strstr(lbls[i].text, "KESS") && strstr(lbls[i].text, "JAILER")) saw_kess_role = 1;
+    }
+    assert(saw_kess_role);
+
+    /* Advance into Breach pan -> gold neutral [A] ring shown */
+    for (int i = 0; i < 40; ++i) mw_game_tick(&g, 0.04f); /* ~3.04s */
+    assert(strstr(g.cine_strap_title, "BREACH") != NULL);
+    rn = mw_game_build_rings(&g, rings, MW_MAX_RINGS);
+    assert(rn >= 1u && rings[0].kind == 0u && strstr(rings[0].label, "[A]") != NULL);
+
+    /* Skip completes cleanly into EXPLORE */
+    mw_game_skip_cine(&g);
+    assert(g.phase == MW_PHASE_EXPLORE);
+
+    /* From Oran's far holding cell (3.5, 5.5), distant Kess/guards show NO cones (> 13.5m) */
+    g.world.px[g.oran_id] = 3.5f; g.world.py[g.oran_id] = 5.5f;
+    mw_game_tick(&g, 0.02f);
+    assert(mw_game_build_cones(&g, cones, MW_MAX_CONES) == 0u);
+
+    /* Walking closer (11.5, 10.5) smoothly brings Kess's cone into view */
+    g.world.px[g.oran_id] = 11.5f; g.world.py[g.oran_id] = 10.5f;
+    g.world.cam.target[0] = 14.5f; g.world.cam.target[1] = 10.5f;
+    mw_game_tick(&g, 0.02f);
+    cn = mw_game_build_cones(&g, cones, MW_MAX_CONES);
+    assert(cn > 0u && cones[0].alpha > 0.3f);
+
+    /* LoS clipping: pillar at (18, 6) blocks Kess (placed at 19.5, 6.5 facing west) from seeing (16.5, 6.5) */
+    g.world.px[g.kess_id] = 19.5f; g.world.py[g.kess_id] = 6.5f;
+    g.world.yaw[g.kess_id] = MK_PI_F;
+    assert(!mw_game_point_in_guard_cone(&g, g.kess_id, 16.5f, 6.5f));
+    /* Clear shot west of pillar is seen cleanly */
+    g.world.px[g.kess_id] = 17.5f; g.world.py[g.kess_id] = 10.5f;
+    g.world.yaw[g.kess_id] = MK_PI_F;
+    assert(mw_game_point_in_guard_cone(&g, g.kess_id, 13.0f, 10.5f));
+    mw_game_destroy(&g);
+}
+
 static void test_free_stick_movement_and_interacts(void) {
     MwGame g;
     float x0, y0;
     assert(mw_game_init(&g, 16.0f / 9.0f, 202u));
     assert(g.phase == MW_PHASE_STORY);
-    mw_game_skip_prelude(&g);
-    assert(g.phase == MW_PHASE_EXPLORE);
+    skip_to_explore(&g);
 
     x0 = g.world.px[g.oran_id];
     y0 = g.world.py[g.oran_id];
@@ -110,40 +181,56 @@ static void test_free_stick_movement_and_interacts(void) {
     assert(g.voss_tier == 1u && g.dmg_bonus == 5u && g.salvage == 0u);
     mw_game_close_info(&g);
 
-    /* Save in EXPLORE mode & reload into fresh instance */
-    const char *sp = "build/maskward_v06_save.bin";
+    /* Save in EXPLORE mode & reload into fresh instance (MWSV v2 intact!) */
+    const char *sp = "build/maskward_v07_save.bin";
     assert(mw_game_save_file(&g, sp));
     assert(mw_game_has_save_file(sp));
     MwGame g2;
     assert(mw_game_init(&g2, 16.0f / 9.0f, 999u));
     assert(mw_game_load_file(&g2, sp));
-    assert(g2.phase == MW_PHASE_EXPLORE);
+    assert(g2.phase == MW_PHASE_EXPLORE && g2.opening_cine_done == 1);
     assert(g2.nila_id != UINT32_MAX && g2.voss_tier == 1u && mw_story_lore_count(&g2.story) == 1u);
     remove(sp);
     mw_game_destroy(&g2);
     mw_game_destroy(&g);
 }
 
-static void test_story_loyalty_combat_emp_and_endings(void) {
+static void test_story_tension_neutral_A_walkout_and_endings(void) {
     MwGame g;
+    float mx0;
     assert(mw_game_init(&g, 16.0f / 9.0f, 303u));
-    mw_game_skip_prelude(&g);
+    skip_to_explore(&g);
 
-    /* Trigger Kess -> Challenge (choice 1) */
+    /* Enter Kess detection ring -> fills tension gradually (does NOT snap instantly!), step back cancels */
     g.world.px[g.oran_id] = 16.0f; g.world.py[g.oran_id] = 10.5f;
-    mw_game_tick(&g, 0.02f);
+    for (int i = 0; i < 6; ++i) mw_game_tick(&g, 0.03f); /* 0.18s < 0.50s */
+    assert(g.phase == MW_PHASE_EXPLORE && g.alert_active > 0.2f && g.alert_active < 1.0f);
+    g.world.px[g.oran_id] = 3.5f; g.world.py[g.oran_id] = 5.5f;
+    for (int i = 0; i < 20; ++i) mw_game_tick(&g, 0.04f);
+    assert(g.alert_active == 0.0f && g.phase == MW_PHASE_EXPLORE);
+
+    /* Stay inside Kess ring until alert fills -> cinematic swoop -> MW_SCENE_KESS -> Challenge */
+    g.world.px[g.oran_id] = 16.0f; g.world.py[g.oran_id] = 10.5f;
+    for (int i = 0; i < 25 && g.phase == MW_PHASE_EXPLORE; ++i) mw_game_tick(&g, 0.04f);
+    assert(g.phase == MW_PHASE_CINE && g.cine_mode == MW_CINE_SCENE);
+    mw_game_skip_cine(&g);
     assert(g.phase == MW_PHASE_STORY && g.story.active_scene == MW_SCENE_KESS);
     assert(mw_game_advance_story(&g));
     assert(mw_game_choose_dialogue(&g, 1));
     assert(mw_game_advance_story(&g));
     assert(g.phase == MW_PHASE_EXPLORE && (g.story.flags & MW_FLAG_BAITED_KESS));
 
-    /* Trigger Breach -> Save Maren (choice 1) -> starts Encounter 0 combat! */
+    /* Neutral scene (NORTH BREACH) does NOT auto-trigger; requires pressing [A] -> fires detonation cine! */
     g.world.px[g.oran_id] = 12.5f; g.world.py[g.oran_id] = 21.0f;
-    mw_game_tick(&g, 0.02f);
+    for (int i = 0; i < 25; ++i) mw_game_tick(&g, 0.04f);
+    assert(g.phase == MW_PHASE_EXPLORE);
+    assert(mw_game_interact(&g));
+    assert(g.phase == MW_PHASE_CINE && g.cine_mode == MW_CINE_SCENE);
+    for (int i = 0; i < 40 && g.phase == MW_PHASE_CINE; ++i) mw_game_tick(&g, 0.04f);
+    assert(g.cine_breach_fired == 1);
     assert(g.phase == MW_PHASE_STORY && g.story.active_scene == MW_SCENE_BREACH);
     assert(mw_game_advance_story(&g));
-    assert(mw_game_choose_dialogue(&g, 1));
+    assert(mw_game_choose_dialogue(&g, 1)); /* Save Maren */
     assert(mw_game_advance_story(&g));
     assert(g.phase == MW_PHASE_COMBAT && g.active_encounter == 0);
     assert(g.maren_id != UINT32_MAX && (g.story.flags & MW_FLAG_ALLY_MAREN));
@@ -157,7 +244,6 @@ static void test_story_loyalty_combat_emp_and_endings(void) {
     assert(mw_game_activate_shift(&g));
     assert(g.disguised_turns > 0u);
 
-    /* Ensure pillar FoW occlusion at (18,6) keeps every alive guard rendered */
     g.world.px[g.oran_id] = 17.5f; g.world.py[g.oran_id] = 6.5f;
     g.world.px[g.maren_id] = 17.5f; g.world.py[g.maren_id] = 6.5f;
     for (uint32_t i = 0u; i < g.world.entity_count; ++i) {
@@ -175,26 +261,35 @@ static void test_story_loyalty_combat_emp_and_endings(void) {
         }
     }
 
-    /* Recruit Nila directly & test EMP stun shot */
-    g.nila_id = UINT32_MAX;
     g.world.px[g.oran_id] = 12.5f; g.world.py[g.oran_id] = 9.5f;
     g.world.cold[g.oran_id].ap = 10.0f;
     clear_active_enc(&g);
     assert(g.phase == MW_PHASE_EXPLORE && g.enc_cleared[0] == 1u);
 
-    /* Walk to Archon Solis Shard -> Purge -> Maren walks out! */
+    /* Neutral scene (SOLIS SHARD) requires pressing [A] -> Purge -> animated Maren walk-out! */
     g.world.px[g.oran_id] = 55.5f; g.world.py[g.oran_id] = 43.5f;
-    mw_game_tick(&g, 0.02f);
+    for (int i = 0; i < 25; ++i) mw_game_tick(&g, 0.04f);
+    assert(g.phase == MW_PHASE_EXPLORE);
+    assert(mw_game_interact(&g));
+    assert(g.phase == MW_PHASE_CINE);
+    mw_game_skip_cine(&g);
     assert(g.phase == MW_PHASE_STORY && g.story.active_scene == MW_SCENE_SHARD);
     assert(mw_game_advance_story(&g));
-    assert(mw_game_choose_dialogue(&g, 0)); /* Purge Shard */
+    assert(mw_game_choose_dialogue(&g, 0)); /* Purge Shard -> Maren walks out */
     assert(g.story.flags & MW_FLAG_MAREN_LEFT);
     assert(mw_game_advance_story(&g));
+    assert(g.phase == MW_PHASE_CINE && g.cine_mode == MW_CINE_WALKOUT && g.cine_walkout_unit != UINT32_MAX);
+    mx0 = g.world.px[g.cine_walkout_unit];
+    mw_game_tick(&g, 0.05f);
+    assert(g.world.px[g.cine_walkout_unit] < mx0); /* Physically walking away */
+    mw_game_skip_cine(&g);
     assert(g.maren_id == UINT32_MAX && g.phase == MW_PHASE_EXPLORE);
 
-    /* Trigger Captain Dren finale -> defeat -> board Skiff -> Ending II (Hard Dawn) */
+    /* Hostile Sky-Dock trigger -> alert fill -> MW_CINE_COMBAT -> Captain Dren -> Skiff Finale */
     g.world.px[g.oran_id] = 68.5f; g.world.py[g.oran_id] = 43.5f;
-    mw_game_tick(&g, 0.02f);
+    for (int i = 0; i < 25 && g.phase == MW_PHASE_EXPLORE; ++i) mw_game_tick(&g, 0.04f);
+    assert(g.phase == MW_PHASE_CINE && g.cine_mode == MW_CINE_COMBAT);
+    mw_game_skip_cine(&g);
     assert(g.phase == MW_PHASE_COMBAT && g.active_encounter == 5);
     clear_active_enc(&g);
     assert(g.phase == MW_PHASE_EXPLORE && g.enc_cleared[5] == 1u);
@@ -202,6 +297,8 @@ static void test_story_loyalty_combat_emp_and_endings(void) {
     g.world.px[g.oran_id] = 78.0f; g.world.py[g.oran_id] = 43.0f;
     mw_game_tick(&g, 0.02f);
     assert(mw_game_interact(&g));
+    assert(g.phase == MW_PHASE_CINE);
+    mw_game_skip_cine(&g);
     assert(g.phase == MW_PHASE_STORY && g.story.active_scene == MW_SCENE_FINALE);
     assert(mw_game_advance_story(&g));
     assert(mw_game_choose_dialogue(&g, 1)); /* Blow Relay */
@@ -227,9 +324,10 @@ static void test_stewardship_secret_ending(void) {
 
 int main(void) {
     test_world_scale_and_connectivity();
+    test_opening_cine_and_close_only_cones();
     test_free_stick_movement_and_interacts();
-    test_story_loyalty_combat_emp_and_endings();
+    test_story_tension_neutral_A_walkout_and_endings();
     test_stewardship_secret_ending();
-    printf("ALL MASKWARD v0.6 TESTS PASSED (84x56=4704 tiles 12.25x area, 6 zones, free-stick explore, interactables, Nila/Voss, loyalty departures, 4 endings, Save/Load v2)\n");
+    printf("ALL MASKWARD v0.7 TESTS PASSED (cine director, opening pan, LoS close-only cones, ?->! alert cancel, [A] neutral scenes, walk-out staging, Kess clarity, Save v2)\n");
     return 0;
 }

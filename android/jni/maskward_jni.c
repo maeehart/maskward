@@ -40,6 +40,10 @@ static MwBeamScreen    g_beam_snap[MW_MAX_VFX];
 static uint32_t        g_beam_count = 0u;
 static MwMinimapDot    g_mm_snap[MW_MAX_MM_DOTS];
 static uint32_t        g_mm_count = 0u;
+static MwConeScreen    g_cone_snap[MW_MAX_CONES];
+static uint32_t        g_cone_count = 0u;
+static MwRingScreen    g_ring_snap[MW_MAX_RINGS];
+static uint32_t        g_ring_count = 0u;
 
 static char            g_save_path[512] = "";
 static pthread_mutex_t g_snd_mtx = PTHREAD_MUTEX_INITIALIZER;
@@ -96,7 +100,9 @@ JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeDraw(JNIEnv *en
     MwPopupScreen tmp_pop[MW_MAX_POPUPS];
     MwBeamScreen tmp_beam[MW_MAX_VFX];
     MwMinimapDot tmp_mm[MW_MAX_MM_DOTS];
-    uint32_t ov_n, lbl_n, pop_n, beam_n, mm_n;
+    MwConeScreen tmp_cone[MW_MAX_CONES];
+    MwRingScreen tmp_ring[MW_MAX_RINGS];
+    uint32_t ov_n, lbl_n, pop_n, beam_n, mm_n, cone_n, ring_n;
     (void)env; (void)cls;
     if (g_last_ms > 0.0) {
         g_fps_acc += (t - g_last_ms);
@@ -114,16 +120,18 @@ JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeDraw(JNIEnv *en
     lx = g_analog_lx; ly = g_analog_ly;
     rx = g_analog_rx; ry = g_analog_ry; lt = g_analog_lt; rt = g_analog_rt;
     mw_game_set_move_input(&g_game, lx, ly);
-    if (rx != 0.0f || ry != 0.0f) {
-        mk_cam_orbit(&g_game.world.cam, -rx * 2.2f * cdt, ry * 1.4f * cdt);
-    }
-    if (lt > 0.05f || rt > 0.05f) {
-        float dz = (lt - rt) * 1.15f * cdt;
-        mk_cam_zoom(&g_game.world.cam, 1.0f + dz);
+    if (g_game.phase != MW_PHASE_CINE) {
+        if (rx != 0.0f || ry != 0.0f) {
+            mk_cam_orbit(&g_game.world.cam, -rx * 2.2f * cdt, ry * 1.4f * cdt);
+        }
+        if (lt > 0.05f || rt > 0.05f) {
+            float dz = (lt - rt) * 1.15f * cdt;
+            mk_cam_zoom(&g_game.world.cam, 1.0f + dz);
+        }
     }
 
     mw_game_tick(&g_game, dt);
-    if (g_game.save_dirty && g_save_path[0] != '\0') {
+    if (g_game.save_dirty && g_game.phase != MW_PHASE_CINE && g_save_path[0] != '\0') {
         g_game.save_dirty = 0;
         (void)mw_game_save_file(&g_game, g_save_path);
         LOGI("Auto-saved v2 -> %s", g_save_path);
@@ -146,6 +154,8 @@ JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeDraw(JNIEnv *en
     pop_n  = mw_game_build_popups(&g_game, tmp_pop, MW_MAX_POPUPS);
     beam_n = mw_game_build_beams(&g_game, tmp_beam, MW_MAX_VFX);
     mm_n   = mw_game_build_minimap(&g_game, tmp_mm, MW_MAX_MM_DOTS);
+    cone_n = mw_game_build_cones(&g_game, tmp_cone, MW_MAX_CONES);
+    ring_n = mw_game_build_rings(&g_game, tmp_ring, MW_MAX_RINGS);
     pthread_mutex_lock(&g_lbl_mtx);
     g_lbl_count = lbl_n;
     if (lbl_n > 0u) memcpy(g_lbl_snap, tmp_lbl, (size_t)lbl_n * sizeof(MwLabel));
@@ -155,6 +165,10 @@ JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeDraw(JNIEnv *en
     if (beam_n > 0u) memcpy(g_beam_snap, tmp_beam, (size_t)beam_n * sizeof(MwBeamScreen));
     g_mm_count = mm_n;
     if (mm_n > 0u) memcpy(g_mm_snap, tmp_mm, (size_t)mm_n * sizeof(MwMinimapDot));
+    g_cone_count = cone_n;
+    if (cone_n > 0u) memcpy(g_cone_snap, tmp_cone, (size_t)cone_n * sizeof(MwConeScreen));
+    g_ring_count = ring_n;
+    if (ring_n > 0u) memcpy(g_ring_snap, tmp_ring, (size_t)ring_n * sizeof(MwRingScreen));
     pthread_mutex_unlock(&g_lbl_mtx);
 }
 
@@ -717,4 +731,119 @@ JNIEXPORT jstring JNICALL Java_dev_maskward_game_MainActivity_nativeGetSummaryTe
                  flags[0] ? flags : "None");
     }
     return (*env)->NewStringUTF(env, buf);
+}
+
+JNIEXPORT jint JNICALL Java_dev_maskward_game_MainActivity_nativeFillCones(
+    JNIEnv *env, jclass cls,
+    jintArray outCounts, jfloatArray outX, jfloatArray outY,
+    jfloatArray outAlpha, jfloatArray outAlert, jintArray outCol
+) {
+    MwConeScreen snap[MW_MAX_CONES];
+    uint32_t n;
+    jsize cap;
+    (void)cls;
+    pthread_mutex_lock(&g_lbl_mtx);
+    n = g_cone_count;
+    if (n > 0u) memcpy(snap, g_cone_snap, (size_t)n * sizeof(MwConeScreen));
+    pthread_mutex_unlock(&g_lbl_mtx);
+    cap = (*env)->GetArrayLength(env, outCounts);
+    if (cap < 0) return 0;
+    if (n > (uint32_t)cap) n = (uint32_t)cap;
+    if (n == 0u) return 0;
+    {
+        jint counts[MW_MAX_CONES], cols[MW_MAX_CONES];
+        jfloat xs[MW_MAX_CONES * MW_CONE_PTS], ys[MW_MAX_CONES * MW_CONE_PTS];
+        jfloat alphas[MW_MAX_CONES], alerts[MW_MAX_CONES];
+        for (uint32_t i = 0u; i < n; ++i) {
+            uint32_t pc = snap[i].pt_count <= MW_CONE_PTS ? snap[i].pt_count : MW_CONE_PTS;
+            counts[i] = (jint)pc;
+            alphas[i] = snap[i].alpha;
+            alerts[i] = snap[i].alert;
+            cols[i] = (jint)snap[i].argb;
+            for (uint32_t p = 0u; p < MW_CONE_PTS; ++p) {
+                uint32_t dst = i * MW_CONE_PTS + p;
+                xs[dst] = p < pc ? snap[i].sx[p] : 0.0f;
+                ys[dst] = p < pc ? snap[i].sy[p] : 0.0f;
+            }
+        }
+        (*env)->SetIntArrayRegion(env, outCounts, 0, (jsize)n, counts);
+        (*env)->SetFloatArrayRegion(env, outX, 0, (jsize)(n * MW_CONE_PTS), xs);
+        (*env)->SetFloatArrayRegion(env, outY, 0, (jsize)(n * MW_CONE_PTS), ys);
+        (*env)->SetFloatArrayRegion(env, outAlpha, 0, (jsize)n, alphas);
+        (*env)->SetFloatArrayRegion(env, outAlert, 0, (jsize)n, alerts);
+        (*env)->SetIntArrayRegion(env, outCol, 0, (jsize)n, cols);
+    }
+    return (jint)n;
+}
+
+JNIEXPORT jint JNICALL Java_dev_maskward_game_MainActivity_nativeFillRings(
+    JNIEnv *env, jclass cls,
+    jintArray outCounts, jfloatArray outX, jfloatArray outY,
+    jfloatArray outCx, jfloatArray outCy, jfloatArray outAlpha,
+    jintArray outKind, jfloatArray outAlert, jobjectArray outLabels
+) {
+    MwRingScreen snap[MW_MAX_RINGS];
+    uint32_t n;
+    jsize cap;
+    (void)cls;
+    pthread_mutex_lock(&g_lbl_mtx);
+    n = g_ring_count;
+    if (n > 0u) memcpy(snap, g_ring_snap, (size_t)n * sizeof(MwRingScreen));
+    pthread_mutex_unlock(&g_lbl_mtx);
+    cap = (*env)->GetArrayLength(env, outCounts);
+    if (cap < 0) return 0;
+    if (n > (uint32_t)cap) n = (uint32_t)cap;
+    if (n == 0u) return 0;
+    {
+        jint counts[MW_MAX_RINGS], kinds[MW_MAX_RINGS];
+        jfloat xs[MW_MAX_RINGS * MW_RING_SEG], ys[MW_MAX_RINGS * MW_RING_SEG];
+        jfloat cxs[MW_MAX_RINGS], cys[MW_MAX_RINGS], alphas[MW_MAX_RINGS], alerts[MW_MAX_RINGS];
+        for (uint32_t i = 0u; i < n; ++i) {
+            uint32_t pc = snap[i].pt_count <= MW_RING_SEG ? snap[i].pt_count : MW_RING_SEG;
+            counts[i] = (jint)pc;
+            cxs[i] = snap[i].cx; cys[i] = snap[i].cy;
+            alphas[i] = snap[i].alpha;
+            kinds[i] = (jint)snap[i].kind;
+            alerts[i] = snap[i].alert;
+            for (uint32_t p = 0u; p < MW_RING_SEG; ++p) {
+                uint32_t dst = i * MW_RING_SEG + p;
+                xs[dst] = p < pc ? snap[i].sx[p] : 0.0f;
+                ys[dst] = p < pc ? snap[i].sy[p] : 0.0f;
+            }
+            jstring s = (*env)->NewStringUTF(env, snap[i].label);
+            (*env)->SetObjectArrayElement(env, outLabels, (jsize)i, s);
+            (*env)->DeleteLocalRef(env, s);
+        }
+        (*env)->SetIntArrayRegion(env, outCounts, 0, (jsize)n, counts);
+        (*env)->SetFloatArrayRegion(env, outX, 0, (jsize)(n * MW_RING_SEG), xs);
+        (*env)->SetFloatArrayRegion(env, outY, 0, (jsize)(n * MW_RING_SEG), ys);
+        (*env)->SetFloatArrayRegion(env, outCx, 0, (jsize)n, cxs);
+        (*env)->SetFloatArrayRegion(env, outCy, 0, (jsize)n, cys);
+        (*env)->SetFloatArrayRegion(env, outAlpha, 0, (jsize)n, alphas);
+        (*env)->SetIntArrayRegion(env, outKind, 0, (jsize)n, kinds);
+        (*env)->SetFloatArrayRegion(env, outAlert, 0, (jsize)n, alerts);
+    }
+    return (jint)n;
+}
+
+JNIEXPORT jobjectArray JNICALL Java_dev_maskward_game_MainActivity_nativeGetCinePack(JNIEnv *env, jclass cls) {
+    jclass strCls = (*env)->FindClass(env, "java/lang/String");
+    jobjectArray arr = (*env)->NewObjectArray(env, 5, strCls, NULL);
+    char lb[16], col[16];
+    (void)cls;
+    for (int i = 0; i < 5; ++i) (*env)->SetObjectArrayElement(env, arr, i, (*env)->NewStringUTF(env, ""));
+    if (!g_game_ready) return arr;
+    snprintf(lb, sizeof(lb), "%.3f", g_game.cine_letterbox);
+    snprintf(col, sizeof(col), "%u", g_game.cine_strap_argb);
+    (*env)->SetObjectArrayElement(env, arr, 0, (*env)->NewStringUTF(env, g_game.phase == MW_PHASE_CINE ? "1" : "0"));
+    (*env)->SetObjectArrayElement(env, arr, 1, (*env)->NewStringUTF(env, lb));
+    (*env)->SetObjectArrayElement(env, arr, 2, (*env)->NewStringUTF(env, g_game.cine_strap_title));
+    (*env)->SetObjectArrayElement(env, arr, 3, (*env)->NewStringUTF(env, g_game.cine_strap_sub));
+    (*env)->SetObjectArrayElement(env, arr, 4, (*env)->NewStringUTF(env, col));
+    return arr;
+}
+
+JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeSkipCine(JNIEnv *env, jclass cls) {
+    (void)env; (void)cls;
+    if (g_game_ready) mw_game_skip_cine(&g_game);
 }

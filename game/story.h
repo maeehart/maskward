@@ -117,6 +117,8 @@ const char         *mw_story_stance_label(int32_t autonomy);
 const char         *mw_story_ending_title(uint32_t flags);
 const char         *mw_story_ending_prose(uint32_t flags);
 void                mw_story_flag_summary(uint32_t flags, char *buf, uint32_t buf_sz);
+void                mw_story_scene_strap(MwSceneId id, const char **out_title, const char **out_sub, uint32_t *out_argb);
+const char         *mw_story_scene_bark(MwSceneId id);
 
 #ifdef __cplusplus
 }

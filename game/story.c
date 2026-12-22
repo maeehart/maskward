@@ -38,9 +38,10 @@ static const MwStoryBeat G_PROLOGUE[] = {
         "Detention Block B · Beneath the Salt Gate",
         0xFFE86A5Au,
         "You are Oran — once an architect of the harbor voting relays, now a courier carrying a scrap of "
-        "truth someone paid heavily to bury. Before dawn, a harbor warden knocked you cold and chained you "
-        "beneath Verkh's flooded cisterns.\n\n"
-        "Your lock just snapped. Somewhere east, across six districts, the last sky-dock skiff leaves at dawn.",
+        "truth someone paid heavily to bury. Before dawn, Warden Kess — the corrupt harbor jailer who sells "
+        "captives to whichever faction pays best — locked you beneath Verkh's flooded salt cisterns.\n\n"
+        "Your lock just snapped. Slip past Kess's sightlines to reach the north breach, then cross six "
+        "districts to the last dawn skiff.",
         "WAKE UP",
         {{0}}
     },
@@ -50,8 +51,8 @@ static const MwStoryBeat G_PROLOGUE[] = {
         "MASKWARD",
         "Six Districts · One Harbor · Your Choice",
         0xFF72F5B4u,
-        "Move freely with the left stick. Read terminals, gather allies, sabotage checkpoints, "
-        "and decide whether a mind greater than humanity deserves to rule it.",
+        "Move freely with the left stick. Watch guard sight cones, press [A] at story markers and terminals, "
+        "gather allies, and decide whether a mind greater than humanity deserves to rule it.",
         "ENTER THE CELL",
         {{0}}
     }
@@ -60,12 +61,12 @@ static const MwStoryBeat G_PROLOGUE[] = {
 static const MwStoryBeat G_KESS[] = {
     {
         MW_BEAT_NARRATION,
-        "SALT CISTERN",
-        "Iron Bootsteps",
-        "Gatehouse Walkway",
+        "SALT CISTERN · BLOCK B",
+        "Warden Kess",
+        "Corrupt Harbor Jailer · Holds the Salt Gate Code",
         0xFFF2C15Au,
-        "Lantern light cuts across the turquoise basin. Warden Kess lowers her baton as you step out of the cell block. "
-        "Two Concord troopers hold the far pillars, rifles angled toward the water.",
+        "Warden Kess runs Detention Block B for Concord credits and bids prisoners out to the highest buyer. "
+        "She raises her baton across the turquoise basin while two Concord troopers hold the far pillars behind her.",
         "FACE KESS",
         {{0}}
     },
@@ -605,4 +606,56 @@ void mw_story_flag_summary(uint32_t flags, char *buf, uint32_t buf_sz) {
     ADD_S(flags & MW_FLAG_SHARD_COPIED,  "Copied Shard");
     ADD_S(flags & MW_FLAG_SHARD_ESCORT,  "Accepted Escort");
 #undef ADD_S
+}
+
+void mw_story_scene_strap(MwSceneId id, const char **out_title, const char **out_sub, uint32_t *out_argb) {
+    const char *t = "VERKH HARBOR";
+    const char *s = "";
+    uint32_t col = 0xFF5EE8C2u;
+    switch (id) {
+        case MW_SCENE_KESS:
+            t = "WARDEN KESS";
+            s = "Corrupt Harbor Jailer · Controls Block B & the Salt Gate";
+            col = 0xFFF2C15Au;
+            break;
+        case MW_SCENE_BREACH:
+            t = "NORTH BREACH";
+            s = "Vaelor Sabotage Wall · Tarek & Maren Inside";
+            col = 0xFFFF6858u;
+            break;
+        case MW_SCENE_BRAM:
+            t = "FOREMAN BRAM";
+            s = "Foundry Supervisor · Holds the Conduit Catwalk";
+            col = 0xFFFF9642u;
+            break;
+        case MW_SCENE_MARKET:
+            t = "CANAL CHECKPOINT";
+            s = "Concord Patrol Captain · Sealing Both Bridges";
+            col = 0xFFE8C868u;
+            break;
+        case MW_SCENE_SHARD:
+            t = "ARCHON SOLIS";
+            s = "Harbor Superintelligence · Local Core Dais";
+            col = 0xFF6AB8FFu;
+            break;
+        case MW_SCENE_FINALE:
+            t = "SKIFF KESTREL-9";
+            s = "Dawn Extraction Pad · Final Choice";
+            col = 0xFF72F5B4u;
+            break;
+        default:
+            break;
+    }
+    if (out_title) *out_title = t;
+    if (out_sub)   *out_sub = s;
+    if (out_argb)  *out_argb = col;
+}
+
+const char *mw_story_scene_bark(MwSceneId id) {
+    switch (id) {
+        case MW_SCENE_KESS:   return "Hold it, cell six!";
+        case MW_SCENE_BRAM:   return "Line's sealed!";
+        case MW_SCENE_MARKET: return "Stop at the bridge!";
+        default:              return "";
+    }
 }

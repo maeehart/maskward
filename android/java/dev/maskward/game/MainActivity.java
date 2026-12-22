@@ -5,8 +5,10 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.DashPathEffect;
 import android.graphics.Insets;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -61,6 +63,7 @@ public class MainActivity extends Activity {
     private static final int PHASE_COMBAT  = 1;
     private static final int PHASE_ENDED   = 2;
     private static final int PHASE_EXPLORE = 3;
+    private static final int PHASE_CINE    = 4;
 
     private static native void nativeInit();
     private static native void nativeResize(int width, int height);
@@ -69,6 +72,8 @@ public class MainActivity extends Activity {
     private static native int  nativeFillPopups(float[] x, float[] y, float[] alpha, int[] col, String[] text);
     private static native int  nativeFillBeams(float[] x0, float[] y0, float[] x1, float[] y1, float[] mx, float[] my, float[] alpha, float[] w, int[] muz, int[] col);
     private static native int  nativeFillMinimap(float[] x, float[] y, int[] col, int[] kind);
+    private static native int  nativeFillCones(int[] counts, float[] x, float[] y, float[] alpha, float[] alert, int[] col);
+    private static native int  nativeFillRings(int[] counts, float[] x, float[] y, float[] cx, float[] cy, float[] alpha, int[] kind, float[] alert, String[] labels);
     private static native int  nativeDrainSounds(int[] outIds);
     private static native void nativeSetAnalog(float rx, float ry, float lt, float rt);
     private static native void nativeSetExploreMove(float lx, float ly);
@@ -80,6 +85,7 @@ public class MainActivity extends Activity {
     private static native void nativeCloseInfo();
     private static native void nativeAdvanceStory();
     private static native void nativeSkipPrelude();
+    private static native void nativeSkipCine();
     private static native void nativeToggleHelp();
     private static native int  nativeGetShowHelp();
     private static native void nativePadMove(int dx, int dy);
@@ -110,6 +116,7 @@ public class MainActivity extends Activity {
     private static native String   nativeGetLog();
     private static native String[] nativeGetStoryPack();
     private static native String[] nativeGetExplorePack();
+    private static native String[] nativeGetCinePack();
     private static native String   nativeGetSummaryText();
 
     /* Lightweight 2D Canvas overlay projecting laser beams, names, HP bars, cover/stance pills, popups & minimap */
@@ -145,6 +152,30 @@ public class MainActivity extends Activity {
         private final float[] mys = new float[MAX_M];
         private final int[] mcols = new int[MAX_M];
         private final int[] mkinds = new int[MAX_M];
+        private static final int MAX_C = 12, C_PTS = 17;
+        private static final int MAX_R = 12, R_SEG = 20;
+        private final int[] cCounts = new int[MAX_C];
+        private final float[] cXs = new float[MAX_C * C_PTS];
+        private final float[] cYs = new float[MAX_C * C_PTS];
+        private final float[] cAlphas = new float[MAX_C];
+        private final float[] cAlerts = new float[MAX_C];
+        private final int[] cCols = new int[MAX_C];
+        private final int[] rCounts = new int[MAX_R];
+        private final float[] rXs = new float[MAX_R * R_SEG];
+        private final float[] rYs = new float[MAX_R * R_SEG];
+        private final float[] rCxs = new float[MAX_R];
+        private final float[] rCys = new float[MAX_R];
+        private final float[] rAlphas = new float[MAX_R];
+        private final int[] rKinds = new int[MAX_R];
+        private final float[] rAlerts = new float[MAX_R];
+        private final String[] rLabels = new String[MAX_R];
+        private final Path geoPath = new Path();
+        private final Paint coneFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint coneEdgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint ringDashPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint cineBarPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint strapTitlePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint strapSubPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint bgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint borderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint txtPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -161,6 +192,10 @@ public class MainActivity extends Activity {
         private boolean active = true;
         private boolean showMinimap = false;
         private int rightPad = 20, topPad = 76;
+        private float cineLetterbox = 0f;
+        private boolean cineActive = false;
+        private String cineTitle = "", cineSub = "";
+        private int cineCol = 0xFF5EE8C2;
 
         LabelView(Context ctx) {
             super(ctx);
@@ -169,6 +204,10 @@ public class MainActivity extends Activity {
             float bsp = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 7.5f,
                     ctx.getResources().getDisplayMetrics());
             float psp = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 12.2f,
+                    ctx.getResources().getDisplayMetrics());
+            float tsp = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 18.0f,
+                    ctx.getResources().getDisplayMetrics());
+            float ssp = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 11.5f,
                     ctx.getResources().getDisplayMetrics());
             txtPaint.setTextSize(sp);
             txtPaint.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
@@ -180,6 +219,20 @@ public class MainActivity extends Activity {
             popPaint.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
             popPaint.setTextAlign(Paint.Align.CENTER);
             popPaint.setShadowLayer(6f, 0f, 2f, Color.argb(230, 0, 0, 0));
+            strapTitlePaint.setTextSize(tsp);
+            strapTitlePaint.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
+            strapTitlePaint.setColor(Color.rgb(246, 242, 234));
+            strapSubPaint.setTextSize(ssp);
+            strapSubPaint.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL));
+            strapSubPaint.setColor(Color.rgb(194, 210, 224));
+            coneFillPaint.setStyle(Paint.Style.FILL);
+            coneEdgePaint.setStyle(Paint.Style.STROKE);
+            coneEdgePaint.setStrokeWidth(2.6f);
+            ringDashPaint.setStyle(Paint.Style.STROKE);
+            ringDashPaint.setStrokeWidth(3.0f);
+            ringDashPaint.setPathEffect(new DashPathEffect(new float[]{ 14f, 10f }, 0f));
+            cineBarPaint.setStyle(Paint.Style.FILL);
+            cineBarPaint.setColor(Color.argb(248, 4, 7, 12));
             beamPaint.setStyle(Paint.Style.STROKE);
             beamPaint.setStrokeCap(Paint.Cap.ROUND);
             flashPaint.setStyle(Paint.Style.FILL);
@@ -197,6 +250,14 @@ public class MainActivity extends Activity {
             showMinimap = show;
             rightPad = 20 + safeRight;
             topPad = 74 + safeTop;
+        }
+
+        void setCineState(boolean isCine, float letterbox, String title, String sub, int argb) {
+            cineActive = isCine;
+            cineLetterbox = Math.max(0f, Math.min(1f, letterbox));
+            cineTitle = title != null ? title : "";
+            cineSub = sub != null ? sub : "";
+            cineCol = argb;
         }
 
         private static int accentForKind(int kind) {
@@ -219,6 +280,66 @@ public class MainActivity extends Activity {
         protected void onDraw(Canvas c) {
             int w = getWidth(), h = getHeight();
             if (w <= 1 || h <= 1) return;
+
+            /* 0a. Guard LoS-clipped vision cones (shown only when close by or in opening cine) */
+            int cn = nativeFillCones(cCounts, cXs, cYs, cAlphas, cAlerts, cCols);
+            for (int i = 0; i < cn; ++i) {
+                int pc = cCounts[i];
+                if (pc < 3) continue;
+                int base = i * C_PTS;
+                float al = Math.max(0f, Math.min(1f, cAlphas[i]));
+                int rgb = cCols[i] & 0x00FFFFFF;
+                float alert = cAlerts[i];
+                geoPath.reset();
+                geoPath.moveTo(cXs[base] * (float) w, cYs[base] * (float) h);
+                for (int p = 1; p < pc; ++p) {
+                    geoPath.lineTo(cXs[base + p] * (float) w, cYs[base + p] * (float) h);
+                }
+                geoPath.close();
+                coneFillPaint.setColor(rgb | ((int) (al * (alert > 0.05f ? 84f : 50f)) << 24));
+                c.drawPath(geoPath, coneFillPaint);
+                coneEdgePaint.setColor(rgb | ((int) (al * (alert > 0.05f ? 215f : 148f)) << 24));
+                c.drawPath(geoPath, coneEdgePaint);
+            }
+
+            /* 0b. Visible floor trigger rings (gold dashed = [A] neutral, crimson = hostile) */
+            int rn = nativeFillRings(rCounts, rXs, rYs, rCxs, rCys, rAlphas, rKinds, rAlerts, rLabels);
+            for (int i = 0; i < rn; ++i) {
+                int pc = rCounts[i];
+                if (pc < 4) continue;
+                int base = i * R_SEG;
+                float al = Math.max(0f, Math.min(1f, rAlphas[i]));
+                int rgb = (rKinds[i] == 0) ? 0x00F0C858 : 0x00FF5656;
+                float alert = rAlerts[i];
+                geoPath.reset();
+                geoPath.moveTo(rXs[base] * (float) w, rYs[base] * (float) h);
+                for (int p = 1; p < pc; ++p) {
+                    geoPath.lineTo(rXs[base + p] * (float) w, rYs[base + p] * (float) h);
+                }
+                geoPath.close();
+                ringDashPaint.setColor(rgb | ((int) (al * (alert > 0.05f ? 235f : 168f)) << 24));
+                c.drawPath(geoPath, ringDashPaint);
+                if (alert > 0.02f) {
+                    float rcx = rCxs[i] * (float) w, rcy = rCys[i] * (float) h;
+                    float rad = 34f;
+                    pill.set(rcx - rad, rcy - rad, rcx + rad, rcy + rad);
+                    coneEdgePaint.setColor(0x00FF5252 | ((int) (al * 240f) << 24));
+                    coneEdgePaint.setStrokeWidth(6f);
+                    c.drawArc(pill, -90f, 360f * Math.min(1f, alert), false, coneEdgePaint);
+                    coneEdgePaint.setStrokeWidth(2.6f);
+                }
+                String rl = rLabels[i];
+                if (rl != null && !rl.isEmpty()) {
+                    float rcx = rCxs[i] * (float) w, rcy = rCys[i] * (float) h;
+                    float rw = badgePaint.measureText(rl) + 16f;
+                    bpill.set(rcx - rw * 0.5f, rcy + 14f, rcx + rw * 0.5f, rcy + 36f);
+                    bgPaint.setColor(Color.argb((int) (al * 195f), 10, 14, 22));
+                    c.drawRoundRect(bpill, 6f, 6f, bgPaint);
+                    badgePaint.setColor(rgb | ((int) (al * 240f) << 24));
+                    Paint.FontMetrics rfm = badgePaint.getFontMetrics();
+                    c.drawText(rl, rcx, bpill.top + 3.5f - rfm.ascent, badgePaint);
+                }
+            }
 
             /* 1. Glowing laser tracer streaks + muzzle flash starbursts (below labels) */
             int bn = nativeFillBeams(bx0a, by0a, bx1a, by1a, bmx, bmy, balpha, bwidth, bmuz, bcol);
@@ -375,6 +496,43 @@ public class MainActivity extends Activity {
                 }
                 borderPaint.setColor(Color.argb(120, 180, 210, 232));
                 c.drawRoundRect(mmRect, 8f, 8f, borderPaint);
+            }
+            /* 5. Cinema letterbox bars & lower-third speaker intro strap */
+            if (cineLetterbox > 0.01f) {
+                float barH = (float) h * 0.095f * cineLetterbox;
+                c.drawRect(0f, 0f, (float) w, barH, cineBarPaint);
+                c.drawRect(0f, (float) h - barH, (float) w, (float) h, cineBarPaint);
+                if (cineActive && cineTitle != null && !cineTitle.isEmpty()) {
+                    float a = Math.max(0f, Math.min(1f, (cineLetterbox - 0.15f) / 0.85f));
+                    int alpha = (int) (a * 245f);
+                    float left = 42f;
+                    float baseBottom = (float) h - barH - 22f;
+                    float tw = strapTitlePaint.measureText(cineTitle);
+                    float sw = cineSub != null ? strapSubPaint.measureText(cineSub) : 0f;
+                    float boxW = Math.max(tw, sw) + 52f;
+                    float boxH = (cineSub != null && !cineSub.isEmpty()) ? 84f : 52f;
+                    pill.set(left, baseBottom - boxH, Math.min((float) w - 180f, left + boxW), baseBottom);
+                    bgPaint.setColor(Color.argb((int) (a * 212f), 8, 12, 20));
+                    c.drawRoundRect(pill, 6f, 6f, bgPaint);
+                    flashPaint.setColor((cineCol & 0x00FFFFFF) | (alpha << 24));
+                    c.drawRect(pill.left, pill.top, pill.left + 8f, pill.bottom, flashPaint);
+                    Paint.FontMetrics tfm = strapTitlePaint.getFontMetrics();
+                    strapTitlePaint.setColor(Color.argb(alpha, 246, 242, 234));
+                    c.drawText(cineTitle, pill.left + 22f, pill.top + 14f - tfm.ascent, strapTitlePaint);
+                    if (cineSub != null && !cineSub.isEmpty()) {
+                        Paint.FontMetrics sfm = strapSubPaint.getFontMetrics();
+                        strapSubPaint.setColor(Color.argb((int) (a * 220f), 194, 210, 224));
+                        c.drawText(cineSub, pill.left + 22f, pill.bottom - 14f - sfm.descent, strapSubPaint);
+                    }
+                    String sk = "[A] SKIP";
+                    float kw = badgePaint.measureText(sk) + 22f;
+                    bpill.set((float) w - 36f - kw, baseBottom - 32f, (float) w - 36f, baseBottom);
+                    bgPaint.setColor(Color.argb((int) (a * 175f), 10, 16, 26));
+                    c.drawRoundRect(bpill, 5f, 5f, bgPaint);
+                    badgePaint.setColor(Color.argb(alpha, 224, 234, 244));
+                    Paint.FontMetrics kfm = badgePaint.getFontMetrics();
+                    c.drawText(sk, bpill.centerX(), bpill.top + 4f - kfm.ascent, badgePaint);
+                }
             }
             if (active) postInvalidateOnAnimation();
         }
@@ -548,8 +706,19 @@ public class MainActivity extends Activity {
 
         boolean showStory = (phase == PHASE_STORY);
         boolean isExplore = (phase == PHASE_EXPLORE);
+        boolean isCine = (phase == PHASE_CINE);
         String[] pack = showStory ? nativeGetStoryPack() : null;
         String[] expPack = (isExplore || phase == PHASE_COMBAT) ? nativeGetExplorePack() : null;
+        String[] cinePack = nativeGetCinePack();
+        float lb = 0f;
+        int cCol = 0xFF5EE8C2;
+        if (cinePack != null && cinePack.length >= 5) {
+            try { lb = Float.parseFloat(cinePack[1]); } catch (NumberFormatException ignored) {}
+            try { cCol = (int) Long.parseLong(cinePack[4]); } catch (NumberFormatException ignored) {}
+            labelView.setCineState(isCine, lb, cinePack[2], cinePack[3], cCol);
+        } else {
+            labelView.setCineState(false, 0f, "", "", cCol);
+        }
         String mode = (pack != null && pack.length >= 16) ? pack[0] : "";
         boolean isPre = showStory && ("PRELUDE".equals(mode) || "TITLE".equals(mode));
         boolean isTitle = showStory && "TITLE".equals(mode);
@@ -558,8 +727,8 @@ public class MainActivity extends Activity {
         boolean infoOpen = (expPack != null && expPack.length >= 8 && "1".equals(expPack[3]));
         lastIsPrelude = isPre;
 
-        hudText.setVisibility(isPre ? View.GONE : View.VISIBLE);
-        topBar.setVisibility(isPre ? View.GONE : View.VISIBLE);
+        hudText.setVisibility((isPre || isCine) ? View.GONE : View.VISIBLE);
+        topBar.setVisibility((isPre || isCine) ? View.GONE : View.VISIBLE);
         preludeOverlay.setVisibility(isPre ? View.VISIBLE : View.GONE);
         narrCard.setVisibility(isNarr ? View.VISIBLE : View.GONE);
         dlgCard.setVisibility(isChoice ? View.VISIBLE : View.GONE);
@@ -568,6 +737,10 @@ public class MainActivity extends Activity {
         endCard.setVisibility(phase == PHASE_ENDED ? View.VISIBLE : View.GONE);
         infoCard.setVisibility(infoOpen ? View.VISIBLE : View.GONE);
         labelView.setMinimapState((isExplore || phase == PHASE_COMBAT) && !infoOpen, safeRight, safeTop);
+        if (isCine) {
+            logText.setVisibility(View.GONE);
+            helpBanner.setVisibility(View.GONE);
+        }
 
         if (sfxBtn != null && soundBank != null) {
             sfxBtn.setText(soundBank.isMuted() ? "MUTE" : "SFX");
@@ -1399,6 +1572,10 @@ public class MainActivity extends Activity {
             case KeyEvent.KEYCODE_BUTTON_B:
             case KeyEvent.KEYCODE_BACK: {
                 int p = nativeGetPhase();
+                if (p == PHASE_CINE) {
+                    runGlThenSync(MainActivity::nativeSkipCine);
+                    return true;
+                }
                 if (p == PHASE_COMBAT || p == PHASE_EXPLORE) {
                     runGlThenSync(MainActivity::nativePadCancel);
                     return true;
@@ -1411,6 +1588,8 @@ public class MainActivity extends Activity {
             case KeyEvent.KEYCODE_BUTTON_Y:
                 if (lastIsPrelude) {
                     runGlThenSync(MainActivity::nativeSkipPrelude);
+                } else if (lastPhase == PHASE_CINE) {
+                    runGlThenSync(MainActivity::nativeSkipCine);
                 } else {
                     runGlThenSync(MainActivity::nativeEndTurn);
                 }
