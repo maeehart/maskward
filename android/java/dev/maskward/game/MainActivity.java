@@ -2,6 +2,7 @@ package dev.maskward.game;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Insets;
@@ -9,6 +10,7 @@ import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import java.io.File;
 import android.opengl.GLSurfaceView;
 import android.os.Bundle;
 import android.os.Handler;
@@ -62,7 +64,10 @@ public class MainActivity extends Activity {
     private static native void nativeInit();
     private static native void nativeResize(int width, int height);
     private static native void nativeDraw();
-    private static native int  nativeFillLabels(float[] x, float[] y, float[] hp, int[] kind, int[] act, String[] text);
+    private static native int  nativeFillLabels(float[] x, float[] y, float[] hp, int[] kind, int[] act, int[] cov, int[] st, String[] text);
+    private static native int  nativeFillPopups(float[] x, float[] y, float[] alpha, int[] col, String[] text);
+    private static native int  nativeFillBeams(float[] x0, float[] y0, float[] x1, float[] y1, float[] mx, float[] my, float[] alpha, float[] w, int[] muz, int[] col);
+    private static native int  nativeDrainSounds(int[] outIds);
     private static native void nativeSetAnalog(float rx, float ry, float lt, float rt);
     private static native void nativeOrbit(float dYaw, float dPitch);
     private static native void nativeZoom(float factor);
@@ -79,42 +84,89 @@ public class MainActivity extends Activity {
     private static native void nativePadNextEnemy();
     private static native void nativeChoose(int idx);
     private static native void nativeShift();
+    private static native void nativeSetAtkMode(int mode);
+    private static native void nativeCycleAtkMode();
+    private static native void nativeAmbush();
+    private static native void nativeBrace();
+    private static native void nativeMed();
+    private static native void nativeSetSavePath(String path);
+    private static native int  nativeSaveGame();
+    private static native int  nativeLoadGame();
+    private static native int  nativeHasSave();
     private static native void nativeEndTurn();
     private static native void nativeReset();
     private static native void nativeRecenter();
     private static native int  nativeGetPhase();
     private static native int  nativeGetDlgCursor();
-    private static native int  nativeGetShiftState();
+    private static native int  nativeGetCombatState();
     private static native int  nativeGetSpeakerAccent();
     private static native String   nativeGetHud();
     private static native String   nativeGetLog();
     private static native String[] nativeGetStoryPack();
     private static native String   nativeGetSummaryText();
 
-    /* Lightweight 2D Canvas overlay projecting character names, HP bars & ESCAPE PAD from 3D world */
+    /* Lightweight 2D Canvas overlay projecting laser beams, names, HP bars, cover/stance pills & popups */
     private static final class LabelView extends View {
         private static final int MAX_L = 16;
+        private static final int MAX_P = 16;
+        private static final int MAX_B = 32;
         private final float[] xs = new float[MAX_L];
         private final float[] ys = new float[MAX_L];
         private final float[] hps = new float[MAX_L];
         private final int[] kinds = new int[MAX_L];
         private final int[] acts = new int[MAX_L];
+        private final int[] covs = new int[MAX_L];
+        private final int[] sts = new int[MAX_L];
         private final String[] texts = new String[MAX_L];
+        private final float[] pxs = new float[MAX_P];
+        private final float[] pys = new float[MAX_P];
+        private final float[] pas = new float[MAX_P];
+        private final int[] pcols = new int[MAX_P];
+        private final String[] ptexts = new String[MAX_P];
+        private final float[] bx0a = new float[MAX_B];
+        private final float[] by0a = new float[MAX_B];
+        private final float[] bx1a = new float[MAX_B];
+        private final float[] by1a = new float[MAX_B];
+        private final float[] bmx = new float[MAX_B];
+        private final float[] bmy = new float[MAX_B];
+        private final float[] balpha = new float[MAX_B];
+        private final float[] bwidth = new float[MAX_B];
+        private final int[] bmuz = new int[MAX_B];
+        private final int[] bcol = new int[MAX_B];
         private final Paint bgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint borderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint txtPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint badgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint popPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint beamPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint flashPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint barBgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint barFgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF pill = new RectF();
+        private final RectF bpill = new RectF();
         private boolean active = true;
 
         LabelView(Context ctx) {
             super(ctx);
-            float sp = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 9.5f,
+            float sp = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 9.2f,
+                    ctx.getResources().getDisplayMetrics());
+            float bsp = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 7.6f,
+                    ctx.getResources().getDisplayMetrics());
+            float psp = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 12.2f,
                     ctx.getResources().getDisplayMetrics());
             txtPaint.setTextSize(sp);
             txtPaint.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
             txtPaint.setTextAlign(Paint.Align.CENTER);
+            badgePaint.setTextSize(bsp);
+            badgePaint.setTypeface(Typeface.create(Typeface.MONOSPACE, Typeface.BOLD));
+            badgePaint.setTextAlign(Paint.Align.CENTER);
+            popPaint.setTextSize(psp);
+            popPaint.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
+            popPaint.setTextAlign(Paint.Align.CENTER);
+            popPaint.setShadowLayer(6f, 0f, 2f, Color.argb(230, 0, 0, 0));
+            beamPaint.setStyle(Paint.Style.STROKE);
+            beamPaint.setStrokeCap(Paint.Cap.ROUND);
+            flashPaint.setStyle(Paint.Style.FILL);
             borderPaint.setStyle(Paint.Style.STROKE);
             borderPaint.setStrokeWidth(2.2f);
             barBgPaint.setColor(Color.argb(200, 14, 18, 24));
@@ -141,9 +193,49 @@ public class MainActivity extends Activity {
         protected void onDraw(Canvas c) {
             int w = getWidth(), h = getHeight();
             if (w <= 1 || h <= 1) return;
-            int n = nativeFillLabels(xs, ys, hps, kinds, acts, texts);
+
+            /* 1. Glowing laser tracer streaks + muzzle flash starbursts (below labels) */
+            int bn = nativeFillBeams(bx0a, by0a, bx1a, by1a, bmx, bmy, balpha, bwidth, bmuz, bcol);
+            for (int i = 0; i < bn; ++i) {
+                float al = Math.max(0f, Math.min(1f, balpha[i]));
+                int rgb = bcol[i] & 0x00FFFFFF;
+                float sx0 = bx0a[i] * (float) w, sy0 = by0a[i] * (float) h;
+                float sx1 = bx1a[i] * (float) w, sy1 = by1a[i] * (float) h;
+                float bw = bwidth[i];
+
+                /* Soft outer bloom */
+                beamPaint.setStrokeWidth(bw * 3.1f);
+                beamPaint.setColor(rgb | ((int) (al * 95f) << 24));
+                c.drawLine(sx0, sy0, sx1, sy1, beamPaint);
+                /* Saturated body */
+                beamPaint.setStrokeWidth(bw * 1.45f);
+                beamPaint.setColor(rgb | ((int) (al * 230f) << 24));
+                c.drawLine(sx0, sy0, sx1, sy1, beamPaint);
+                /* White-hot core */
+                beamPaint.setStrokeWidth(Math.max(2.5f, bw * 0.55f));
+                beamPaint.setColor(0x00FFFFFF | ((int) (al * 255f) << 24));
+                c.drawLine(sx0, sy0, sx1, sy1, beamPaint);
+
+                if (bmuz[i] != 0) {
+                    float fx = bmx[i] * (float) w, fy = bmy[i] * (float) h;
+                    float rad = bw * 3.2f * al;
+                    flashPaint.setColor(rgb | ((int) (al * 120f) << 24));
+                    c.drawCircle(fx, fy, rad, flashPaint);
+                    flashPaint.setColor(0x00FFF8D0 | ((int) (al * 245f) << 24));
+                    c.drawCircle(fx, fy, rad * 0.50f, flashPaint);
+                    beamPaint.setStrokeWidth(Math.max(2f, bw * 0.45f));
+                    beamPaint.setColor(0x00FFF8E0 | ((int) (al * 220f) << 24));
+                    c.drawLine(fx - rad * 1.4f, fy, fx + rad * 1.4f, fy, beamPaint);
+                    c.drawLine(fx, fy - rad * 1.2f, fx, fy + rad * 1.2f, beamPaint);
+                }
+            }
+
+            /* 2. Unit nameplates, HP bars, cover & tactical status badges */
+            int n = nativeFillLabels(xs, ys, hps, kinds, acts, covs, sts, texts);
             Paint.FontMetrics fm = txtPaint.getFontMetrics();
+            Paint.FontMetrics bfm = badgePaint.getFontMetrics();
             float textH = fm.descent - fm.ascent;
+            float bH = bfm.descent - bfm.ascent;
             for (int i = 0; i < n; ++i) {
                 String t = texts[i];
                 if (t == null || t.isEmpty()) continue;
@@ -152,14 +244,16 @@ public class MainActivity extends Activity {
                 int acc = accentForKind(kinds[i]);
                 boolean isAct = acts[i] != 0;
                 float tw = txtPaint.measureText(t);
-                float padX = 12f, padY = 6f;
+                float padX = 11f, padY = 5f;
                 boolean hasHp = hps[i] >= 0f;
                 float barH = hasHp ? 6f : 0f;
                 float gap = hasHp ? 4f : 0f;
                 float pw = Math.max(tw + padX * 2f, hasHp ? 68f : 0f);
                 float ph = textH + padY * 2f + barH + gap;
+                /* Clamp horizontally so edge pills like ESCAPE PAD remain fully readable */
+                float cx = Math.max(pw * 0.5f + 10f, Math.min((float) w - pw * 0.5f - 10f, px));
 
-                pill.set(px - pw * 0.5f, py - ph, px + pw * 0.5f, py);
+                pill.set(cx - pw * 0.5f, py - ph, cx + pw * 0.5f, py);
                 bgPaint.setColor(kinds[i] == 4 ? Color.argb(215, 16, 62, 48) : Color.argb(198, 10, 16, 26));
                 c.drawRoundRect(pill, 8f, 8f, bgPaint);
                 if (isAct || kinds[i] == 4 || kinds[i] == 0) {
@@ -167,7 +261,7 @@ public class MainActivity extends Activity {
                     c.drawRoundRect(pill, 8f, 8f, borderPaint);
                 }
                 txtPaint.setColor(kinds[i] == 4 ? Color.rgb(160, 255, 200) : Color.rgb(240, 246, 252));
-                c.drawText(t, px, pill.top + padY - fm.ascent, txtPaint);
+                c.drawText(t, cx, pill.top + padY - fm.ascent, txtPaint);
 
                 if (hasHp) {
                     float bx0 = pill.left + 8f;
@@ -177,7 +271,44 @@ public class MainActivity extends Activity {
                     c.drawRect(bx0, by0, bx1, by1, barBgPaint);
                     barFgPaint.setColor(acc);
                     c.drawRect(bx0, by0, bx0 + (bx1 - bx0) * Math.max(0f, Math.min(1f, hps[i])), by1, barFgPaint);
+
+                    String badge = null;
+                    int bCol = Color.rgb(120, 206, 248);
+                    int bBg = Color.argb(220, 18, 48, 72);
+                    int st = sts[i];
+                    if ((st & 4) != 0) {
+                        badge = "PINNED"; bCol = Color.rgb(255, 186, 112); bBg = Color.argb(228, 92, 40, 16);
+                    } else if ((st & 2) != 0) {
+                        badge = "AMBUSH"; bCol = Color.rgb(255, 214, 96); bBg = Color.argb(228, 76, 56, 14);
+                    } else if ((st & 1) != 0) {
+                        badge = covs[i] > 0 ? "BRACE+COV" : "BRACED";
+                        bCol = Color.rgb(138, 240, 255); bBg = Color.argb(228, 16, 62, 82);
+                    } else if (covs[i] == 2) {
+                        badge = "FULL COV"; bCol = Color.rgb(128, 224, 255); bBg = Color.argb(215, 16, 46, 68);
+                    } else if (covs[i] == 1) {
+                        badge = "LOW COV"; bCol = Color.rgb(164, 218, 244); bBg = Color.argb(210, 18, 40, 56);
+                    }
+                    if (badge != null) {
+                        float bw = badgePaint.measureText(badge) + 14f;
+                        float bh = bH + 5f;
+                        bpill.set(cx - bw * 0.5f, pill.top - bh - 3f, cx + bw * 0.5f, pill.top - 3f);
+                        bgPaint.setColor(bBg);
+                        c.drawRoundRect(bpill, 5f, 5f, bgPaint);
+                        badgePaint.setColor(bCol);
+                        c.drawText(badge, cx, bpill.top + 2.5f - bfm.ascent, badgePaint);
+                    }
                 }
+            }
+
+            /* 3. Projected floating damage / crit / ambush / heal popups */
+            int pn = nativeFillPopups(pxs, pys, pas, pcols, ptexts);
+            for (int i = 0; i < pn; ++i) {
+                String pt = ptexts[i];
+                if (pt == null || pt.isEmpty()) continue;
+                int a = Math.max(0, Math.min(255, (int) (pas[i] * 255f)));
+                int col = (pcols[i] & 0x00FFFFFF) | (a << 24);
+                popPaint.setColor(col);
+                c.drawText(pt, pxs[i] * (float) w, pys[i] * (float) h, popPaint);
             }
             if (active) postInvalidateOnAnimation();
         }
@@ -185,13 +316,15 @@ public class MainActivity extends Activity {
 
     private GLSurfaceView glView;
     private LabelView labelView;
+    private SoundBank soundBank;
+    private final int[] sndBuf = new int[16];
     private TextView hudText, logText, helpBanner;
     private LinearLayout topBar;
-    private Button helpBtn;
+    private Button sfxBtn, saveBtn, loadBtn, helpBtn;
     private FrameLayout preludeOverlay;
     private TextView preKicker, preTitle, preSub, preProse;
     private View preRule;
-    private Button preSkipBtn, preCtaBtn;
+    private Button preLoadBtn, preSkipBtn, preCtaBtn;
     private final View[] preDots = new View[4];
     private LinearLayout narrCard, dlgCard, endCard, combatBar;
     private View narrAccent, dlgAccent;
@@ -202,7 +335,8 @@ public class MainActivity extends Activity {
     private final TextView[] choiceTexts = new TextView[3];
     private final TextView[] choiceEffects = new TextView[3];
     private final TextView[] choiceBads = new TextView[3];
-    private Button shiftBtn, turnBtn;
+    private final Button[] atkBtns = new Button[3];
+    private Button ambushBtn, braceBtn, medBtn, shiftBtn, turnBtn;
     private boolean lastIsPrelude = true;
     private final Handler uiHandler = new Handler(Looper.getMainLooper());
     private int viewW = 1, viewH = 1;
@@ -254,9 +388,50 @@ public class MainActivity extends Activity {
     private final Runnable uiTick = new Runnable() {
         @Override public void run() {
             syncUi();
-            uiHandler.postDelayed(this, 180);
+            uiHandler.postDelayed(this, 160);
         }
     };
+
+    private final Runnable soundTick = new Runnable() {
+        @Override public void run() {
+            if (soundBank != null) {
+                int n = nativeDrainSounds(sndBuf);
+                for (int i = 0; i < n; ++i) {
+                    soundBank.play(sndBuf[i]);
+                }
+            }
+            uiHandler.postDelayed(this, 32);
+        }
+    };
+
+    private void showNotice(String msg, long ms) {
+        localNotice = msg;
+        localNoticeUntilMs = SystemClock.uptimeMillis() + ms;
+        syncUi();
+    }
+
+    private void doQuickSave() {
+        runGlThenSync(() -> {
+            int ok = nativeSaveGame();
+            runOnUiThread(() -> showNotice(ok != 0 ? "Game saved." : "Save failed.", 1800L));
+        });
+    }
+
+    private void doQuickLoad() {
+        runGlThenSync(() -> {
+            int ok = nativeLoadGame();
+            runOnUiThread(() -> showNotice(ok != 0 ? "Saved game loaded." : "No save found.", 1800L));
+        });
+    }
+
+    private void toggleMute() {
+        if (soundBank == null) return;
+        boolean nm = !soundBank.isMuted();
+        soundBank.setMuted(nm);
+        getSharedPreferences("mw_prefs", MODE_PRIVATE).edit().putBoolean("muted", nm).apply();
+        if (!nm) soundBank.play(SoundBank.UI_TICK);
+        syncUi();
+    }
 
     private void setPadDir(int dx, int dy) {
         if (dx == heldDx && dy == heldDy) return;
@@ -279,6 +454,8 @@ public class MainActivity extends Activity {
     private void syncUi() {
         if (hudText == null) return;
         int phase = nativeGetPhase();
+        int cst = nativeGetCombatState();
+        boolean hasSave = (cst & (1 << 15)) != 0;
         String lg = nativeGetLog();
         if (localNotice != null && SystemClock.uptimeMillis() < localNoticeUntilMs) {
             lg = localNotice;
@@ -304,12 +481,28 @@ public class MainActivity extends Activity {
         helpBtn.setVisibility(phase == PHASE_COMBAT ? View.VISIBLE : View.GONE);
         endCard.setVisibility(phase == PHASE_ENDED ? View.VISIBLE : View.GONE);
 
+        if (sfxBtn != null && soundBank != null) {
+            sfxBtn.setText(soundBank.isMuted() ? "MUTE" : "SFX");
+            sfxBtn.setBackgroundColor(soundBank.isMuted() ? BG_DISABLED : BG_HUD);
+        }
+        if (loadBtn != null) {
+            loadBtn.setEnabled(hasSave);
+            loadBtn.setBackgroundColor(hasSave ? BG_HUD : BG_DISABLED);
+            loadBtn.setTextColor(hasSave ? Color.WHITE : Color.rgb(138, 152, 166));
+        }
+        if (saveBtn != null) {
+            boolean canSave = (phase == PHASE_COMBAT || phase == PHASE_STORY);
+            saveBtn.setEnabled(canSave);
+            saveBtn.setBackgroundColor(canSave ? BG_HUD : BG_DISABLED);
+        }
+
         if (isPre) {
             int acc = nativeGetSpeakerAccent();
             int beatIdx = 0;
             try { beatIdx = Integer.parseInt(pack[6]); } catch (NumberFormatException ignored) {}
             preludeOverlay.setBackgroundColor(isTitle ? BG_TITLE : BG_PRELUDE);
             preSkipBtn.setVisibility(isTitle ? View.GONE : View.VISIBLE);
+            preLoadBtn.setVisibility((hasSave && !isTitle) ? View.VISIBLE : View.GONE);
             preKicker.setText(pack[1]);
             preKicker.setTextColor(acc);
             preTitle.setText(pack[2]);
@@ -361,20 +554,49 @@ public class MainActivity extends Activity {
             helpBtn.setBackgroundColor(showH ? BG_ACTION : BG_HUD);
             logText.setVisibility(lg.isEmpty() ? View.GONE : View.VISIBLE);
 
-            int st = nativeGetShiftState();
-            int charges = st & 0xFF;
-            boolean veiled = (st & 256) != 0;
-            boolean oranActive = (st & 512) != 0;
+            int atkMode = cst & 3;
+            boolean anim = (cst & (1 << 2)) != 0;
+            boolean canAmb = (cst & (1 << 3)) != 0 && !anim;
+            boolean ambOn = (cst & (1 << 4)) != 0;
+            boolean canBrace = (cst & (1 << 5)) != 0 && !anim;
+            boolean braceOn = (cst & (1 << 6)) != 0;
+            boolean canMed = (cst & (1 << 7)) != 0 && !anim;
+            boolean marenAlive = (cst & (1 << 8)) != 0;
+            int charges = (cst >> 9) & 7;
+            boolean veiled = (cst & (1 << 13)) != 0;
+            boolean oranActive = (cst & (1 << 14)) != 0;
+
+            for (int i = 0; i < 3; ++i) {
+                boolean sel = (i == atkMode);
+                atkBtns[i].setBackgroundColor(sel ? BG_CHOICE_SEL : BG_HUD);
+                atkBtns[i].setTextColor(sel ? Color.WHITE : Color.rgb(176, 198, 216));
+                atkBtns[i].setEnabled(!anim);
+            }
+
+            ambushBtn.setText(ambOn ? "AMBUSH ON" : "[X] AMBUSH 3");
+            ambushBtn.setBackgroundColor(ambOn ? BG_VEIL : (canAmb ? Color.argb(228, 126, 86, 20) : BG_DISABLED));
+            ambushBtn.setEnabled(canAmb && !ambOn);
+
+            braceBtn.setText(braceOn ? "BRACED" : "BRACE 2");
+            braceBtn.setBackgroundColor(braceOn ? Color.argb(232, 32, 114, 148) : (canBrace ? BG_CHOICE : BG_DISABLED));
+            braceBtn.setEnabled(canBrace && !braceOn);
+
+            medBtn.setVisibility(marenAlive ? View.VISIBLE : View.GONE);
+            medBtn.setBackgroundColor(canMed ? Color.argb(228, 28, 120, 78) : BG_DISABLED);
+            medBtn.setEnabled(canMed);
+
             if (veiled) {
-                shiftBtn.setText("[X] MASKED");
+                shiftBtn.setText("MASKED");
                 shiftBtn.setBackgroundColor(BG_VEIL);
                 shiftBtn.setEnabled(false);
             } else {
-                shiftBtn.setText(charges > 0 ? "[X] SHIFT (-6HP)" : "[X] SHIFT (0)");
-                boolean canUse = (charges > 0) && oranActive;
+                shiftBtn.setText(charges > 0 ? "SHIFT" : "SHIFT (0)");
+                boolean canUse = (charges > 0) && oranActive && !anim;
                 shiftBtn.setBackgroundColor(canUse ? BG_ACTION : BG_DISABLED);
                 shiftBtn.setEnabled(canUse);
             }
+            turnBtn.setEnabled(!anim);
+            turnBtn.setBackgroundColor(anim ? BG_DISABLED : BG_CHOICE);
         } else {
             logText.setVisibility(View.GONE);
             helpBanner.setVisibility(View.GONE);
@@ -407,6 +629,10 @@ public class MainActivity extends Activity {
         }
         requestMaxRefreshRate();
 
+        SharedPreferences prefs = getSharedPreferences("mw_prefs", MODE_PRIVATE);
+        soundBank = new SoundBank(this, prefs.getBoolean("muted", false));
+        nativeSetSavePath(new File(getFilesDir(), "maskward_save.bin").getAbsolutePath());
+
         FrameLayout root = new FrameLayout(this);
         root.setFocusable(false);
 
@@ -434,7 +660,7 @@ public class MainActivity extends Activity {
         root.addView(glView, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
-        /* Projected 3D world labels (above GL, below cards/HUD) */
+        /* Projected 3D world labels, cover/stance chips & floating popups */
         labelView = new LabelView(this);
         root.addView(labelView, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
@@ -443,9 +669,9 @@ public class MainActivity extends Activity {
         hudText = new TextView(this);
         hudText.setTextColor(Color.rgb(232, 242, 250));
         hudText.setBackgroundColor(BG_HUD);
-        hudText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        hudText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.0f);
         hudText.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        hudText.setPadding(20, 10, 20, 10);
+        hudText.setPadding(18, 9, 18, 9);
         final FrameLayout.LayoutParams hudLp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP | Gravity.START);
@@ -456,36 +682,40 @@ public class MainActivity extends Activity {
         helpBanner = new TextView(this);
         helpBanner.setTextColor(Color.rgb(230, 242, 252));
         helpBanner.setBackgroundColor(BG_HELP);
-        helpBanner.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
-        helpBanner.setLineSpacing(2.5f, 1.12f);
-        helpBanner.setPadding(20, 10, 20, 10);
+        helpBanner.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.2f);
+        helpBanner.setLineSpacing(2.0f, 1.12f);
+        helpBanner.setPadding(18, 8, 18, 8);
         helpBanner.setText(
-                "GOAL: Move ORAN (green) onto the ESCAPE PAD on the right — or defeat every guard.\n" +
-                "HOW: D-Pad/Tap tile -> A/Tap again to move  ·  RB/Tap enemy -> A to shoot  ·  X = SHIFT (last resort: -3 AP, -6 HP; close guards & Kess still spot you)  ·  Y = End Turn  ·  LB = find unit");
+                "GOAL: Move ORAN onto the green ESCAPE PAD (right) — or eliminate all guards. Crates/walls grant directional cover (FULL / LOW COV).\n" +
+                "LB = Attack Mode (SNAP 3AP · AIMED 5AP CRIT · SUPP 4AP pins)  ·  X = AMBUSH (auto-fires on enemy move)  ·  B on unit = BRACE (defend)  ·  SAV/LD = Save/Load  ·  Y = End Turn");
         final FrameLayout.LayoutParams helpLp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP | Gravity.START);
         helpLp.setMargins(20, 74, 24, 0);
         root.addView(helpBanner, helpLp);
 
-        // Top-right mini pills (?, CAM, RST)
+        // Top-right mini pills (SFX, SAV, LD, ?, CAM, RST)
         topBar = new LinearLayout(this);
         topBar.setOrientation(LinearLayout.HORIZONTAL);
+        sfxBtn = makeChip("SFX", BG_HUD);
+        sfxBtn.setOnClickListener(v -> toggleMute());
+        saveBtn = makeChip("SAV", BG_HUD);
+        saveBtn.setOnClickListener(v -> doQuickSave());
+        loadBtn = makeChip("LD", BG_HUD);
+        loadBtn.setOnClickListener(v -> doQuickLoad());
         helpBtn = makeChip("?", BG_HUD);
         helpBtn.setOnClickListener(v -> runGlThenSync(MainActivity::nativeToggleHelp));
         Button camBtn = makeChip("CAM", BG_HUD);
         camBtn.setOnClickListener(v -> glView.queueEvent(MainActivity::nativeRecenter));
         Button rstBtn = makeChip("RST", BG_WARN);
         rstBtn.setOnClickListener(v -> runGlThenSync(MainActivity::nativeReset));
-        topBar.addView(helpBtn);
-        LinearLayout.LayoutParams camLp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        camLp.setMargins(10, 0, 0, 0);
-        topBar.addView(camBtn, camLp);
-        LinearLayout.LayoutParams rstLp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        rstLp.setMargins(10, 0, 0, 0);
-        topBar.addView(rstBtn, rstLp);
+        View[] chips = { sfxBtn, saveBtn, loadBtn, helpBtn, camBtn, rstBtn };
+        for (int i = 0; i < chips.length; ++i) {
+            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            if (i > 0) clp.setMargins(dp(4), 0, 0, 0);
+            topBar.addView(chips[i], clp);
+        }
         final FrameLayout.LayoutParams topBarLp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP | Gravity.END);
@@ -496,34 +726,81 @@ public class MainActivity extends Activity {
         logText = new TextView(this);
         logText.setTextColor(Color.rgb(236, 244, 248));
         logText.setBackgroundColor(BG_HUD);
-        logText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-        logText.setPadding(22, 12, 22, 12);
+        logText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.6f);
+        logText.setPadding(18, 10, 18, 10);
+        logText.setMaxWidth(dp(400));
         final FrameLayout.LayoutParams logLp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.BOTTOM | Gravity.START);
-        logLp.setMargins(20, 0, 0, 18);
+        logLp.setMargins(20, 0, 0, 16);
         root.addView(logText, logLp);
 
-        // Bottom-right tactical action bar (combat)
+        // Bottom-right compact 2-row tactical bar (Attack modes + Ambush/Brace/Med/Shift/End)
         combatBar = new LinearLayout(this);
-        combatBar.setOrientation(LinearLayout.HORIZONTAL);
-        shiftBtn = makeChip("[X] SHIFT (-6HP)", BG_ACTION);
-        shiftBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-        shiftBtn.setPadding(26, 14, 26, 14);
+        combatBar.setOrientation(LinearLayout.VERTICAL);
+        combatBar.setGravity(Gravity.END);
+
+        LinearLayout modeRow = new LinearLayout(this);
+        modeRow.setOrientation(LinearLayout.HORIZONTAL);
+        String[] modeLabels = { "[LB] SNAP 3", "AIMED 5", "SUPP 4" };
+        for (int i = 0; i < 3; ++i) {
+            final int m = i;
+            Button b = makeChip(modeLabels[i], i == 0 ? BG_CHOICE_SEL : BG_HUD);
+            b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.6f);
+            b.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+            b.setPadding(dp(10), dp(5), dp(10), dp(5));
+            b.setOnClickListener(v -> runGlThenSync(() -> nativeSetAtkMode(m)));
+            LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            if (i > 0) mlp.setMargins(dp(4), 0, 0, 0);
+            modeRow.addView(b, mlp);
+            atkBtns[i] = b;
+        }
+        combatBar.addView(modeRow);
+
+        LinearLayout actRow = new LinearLayout(this);
+        actRow.setOrientation(LinearLayout.HORIZONTAL);
+        ambushBtn = makeChip("[X] AMBUSH 3", Color.argb(228, 126, 86, 20));
+        ambushBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.8f);
+        ambushBtn.setPadding(dp(10), dp(7), dp(10), dp(7));
+        ambushBtn.setOnClickListener(v -> runGlThenSync(MainActivity::nativeAmbush));
+
+        braceBtn = makeChip("BRACE 2", BG_CHOICE);
+        braceBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.8f);
+        braceBtn.setPadding(dp(10), dp(7), dp(10), dp(7));
+        braceBtn.setOnClickListener(v -> runGlThenSync(MainActivity::nativeBrace));
+
+        medBtn = makeChip("MED +10", Color.argb(228, 28, 120, 78));
+        medBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.8f);
+        medBtn.setPadding(dp(10), dp(7), dp(10), dp(7));
+        medBtn.setOnClickListener(v -> runGlThenSync(MainActivity::nativeMed));
+
+        shiftBtn = makeChip("SHIFT", BG_ACTION);
+        shiftBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.8f);
+        shiftBtn.setPadding(dp(10), dp(7), dp(10), dp(7));
         shiftBtn.setOnClickListener(v -> runGlThenSync(MainActivity::nativeShift));
-        turnBtn = makeChip("[Y] END TURN", BG_CHOICE);
-        turnBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-        turnBtn.setPadding(28, 14, 28, 14);
+
+        turnBtn = makeChip("[Y] END", BG_CHOICE);
+        turnBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.2f);
+        turnBtn.setPadding(dp(14), dp(7), dp(14), dp(7));
         turnBtn.setOnClickListener(v -> runGlThenSync(MainActivity::nativeEndTurn));
-        combatBar.addView(shiftBtn);
-        LinearLayout.LayoutParams turnLp = new LinearLayout.LayoutParams(
+
+        Button[] ab = { ambushBtn, braceBtn, medBtn, shiftBtn, turnBtn };
+        for (int i = 0; i < ab.length; ++i) {
+            LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            if (i > 0) alp.setMargins(dp(4), 0, 0, 0);
+            actRow.addView(ab[i], alp);
+        }
+        LinearLayout.LayoutParams actRowLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        turnLp.setMargins(12, 0, 0, 0);
-        combatBar.addView(turnBtn, turnLp);
+        actRowLp.setMargins(0, dp(4), 0, 0);
+        combatBar.addView(actRow, actRowLp);
+
         final FrameLayout.LayoutParams cBarLp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.BOTTOM | Gravity.END);
-        cBarLp.setMargins(0, 0, 20, 16);
+        cBarLp.setMargins(0, 0, 18, 12);
         root.addView(combatBar, cBarLp);
 
         // Full-screen literary Prelude / Title Card overlay (drifting 3D cistern visible underneath)
@@ -546,6 +823,15 @@ public class MainActivity extends Activity {
         preKicker.setLetterSpacing(0.18f);
         preTopRow.addView(preKicker, new LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.0f));
+        preLoadBtn = makeChip("LOAD SAVE", Color.argb(190, 26, 78, 92));
+        preLoadBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.2f);
+        preLoadBtn.setPadding(dp(12), dp(5), dp(12), dp(5));
+        preLoadBtn.setOnClickListener(v -> doQuickLoad());
+        LinearLayout.LayoutParams plLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        plLp.setMargins(0, 0, dp(8), 0);
+        preTopRow.addView(preLoadBtn, plLp);
+
         preSkipBtn = makeChip("SKIP  [Y]", Color.argb(150, 26, 38, 52));
         preSkipBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
         preSkipBtn.setPadding(dp(14), dp(5), dp(14), dp(5));
@@ -904,7 +1190,7 @@ public class MainActivity extends Activity {
                 }
                 return super.onKeyDown(keyCode, event);
             case KeyEvent.KEYCODE_BUTTON_X:
-                runGlThenSync(MainActivity::nativeShift);
+                runGlThenSync(MainActivity::nativeAmbush);
                 return true;
             case KeyEvent.KEYCODE_BUTTON_Y:
                 if (lastIsPrelude) {
@@ -914,10 +1200,16 @@ public class MainActivity extends Activity {
                 }
                 return true;
             case KeyEvent.KEYCODE_BUTTON_L1:
-                runGlThenSync(MainActivity::nativePadFocusUnit);
+                runGlThenSync(MainActivity::nativeCycleAtkMode);
                 return true;
             case KeyEvent.KEYCODE_BUTTON_R1:
                 runGlThenSync(MainActivity::nativePadNextEnemy);
+                return true;
+            case KeyEvent.KEYCODE_BUTTON_THUMBL:
+                runGlThenSync(MainActivity::nativeShift);
+                return true;
+            case KeyEvent.KEYCODE_BUTTON_THUMBR:
+                doQuickSave();
                 return true;
             case KeyEvent.KEYCODE_BUTTON_L2:
                 l2Held = true;
@@ -1125,11 +1417,13 @@ public class MainActivity extends Activity {
         applySurfaceFrameRate();
         labelView.setActive(true);
         uiHandler.post(uiTick);
+        uiHandler.post(soundTick);
     }
 
     @Override protected void onPause() {
         labelView.setActive(false);
         uiHandler.removeCallbacks(uiTick);
+        uiHandler.removeCallbacks(soundTick);
         uiHandler.removeCallbacks(padRepeat);
         heldDx = heldDy = 0;
         stickRx = stickRy = trigLt = trigRt = 0.0f;
@@ -1137,5 +1431,13 @@ public class MainActivity extends Activity {
         pushAnalog();
         glView.onPause();
         super.onPause();
+    }
+
+    @Override protected void onDestroy() {
+        if (soundBank != null) {
+            soundBank.release();
+            soundBank = null;
+        }
+        super.onDestroy();
     }
 }

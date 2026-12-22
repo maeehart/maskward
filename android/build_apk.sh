@@ -39,6 +39,7 @@ echo "[2/6] Compiling resources (aapt2)..."
 echo "[3/6] Compiling Java Activity..."
 javac --release 11 -classpath "$PLATFORM" -d "$OUT/classes" \
   "$OUT/gen/dev/maskward/game/R.java" \
+  "${ROOT}/android/java/dev/maskward/game/SoundBank.java" \
   "${ROOT}/android/java/dev/maskward/game/MainActivity.java"
 
 echo "[4/6] Dexing (d8)..."

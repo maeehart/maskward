@@ -102,6 +102,120 @@ static void update_water_colors(MwGame *g) {
     g->tile_colors_dirty = 1;
 }
 
+static void push_sound(MwGame *g, MwSoundId s) {
+    uint32_t next;
+    if (!g || s == MW_SND_NONE) return;
+    next = (g->snd_tail + 1u) % MW_MAX_SND_Q;
+    if (next == g->snd_head) return; /* drop oldest overflow silently */
+    g->snd_q[g->snd_tail] = (uint8_t)s;
+    g->snd_tail = next;
+}
+
+int mw_game_pop_sound(MwGame *g) {
+    int s;
+    if (!g || g->snd_head == g->snd_tail) return (int)MW_SND_NONE;
+    s = (int)g->snd_q[g->snd_head];
+    g->snd_head = (g->snd_head + 1u) % MW_MAX_SND_Q;
+    return s;
+}
+
+static void spawn_popup(MwGame *g, float wx, float wy, float wz, uint32_t argb, const char *text) {
+    uint32_t slot = 0u;
+    float oldest = -1.0f;
+    if (!g || !text) return;
+    for (uint32_t i = 0u; i < MW_MAX_POPUPS; ++i) {
+        if (!g->popups[i].active) { slot = i; break; }
+        if (g->popups[i].age > oldest) { oldest = g->popups[i].age; slot = i; }
+    }
+    g->popups[slot].wx = wx;
+    g->popups[slot].wy = wy;
+    g->popups[slot].wz = wz + 1.35f;
+    g->popups[slot].age = 0.0f;
+    g->popups[slot].life = 1.15f;
+    g->popups[slot].argb = argb;
+    g->popups[slot].active = 1u;
+    snprintf(g->popups[slot].text, sizeof(g->popups[slot].text), "%s", text);
+}
+
+static MwVfx *alloc_vfx(MwGame *g) {
+    uint32_t slot = 0u;
+    float oldest = -1.0f;
+    for (uint32_t i = 0u; i < MW_MAX_VFX; ++i) {
+        if (g->vfx[i].kind == MW_VFX_NONE) { slot = i; break; }
+        if (g->vfx[i].age > oldest) { oldest = g->vfx[i].age; slot = i; }
+    }
+    memset(&g->vfx[slot], 0, sizeof(g->vfx[slot]));
+    return &g->vfx[slot];
+}
+
+static void spawn_vfx_muzzle(MwGame *g, float x, float y, float z, float yaw, uint32_t abgr) {
+    MwVfx *v = alloc_vfx(g);
+    v->kind = MW_VFX_MUZZLE;
+    v->age = 0.0f;
+    v->life = 0.14f;
+    v->x0 = x + cosf(yaw) * 0.55f;
+    v->y0 = y + sinf(yaw) * 0.55f;
+    v->z0 = z + 0.92f;
+    v->scale = 1.05f;
+    v->abgr = abgr;
+}
+
+static void spawn_vfx_tracer(MwGame *g, float x0, float y0, float z0,
+                             float x1, float y1, float z1,
+                             float delay, float life, float scale, uint32_t abgr) {
+    MwVfx *v = alloc_vfx(g);
+    float yaw = atan2f(y1 - y0, x1 - x0);
+    v->kind = MW_VFX_TRACER;
+    v->age = -delay;
+    v->life = life;
+    v->x0 = x0 + cosf(yaw) * 0.55f;
+    v->y0 = y0 + sinf(yaw) * 0.55f;
+    v->z0 = z0 + 0.92f;
+    v->x1 = x1;
+    v->y1 = y1;
+    v->z1 = z1 + 0.90f;
+    v->yaw = yaw;
+    v->scale = scale;
+    v->abgr = abgr;
+}
+
+static void spawn_vfx_sparks(MwGame *g, float x, float y, float z, uint32_t abgr, int count) {
+    for (int i = 0; i < count; ++i) {
+        MwVfx *v = alloc_vfx(g);
+        float ang = (float)i * (6.2831853f / (float)(count > 0 ? count : 1)) + g->sim_time * 3.1f;
+        float spd = 2.6f + (float)(i & 1) * 1.4f;
+        v->kind = MW_VFX_SPARK;
+        v->age = 0.0f;
+        v->life = 0.34f;
+        v->x0 = x;
+        v->y0 = y;
+        v->z0 = z + 0.95f;
+        v->vx = cosf(ang) * spd;
+        v->vy = sinf(ang) * spd;
+        v->vz = 1.6f + (float)(i % 3) * 0.7f;
+        v->scale = 0.42f;
+        v->abgr = abgr;
+    }
+}
+
+static void spawn_vfx_ring(MwGame *g, float x, float y, float z, uint32_t abgr) {
+    for (int i = 0; i < 6; ++i) {
+        MwVfx *v = alloc_vfx(g);
+        float ang = (float)i * 1.0471975f;
+        v->kind = MW_VFX_RING;
+        v->age = 0.0f;
+        v->life = 0.48f;
+        v->x0 = x;
+        v->y0 = y;
+        v->z0 = z + 0.85f;
+        v->vx = cosf(ang) * 2.8f;
+        v->vy = sinf(ang) * 2.8f;
+        v->vz = 0.6f;
+        v->scale = 0.50f;
+        v->abgr = abgr;
+    }
+}
+
 static void update_entity_tints(MwGame *g) {
     memset(g->entity_tints, 0, sizeof(g->entity_tints));
     if (g->oran_id < MW_MAX_ENTITIES) {
@@ -117,9 +231,11 @@ static void update_entity_tints(MwGame *g) {
         g->entity_tints[g->kess_id] = TINT_KESS;
     }
     for (uint32_t i = 0u; i < g->world.entity_count && i < MW_MAX_ENTITIES; ++i) {
-        if (i == g->kess_id) continue;
-        if (g->world.team[i] == MK_TEAM_ENEMY) {
+        if (i != g->kess_id && g->world.team[i] == MK_TEAM_ENEMY) {
             g->entity_tints[i] = TINT_TROOPER;
+        }
+        if (g->unit_flash[i] > 0.0f) {
+            g->entity_tints[i] = MW_RGBA(255, 245, 224);
         }
     }
     g->entity_tints_dirty = 1;
@@ -375,6 +491,17 @@ static void rebuild_world_for_phase(MwGame *g, int combat_mode) {
     g->enemies_killed   = 0u;
     g->turns_taken      = 0u;
     g->outcome          = MW_OUTCOME_NONE;
+    g->atk_mode         = MW_ATK_SNAP;
+    g->ai_q_head        = g->ai_q_tail = 0u;
+    g->ai_timer         = 0.0f;
+    g->ai_turn_running  = 0;
+    g->cam_shake        = 0.0f;
+    g->shake_ox         = 0.0f;
+    g->shake_oy         = 0.0f;
+    memset(g->unit_stance, 0, sizeof(g->unit_stance));
+    memset(g->unit_flash, 0, sizeof(g->unit_flash));
+    memset(g->vfx, 0, sizeof(g->vfx));
+    memset(g->popups, 0, sizeof(g->popups));
 
     if (!combat_mode) {
         g->phase = MW_PHASE_STORY;
@@ -402,6 +529,7 @@ static void rebuild_world_for_phase(MwGame *g, int combat_mode) {
         }
         g->phase = MW_PHASE_COMBAT;
         g->show_help = 1;
+        g->save_dirty = 1;
         g->world.cam.yaw      = -1.52f;
         g->world.cam.pitch    = 0.64f;
         g->world.cam.distance = 18.0f;
@@ -458,6 +586,7 @@ void mw_game_reset(MwGame *g, uint32_t seed) {
 void mw_game_toggle_help(MwGame *g) {
     if (!g || g->phase != MW_PHASE_COMBAT) return;
     g->show_help = g->show_help ? 0 : 1;
+    push_sound(g, MW_SND_UI_TICK);
 }
 
 static void sync_story_stage(MwGame *g) {
@@ -471,6 +600,9 @@ static void sync_story_stage(MwGame *g) {
         g->maren_id = spawn_unit(g, 6.0f, 11.0f, MK_TEAM_SQUAD, MK_MESH_RANGER,
                                  36.0f, 12.0f, 9.5f, 9.0f);
         g->breach_flash = 1.0f;
+        g->cam_shake = 0.45f;
+        spawn_vfx_ring(g, 9.5f, 13.0f, 0.25f, 0xFF4050FFu);
+        push_sound(g, MW_SND_BREACH);
         update_entity_tints(g);
         mk_step_fused_soa(&g->world, 0.016f);
     }
@@ -499,6 +631,7 @@ static void sync_story_stage(MwGame *g) {
 
 static void enter_combat_from_story(MwGame *g) {
     rebuild_world_for_phase(g, 1);
+    push_sound(g, MW_SND_UI_CONFIRM);
     if (g->story.flags & MW_FLAG_TAREK_LEFT) {
         set_log(g, "Tarek walked out after you doubted humanity. Alone — reach the green ESCAPE PAD.");
     } else if (g->tarek_id != UINT32_MAX) {
@@ -513,6 +646,7 @@ static void enter_combat_from_story(MwGame *g) {
 int mw_game_advance_story(MwGame *g) {
     if (!g || g->phase != MW_PHASE_STORY) return 0;
     if (!mw_story_advance(&g->story)) return 0;
+    push_sound(g, MW_SND_UI_CONFIRM);
     if (mw_story_is_complete(&g->story)) {
         enter_combat_from_story(g);
     } else {
@@ -524,6 +658,7 @@ int mw_game_advance_story(MwGame *g) {
 void mw_game_skip_prelude(MwGame *g) {
     if (!g || g->phase != MW_PHASE_STORY) return;
     mw_story_skip_prelude(&g->story);
+    push_sound(g, MW_SND_UI_CONFIRM);
     sync_story_stage(g);
 }
 
@@ -531,6 +666,7 @@ int mw_game_choose_dialogue(MwGame *g, uint32_t choice_idx) {
     if (!g || g->phase != MW_PHASE_STORY) return 0;
     if (!mw_story_choose(&g->story, choice_idx)) return 0;
     g->dlg_cursor = 0u;
+    push_sound(g, MW_SND_UI_CONFIRM);
     sync_story_stage(g);
     set_log(g, g->story.outcome_title);
     return 1;
@@ -546,6 +682,7 @@ void mw_game_dlg_move(MwGame *g, int32_t dir) {
     if (next < 0) next = 2;
     else if (next > 2) next = 0;
     g->dlg_cursor = (uint32_t)next;
+    push_sound(g, MW_SND_UI_TICK);
 }
 
 static uint32_t count_alive_enemies(const MwGame *g) {
@@ -561,6 +698,8 @@ static void check_end_conditions(MwGame *g) {
     if (g->oran_id == UINT32_MAX || !(g->world.flags[g->oran_id] & MK_ENT_ALIVE)) {
         g->outcome = MW_OUTCOME_CAPTURED;
         g->phase   = MW_PHASE_ENDED;
+        g->ai_turn_running = 0;
+        g->ai_q_head = g->ai_q_tail = 0u;
         set_log(g, "Captured beneath Verkh. The tide keeps your face.");
         return;
     }
@@ -570,6 +709,8 @@ static void check_end_conditions(MwGame *g) {
         if (mw_game_is_extraction_tile(ox, oy)) {
             g->outcome = MW_OUTCOME_EXTRACTED;
             g->phase   = MW_PHASE_ENDED;
+            g->ai_turn_running = 0;
+            g->ai_q_head = g->ai_q_tail = 0u;
             set_log(g, "Extracted! The night skiff pulls away into the storm.");
             return;
         }
@@ -577,6 +718,8 @@ static void check_end_conditions(MwGame *g) {
     if (count_alive_enemies(g) == 0u || g->world.tactical.winner_team == MK_TEAM_SQUAD) {
         g->outcome = MW_OUTCOME_CLEARED;
         g->phase   = MW_PHASE_ENDED;
+        g->ai_turn_running = 0;
+        g->ai_q_head = g->ai_q_tail = 0u;
         set_log(g, "Cistern cleared! The landing pad is yours.");
     }
 }
@@ -617,63 +760,295 @@ static uint32_t find_enemy_near(const MK_World *w, float wx, float wy, float max
     return best;
 }
 
-static void spawn_tracer(MK_World *w, uint32_t a, uint32_t b) {
-    float dx = w->px[b] - w->px[a];
-    float dy = w->py[b] - w->py[a];
-    float dl = sqrtf(dx * dx + dy * dy);
-    if (dl > 0.1f) {
-        mk_spawn_entity(w, w->px[a] + (dx / dl) * 0.6f,
-                        w->py[a] + (dy / dl) * 0.6f,
-                        w->pz[a] + 0.35f,
-                        (dx / dl) * 18.0f, (dy / dl) * 18.0f, 0.0f,
-                        0.20f, 1.0f, 0.0f, MK_TEAM_PROJECTILE, 0u, MK_MESH_PROJECTILE, 2u);
+static uint32_t local_rng_next(uint32_t *state) {
+    uint32_t x = (*state == 0u) ? 0x6D2B79F5u : *state;
+    x ^= x << 13;
+    x ^= x >> 17;
+    x ^= x << 5;
+    *state = x;
+    return x;
+}
+
+static uint32_t abgr_to_argb(uint32_t c) {
+    uint32_t a = c & 0xFF000000u;
+    uint32_t r = c & 0x000000FFu;
+    uint32_t g = c & 0x0000FF00u;
+    uint32_t b = (c >> 16) & 0x000000FFu;
+    return a | (r << 16) | g | b;
+}
+
+static int eval_tile_cover_tier(const MK_World *w, int32_t tx, int32_t ty) {
+    static const int8_t OX[4] = { 1, -1, 0, 0 };
+    static const int8_t OY[4] = { 0,  0, 1, -1 };
+    int best = 0;
+    for (int d = 0; d < 4; ++d) {
+        uint8_t nt = mk_get_tile(w, tx + OX[d], ty + OY[d]);
+        if (nt & MK_TILE_HIGH_COVER) return 2;
+        if (nt & MK_TILE_LOW_COVER) best = 1;
+    }
+    return best;
+}
+
+static const char *unit_name(const MwGame *g, uint32_t id) {
+    if (id == g->oran_id)  return "Oran";
+    if (id == g->tarek_id) return "Tarek";
+    if (id == g->maren_id) return "Maren";
+    if (id == g->kess_id)  return "Kess";
+    return "Guard";
+}
+
+const char *mw_game_atk_mode_label(MwAttackMode m) {
+    switch (m) {
+        case MW_ATK_AIMED:    return "AIMED";
+        case MW_ATK_SUPPRESS: return "SUPPRESS";
+        default:              return "SNAP";
     }
 }
 
-static int perform_attack(MwGame *g, uint32_t act, uint32_t eid) {
-    int res = mk_tactical_attack(&g->world, act, eid);
-    g->selected_enemy = UINT32_MAX;
-    g->goal_tx = g->goal_ty = -1;
-    if (res != 0) {
-        g->show_help = 0;
-        spawn_tracer(&g->world, act, eid);
-        if (act == g->oran_id && g->disguised_turns > 0u) {
-            g->disguised_turns = 0u;
-            update_entity_tints(g);
-        }
-        if (res == 2) {
-            g->enemies_killed++;
-            set_log(g, (eid == g->kess_id) ? "Warden Kess falls into the brine!"
-                                            : "Guard neutralized!");
-        } else if (res == 1) {
-            char b[96];
-            snprintf(b, sizeof(b), "%s hits target (%.0f HP left).",
-                     (act == g->oran_id) ? "Oran" : "Tarek", g->world.hp[eid]);
-            set_log(g, b);
-        } else {
-            set_log(g, "Shot sparks off wet stone — MISS!");
-        }
-        check_end_conditions(g);
-        return 1;
+int mw_game_is_animating(const MwGame *g) {
+    if (!g || g->phase != MW_PHASE_COMBAT) return 0;
+    return (g->ai_turn_running || g->ai_q_head != g->ai_q_tail) ? 1 : 0;
+}
+
+void mw_game_set_attack_mode(MwGame *g, MwAttackMode mode) {
+    if (!g || g->phase != MW_PHASE_COMBAT) return;
+    if (mode != MW_ATK_SNAP && mode != MW_ATK_AIMED && mode != MW_ATK_SUPPRESS) return;
+    g->atk_mode = mode;
+    push_sound(g, MW_SND_UI_TICK);
+    {
+        char b[96];
+        const char *desc = (mode == MW_ATK_AIMED) ? "5 AP · +20% hit · +30% dmg · CRIT"
+                         : (mode == MW_ATK_SUPPRESS) ? "4 AP · +15% hit · Pins (-25% hit, -3 AP)"
+                         : "3 AP · Quick fire · -5% hit";
+        snprintf(b, sizeof(b), "Attack mode: %s (%s)", mw_game_atk_mode_label(mode), desc);
+        set_log(g, b);
     }
-    set_log(g, "Cannot fire (low AP, range, or blocked LoS).");
-    return 0;
+}
+
+void mw_game_cycle_attack_mode(MwGame *g) {
+    if (!g || g->phase != MW_PHASE_COMBAT) return;
+    MwAttackMode next = (MwAttackMode)(((int)g->atk_mode + 1) % 3);
+    mw_game_set_attack_mode(g, next);
+}
+
+int mw_game_calc_shot(const MwGame *g, uint32_t att, uint32_t tgt, MwAttackMode mode, MwShotInfo *out) {
+    MK_ShotPreview pv;
+    float chance, crit, dmg, ap;
+    if (!g || !out) return 0;
+    memset(out, 0, sizeof(*out));
+    if (!mk_calc_shot_preview(&g->world, att, tgt, &pv)) {
+        out->has_los = pv.has_los;
+        out->in_range = pv.in_range;
+        return 0;
+    }
+    chance = pv.hit_chance;
+    dmg    = pv.expected_dmg;
+    crit   = pv.flanked ? 0.20f : 0.05f;
+    ap     = 3.0f;
+
+    if (mode == MW_ATK_AIMED) {
+        ap = 5.0f;
+        chance += 0.20f;
+        dmg *= 1.30f;
+        crit += 0.20f;
+    } else if (mode == MW_ATK_SUPPRESS) {
+        ap = 4.0f;
+        chance += 0.15f;
+        dmg *= 0.55f;
+        crit = 0.0f;
+    } else { /* MW_ATK_SNAP */
+        ap = 3.0f;
+        chance -= 0.05f;
+        dmg *= 0.85f;
+    }
+
+    if (att < MW_MAX_ENTITIES && (g->unit_stance[att] & MW_ST_SUPPRESS)) {
+        chance -= 0.25f;
+        out->attacker_pinned = 1;
+    }
+    if (tgt < MW_MAX_ENTITIES && (g->unit_stance[tgt] & MW_ST_BRACE)) {
+        chance -= (pv.cover_tier > 0) ? 0.35f : 0.25f;
+        crit = 0.0f;
+        out->target_braced = 1;
+    }
+
+    if (chance < 0.05f) chance = 0.05f;
+    if (chance > 0.95f) chance = 0.95f;
+    if (crit < 0.0f) crit = 0.0f;
+    if (crit > 0.65f) crit = 0.65f;
+
+    out->valid       = 1;
+    out->has_los     = pv.has_los;
+    out->in_range    = pv.in_range;
+    out->flanked     = pv.flanked;
+    out->cover_tier  = pv.cover_tier;
+    out->high_ground = pv.high_ground;
+    out->hit_chance  = chance;
+    out->crit_chance = crit;
+    out->dmg         = floorf(dmg + 0.5f);
+    out->ap_cost     = ap;
+    return 1;
+}
+
+static int perform_attack_mode(MwGame *g, uint32_t act, uint32_t eid, MwAttackMode mode, int is_ambush) {
+    MwShotInfo si;
+    float roll, croll, x0, y0, z0, x1, y1, z1, yaw;
+    uint32_t bolt_col;
+    int hit = 0, is_crit = 0, killed = 0;
+    float dmg_dealt = 0.0f;
+    if (!g || g->phase != MW_PHASE_COMBAT) return 0;
+    if (!mw_game_calc_shot(g, act, eid, mode, &si)) {
+        if (!is_ambush) set_log(g, !si.has_los ? "No line of sight." : "Target out of range.");
+        return 0;
+    }
+    if (!is_ambush && g->world.cold[act].ap + 1e-4f < si.ap_cost) {
+        if (!is_ambush) {
+            char b[80];
+            snprintf(b, sizeof(b), "Need %.0f AP for %s (have %.1f).",
+                     si.ap_cost, mw_game_atk_mode_label(mode), g->world.cold[act].ap);
+            set_log(g, b);
+        }
+        return 0;
+    }
+
+    x0 = g->world.px[act]; y0 = g->world.py[act]; z0 = g->world.pz[act];
+    x1 = g->world.px[eid]; y1 = g->world.py[eid]; z1 = g->world.pz[eid];
+    yaw = atan2f(y1 - y0, x1 - x0);
+    g->world.yaw[act] = yaw;
+    if (!is_ambush) {
+        g->world.cold[act].ap = fmaxf(0.0f, g->world.cold[act].ap - si.ap_cost);
+        g->unit_stance[act] &= (uint8_t)~(MW_ST_BRACE | MW_ST_AMBUSH);
+    }
+
+    if (act == g->oran_id && g->disguised_turns > 0u) {
+        g->disguised_turns = 0u;
+        update_entity_tints(g);
+    }
+
+    bolt_col = (g->world.team[act] == MK_TEAM_SQUAD)
+             ? ((mode == MW_ATK_AIMED) ? 0xFF70EEFFu : (is_ambush ? 0xFF40C0FFu : 0xFF60F8B0u))
+             : 0xFF4868FFu;
+
+    spawn_vfx_muzzle(g, x0, y0, z0, yaw, bolt_col);
+    if (mode == MW_ATK_SUPPRESS) {
+        spawn_vfx_tracer(g, x0, y0, z0, x1, y1, z1, 0.00f, 0.22f, 0.72f, bolt_col);
+        spawn_vfx_tracer(g, x0, y0, z0, x1, y1, z1, 0.07f, 0.22f, 0.72f, bolt_col);
+        spawn_vfx_tracer(g, x0, y0, z0, x1, y1, z1, 0.14f, 0.22f, 0.72f, bolt_col);
+        push_sound(g, is_ambush ? MW_SND_AMBUSH : MW_SND_SUPPRESS);
+    } else if (mode == MW_ATK_AIMED) {
+        spawn_vfx_tracer(g, x0, y0, z0, x1, y1, z1, 0.00f, 0.28f, 0.96f, 0xFF50E8FFu);
+        push_sound(g, is_ambush ? MW_SND_AMBUSH : MW_SND_AIMED);
+    } else {
+        spawn_vfx_tracer(g, x0, y0, z0, x1, y1, z1, 0.00f, 0.24f, 0.78f, bolt_col);
+        push_sound(g, is_ambush ? MW_SND_AMBUSH : MW_SND_SNAP);
+    }
+
+    roll  = (float)(local_rng_next(&g->world.tactical.rng_state) & 0x00FFFFFFu) / (float)0x01000000u;
+    croll = (float)(local_rng_next(&g->world.tactical.rng_state) & 0x00FFFFFFu) / (float)0x01000000u;
+
+    if (mode == MW_ATK_SUPPRESS && eid < MW_MAX_ENTITIES) {
+        g->unit_stance[eid] |= MW_ST_SUPPRESS;
+        g->unit_stance[eid] &= (uint8_t)~MW_ST_AMBUSH;
+    }
+
+    if (roll <= si.hit_chance) {
+        hit = 1;
+        dmg_dealt = si.dmg;
+        if (croll <= si.crit_chance) {
+            is_crit = 1;
+            dmg_dealt = floorf(dmg_dealt * 1.5f + 0.5f);
+        }
+        g->world.hp[eid] -= dmg_dealt;
+        g->unit_flash[eid] = 0.18f;
+        update_entity_tints(g);
+        g->cam_shake = is_crit ? 0.34f : ((mode == MW_ATK_AIMED) ? 0.22f : 0.14f);
+        spawn_vfx_sparks(g, x1, y1, z1, is_crit ? 0xFF40D8FFu : 0xFF6088FFu, is_crit ? 7 : 4);
+        push_sound(g, is_crit ? MW_SND_CRIT : MW_SND_HIT);
+        if (g->world.hp[eid] <= 0.0f) {
+            g->world.hp[eid] = 0.0f;
+            g->world.flags[eid] &= (uint8_t)~(MK_ENT_ALIVE | MK_ENT_ACTIVE);
+            if (g->world.team[eid] == MK_TEAM_ENEMY) g->enemies_killed++;
+            killed = 1;
+        }
+        {
+            char ptxt[20];
+            if (is_ambush) {
+                snprintf(ptxt, sizeof(ptxt), "AMBUSH -%.0f", dmg_dealt);
+                spawn_popup(g, x1, y1, z1 + 2.3f, 0xFFFFC848u, ptxt);
+            } else if (is_crit) {
+                snprintf(ptxt, sizeof(ptxt), "CRIT -%.0f!", dmg_dealt);
+                spawn_popup(g, x1, y1, z1 + 2.3f, 0xFFFFDE66u, ptxt);
+            } else {
+                snprintf(ptxt, sizeof(ptxt), "-%.0f%s", dmg_dealt, (mode == MW_ATK_SUPPRESS) ? " PIN!" : "");
+                spawn_popup(g, x1, y1, z1 + 2.2f, 0xFFFF7A6Cu, ptxt);
+            }
+        }
+    } else {
+        spawn_vfx_sparks(g, x1, y1, z1, 0xFFD0E8F0u, 3);
+        push_sound(g, MW_SND_MISS);
+        spawn_popup(g, x1, y1, z1 + 2.2f,
+                    (mode == MW_ATK_SUPPRESS) ? 0xFFF2BE58u : 0xFFCBD8E2u,
+                    (mode == MW_ATK_SUPPRESS) ? "PINNED!" : (is_ambush ? "AMBUSH MISS" : "MISS"));
+    }
+
+    if (!is_ambush) {
+        g->selected_enemy = UINT32_MAX;
+        g->goal_tx = g->goal_ty = -1;
+        g->show_help = 0;
+    }
+
+    {
+        char b[160];
+        if (killed) {
+            snprintf(b, sizeof(b), "%s%s %s %s (%.0f%s) — DOWN!",
+                     is_ambush ? "AMBUSH! " : "",
+                     unit_name(g, act),
+                     is_crit ? "crits" : "drops",
+                     unit_name(g, eid), dmg_dealt, is_crit ? " CRIT" : "");
+        } else if (hit) {
+            snprintf(b, sizeof(b), "%s%s [%s] hits %s for %.0f%s (%.0f HP left)%s",
+                     is_ambush ? "AMBUSH! " : "",
+                     unit_name(g, act), mw_game_atk_mode_label(mode),
+                     unit_name(g, eid), dmg_dealt, is_crit ? " CRIT" : "",
+                     g->world.hp[eid],
+                     (mode == MW_ATK_SUPPRESS) ? " · PINNED!" : "");
+        } else {
+            snprintf(b, sizeof(b), "%s%s [%s] misses %s%s",
+                     is_ambush ? "AMBUSH! " : "",
+                     unit_name(g, act), mw_game_atk_mode_label(mode),
+                     unit_name(g, eid),
+                     (mode == MW_ATK_SUPPRESS) ? " — target PINNED!" : " (sparks off stone)");
+        }
+        set_log(g, b);
+    }
+    check_end_conditions(g);
+    return killed ? 2 : (hit ? 1 : -1);
 }
 
 static int perform_move(MwGame *g, uint32_t act, int32_t tx, int32_t ty) {
     if (mk_tactical_move(&g->world, act, tx, ty)) {
+        int cov = eval_tile_cover_tier(&g->world, tx, ty);
         g->show_help = 0;
         g->goal_tx = g->goal_ty = -1;
+        g->unit_stance[act] &= (uint8_t)~MW_ST_BRACE;
         if (g->cursor_active) {
             g->cursor_tx = tx;
             g->cursor_ty = ty;
         }
+        push_sound(g, MW_SND_MOVE);
         if (mw_game_is_extraction_tile(tx, ty) && act == g->oran_id) {
+            spawn_popup(g, g->world.px[act], g->world.py[act], g->world.pz[act] + 2.3f, 0xFF60F8A8u, "SKIFF PAD!");
             set_log(g, "Oran reaches the extraction skiff pad!");
+        } else if (cov == 2) {
+            spawn_popup(g, g->world.px[act], g->world.py[act], g->world.pz[act] + 2.2f, 0xFF70D8FFu, "HIGH COV");
+            set_log(g, "Moved into HIGH COVER (+def vs attacks from cover side).");
+        } else if (cov == 1) {
+            spawn_popup(g, g->world.px[act], g->world.py[act], g->world.pz[act] + 2.2f, 0xFF90D8F8u, "LOW COV");
+            set_log(g, "Moved into LOW COVER (use BRACE for extra protection).");
         } else {
             set_log(g, mw_game_is_basin_tile(tx, ty)
                            ? "Wading through flooded salt water (2x AP cost)."
-                           : "Repositioned.");
+                           : "Repositioned in the open.");
         }
         check_end_conditions(g);
         return 1;
@@ -683,19 +1058,21 @@ static int perform_move(MwGame *g, uint32_t act, int32_t tx, int32_t ty) {
 }
 
 static void preview_enemy_shot(MwGame *g, uint32_t act, uint32_t eid, const char *verb) {
-    MK_ShotPreview pv;
-    memset(&pv, 0, sizeof(pv));
+    MwShotInfo si;
+    memset(&si, 0, sizeof(si));
     g->selected_enemy = eid;
     g->goal_tx = g->goal_ty = -1;
-    if (mk_calc_shot_preview(&g->world, act, eid, &pv)) {
-        char b[128];
-        snprintf(b, sizeof(b), "%s: %.0f%% hit · %.0f dmg · %s%s",
-                 verb, pv.hit_chance * 100.0f, pv.expected_dmg,
-                 pv.flanked ? "FLANK" : (pv.cover_tier == 2 ? "HIGH COV" : (pv.cover_tier == 1 ? "LOW COV" : "OPEN")),
-                 pv.high_ground > 0 ? " +HG" : (pv.high_ground < 0 ? " -HG" : ""));
+    if (mw_game_calc_shot(g, act, eid, g->atk_mode, &si)) {
+        char b[160];
+        snprintf(b, sizeof(b), "%s [%s %.0fAP]: %.0f%% hit · %.0f dmg · %.0f%% crit · %s%s%s",
+                 verb, mw_game_atk_mode_label(g->atk_mode), si.ap_cost,
+                 si.hit_chance * 100.0f, si.dmg, si.crit_chance * 100.0f,
+                 si.flanked ? "FLANK" : (si.cover_tier == 2 ? "HIGH COV" : (si.cover_tier == 1 ? "LOW COV" : "OPEN")),
+                 si.target_braced ? "+BRACE" : "",
+                 si.attacker_pinned ? " [PINNED]" : "");
         set_log(g, b);
     } else {
-        set_log(g, !pv.has_los ? "No line of sight." : "Target out of range.");
+        set_log(g, !si.has_los ? "No line of sight." : "Target out of range.");
     }
 }
 
@@ -711,7 +1088,7 @@ static void preview_cursor_tile(MwGame *g) {
     g->selected_enemy = UINT32_MAX;
     if (g->cursor_tx == (int32_t)g->world.px[act] && g->cursor_ty == (int32_t)g->world.py[act]) {
         g->goal_tx = g->goal_ty = -1;
-        set_log(g, "D-Pad aim · A move/fire · RB target · X Shift · Y End Turn");
+        set_log(g, "D-Pad aim · A move/fire · LB mode · RB target · X ambush · B brace · Y end");
         return;
     }
     {
@@ -720,11 +1097,13 @@ static void preview_cursor_tile(MwGame *g) {
         uint32_t steps = mk_find_path(&g->world, (int32_t)g->world.px[act], (int32_t)g->world.py[act],
                                       g->cursor_tx, g->cursor_ty, path_xy, 64u, &cost);
         if (steps > 0u) {
-            char b[128];
+            int cov = eval_tile_cover_tier(&g->world, g->cursor_tx, g->cursor_ty);
+            char b[160];
             g->goal_tx = g->cursor_tx;
             g->goal_ty = g->cursor_ty;
-            snprintf(b, sizeof(b), "[A] Move: %ut (%.1f AP)%s%s",
+            snprintf(b, sizeof(b), "[A] Move: %ut (%.1f AP)%s%s%s",
                      steps, cost,
+                     (cov == 2) ? " · HIGH COV" : ((cov == 1) ? " · LOW COV" : ""),
                      cost <= g->world.cold[act].ap + 1e-4f ? "" : " [LOW AP]",
                      mw_game_is_extraction_tile(g->cursor_tx, g->cursor_ty) ? " · SKIFF PAD" : "");
             set_log(g, b);
@@ -745,7 +1124,7 @@ static void pan_cam_to_tile(MwGame *g, int32_t tx, int32_t ty) {
 void mw_game_cursor_move(MwGame *g, int32_t sx, int32_t sy) {
     int32_t dx = 0, dy = 0;
     float vx, vy;
-    if (!g || g->phase != MW_PHASE_COMBAT || (sx == 0 && sy == 0)) return;
+    if (!g || g->phase != MW_PHASE_COMBAT || mw_game_is_animating(g) || (sx == 0 && sy == 0)) return;
     if (!g->cursor_active) {
         uint32_t act = mk_tactical_active_unit(&g->world);
         g->cursor_active = 1;
@@ -754,7 +1133,6 @@ void mw_game_cursor_move(MwGame *g, int32_t sx, int32_t sy) {
             g->cursor_ty = (int32_t)g->world.py[act];
         }
     }
-    /* Camera-relative cardinal step snapped to dominant horizontal/vertical world axis */
     vx = (float)sx * g->world.cam.right[0] + (float)sy * g->world.cam.forward[0];
     vy = (float)sx * g->world.cam.right[1] + (float)sy * g->world.cam.forward[1];
     if (fabsf(vx) >= fabsf(vy)) dx = (vx >= 0.0f) ? 1 : -1;
@@ -788,6 +1166,7 @@ int mw_game_cursor_confirm(MwGame *g) {
         mw_game_reset(g, g->rng_seed);
         return 1;
     }
+    if (mw_game_is_animating(g)) return 0;
     act = mk_tactical_active_unit(&g->world);
     if (act == UINT32_MAX || g->world.team[act] != MK_TEAM_SQUAD) return 0;
     if (!g->cursor_active) {
@@ -796,10 +1175,10 @@ int mw_game_cursor_confirm(MwGame *g) {
     }
     eid = find_enemy_near(&g->world, (float)g->cursor_tx + 0.5f, (float)g->cursor_ty + 0.5f, 0.72f);
     if (eid != UINT32_MAX) {
-        return perform_attack(g, act, eid);
+        return perform_attack_mode(g, act, eid, g->atk_mode, 0);
     }
     if (g->cursor_tx == (int32_t)g->world.px[act] && g->cursor_ty == (int32_t)g->world.py[act]) {
-        set_log(g, "Move cursor with D-Pad, RB cycles enemies, Y ends turn.");
+        set_log(g, "Move cursor with D-Pad, RB cycles enemies, LB attack mode, Y ends turn.");
         return 0;
     }
     return perform_move(g, act, g->cursor_tx, g->cursor_ty);
@@ -807,7 +1186,7 @@ int mw_game_cursor_confirm(MwGame *g) {
 
 void mw_game_cursor_focus_unit(MwGame *g) {
     uint32_t act;
-    if (!g || g->phase != MW_PHASE_COMBAT) return;
+    if (!g || g->phase != MW_PHASE_COMBAT || mw_game_is_animating(g)) return;
     act = mk_tactical_active_unit(&g->world);
     if (act == UINT32_MAX) return;
     g->cursor_active  = 1;
@@ -816,11 +1195,19 @@ void mw_game_cursor_focus_unit(MwGame *g) {
     g->selected_enemy = UINT32_MAX;
     g->goal_tx = g->goal_ty = -1;
     pan_cam_to_tile(g, g->cursor_tx, g->cursor_ty);
-    set_log(g, "D-Pad aim · A move/fire · RB target · X Shift · Y End Turn");
+    set_log(g, "D-Pad aim · A move/fire · LB mode · RB target · X ambush · B brace · Y end");
 }
 
 void mw_game_cursor_cancel(MwGame *g) {
-    if (!g || g->phase != MW_PHASE_COMBAT) return;
+    uint32_t act;
+    if (!g || g->phase != MW_PHASE_COMBAT || mw_game_is_animating(g)) return;
+    act = mk_tactical_active_unit(&g->world);
+    if (act != UINT32_MAX && g->cursor_active &&
+        g->cursor_tx == (int32_t)g->world.px[act] &&
+        g->cursor_ty == (int32_t)g->world.py[act]) {
+        (void)mw_game_activate_brace(g);
+        return;
+    }
     mw_game_cursor_focus_unit(g);
 }
 
@@ -828,7 +1215,7 @@ void mw_game_cursor_next_enemy(MwGame *g) {
     uint32_t enemies[MW_MAX_ENTITIES];
     uint32_t n = 0u, pick;
     uint32_t act;
-    if (!g || g->phase != MW_PHASE_COMBAT) return;
+    if (!g || g->phase != MW_PHASE_COMBAT || mw_game_is_animating(g)) return;
     act = mk_tactical_active_unit(&g->world);
     if (act == UINT32_MAX) return;
     for (uint32_t i = 0u; i < g->world.entity_count && n < MW_MAX_ENTITIES; ++i) {
@@ -843,12 +1230,13 @@ void mw_game_cursor_next_enemy(MwGame *g) {
     g->cursor_ty = (int32_t)g->world.py[pick];
     preview_enemy_shot(g, act, pick, "[A] Fire");
     pan_cam_to_tile(g, g->cursor_tx, g->cursor_ty);
+    push_sound(g, MW_SND_UI_TICK);
 }
 
 int mw_game_tap_world(MwGame *g, float nx, float ny) {
     float wp[3];
     uint32_t act, eid;
-    if (!g || g->phase != MW_PHASE_COMBAT) return 0;
+    if (!g || g->phase != MW_PHASE_COMBAT || mw_game_is_animating(g)) return 0;
     g->cursor_active = 0;
     act = mk_tactical_active_unit(&g->world);
     if (act == UINT32_MAX || g->world.team[act] != MK_TEAM_SQUAD) return 0;
@@ -857,9 +1245,10 @@ int mw_game_tap_world(MwGame *g, float nx, float ny) {
     eid = find_enemy_near(&g->world, wp[0], wp[1], 1.15f);
     if (eid != UINT32_MAX) {
         if (g->selected_enemy == eid) {
-            return perform_attack(g, act, eid);
+            return perform_attack_mode(g, act, eid, g->atk_mode, 0);
         }
         preview_enemy_shot(g, act, eid, "Tap again to fire");
+        push_sound(g, MW_SND_UI_TICK);
         return 1;
     }
 
@@ -877,14 +1266,17 @@ int mw_game_tap_world(MwGame *g, float nx, float ny) {
             uint32_t steps = mk_find_path(&g->world, (int32_t)g->world.px[act], (int32_t)g->world.py[act],
                                           tx, ty, path_xy, 64u, &cost);
             if (steps > 0u) {
-                char b[128];
+                int cov = eval_tile_cover_tier(&g->world, tx, ty);
+                char b[160];
                 g->goal_tx = tx;
                 g->goal_ty = ty;
-                snprintf(b, sizeof(b), "Tap again to move: %ut (%.1f AP)%s%s",
+                snprintf(b, sizeof(b), "Tap again to move: %ut (%.1f AP)%s%s%s",
                          steps, cost,
+                         (cov == 2) ? " · HIGH COV" : ((cov == 1) ? " · LOW COV" : ""),
                          cost <= g->world.cold[act].ap + 1e-4f ? "" : " [LOW AP]",
                          mw_game_is_extraction_tile(tx, ty) ? " · SKIFF PAD" : "");
                 set_log(g, b);
+                push_sound(g, MW_SND_UI_TICK);
                 return 1;
             }
         }
@@ -892,9 +1284,97 @@ int mw_game_tap_world(MwGame *g, float nx, float ny) {
     return 0;
 }
 
+int mw_game_activate_ambush(MwGame *g) {
+    uint32_t act;
+    if (!g || g->phase != MW_PHASE_COMBAT || mw_game_is_animating(g)) return 0;
+    act = mk_tactical_active_unit(&g->world);
+    if (act == UINT32_MAX || g->world.team[act] != MK_TEAM_SQUAD) return 0;
+    if (g->unit_stance[act] & MW_ST_AMBUSH) {
+        set_log(g, "Ambush already set — fires automatically when an enemy moves into range!");
+        return 0;
+    }
+    if (g->world.cold[act].ap < MW_AMBUSH_AP_COST) {
+        set_log(g, "Need 3.0 AP to set Ambush.");
+        return 0;
+    }
+    g->world.cold[act].ap -= MW_AMBUSH_AP_COST;
+    g->unit_stance[act] |= MW_ST_AMBUSH;
+    g->unit_stance[act] &= (uint8_t)~MW_ST_BRACE;
+    g->show_help = 0;
+    push_sound(g, MW_SND_AMBUSH);
+    spawn_popup(g, g->world.px[act], g->world.py[act], g->world.pz[act] + 2.3f, 0xFFFFC848u, "AMBUSH SET");
+    set_log(g, "AMBUSH ARMED (-3 AP): auto-fires reaction shot when an enemy moves into sight!");
+    return 1;
+}
+
+int mw_game_activate_brace(MwGame *g) {
+    uint32_t act;
+    int cov;
+    if (!g || g->phase != MW_PHASE_COMBAT || mw_game_is_animating(g)) return 0;
+    act = mk_tactical_active_unit(&g->world);
+    if (act == UINT32_MAX || g->world.team[act] != MK_TEAM_SQUAD) return 0;
+    if (g->unit_stance[act] & MW_ST_BRACE) {
+        set_log(g, "Already braced in cover.");
+        return 0;
+    }
+    if (g->world.cold[act].ap < MW_BRACE_AP_COST) {
+        set_log(g, "Need 2.0 AP to Brace.");
+        return 0;
+    }
+    g->world.cold[act].ap -= MW_BRACE_AP_COST;
+    g->unit_stance[act] |= MW_ST_BRACE;
+    g->unit_stance[act] &= (uint8_t)~MW_ST_AMBUSH;
+    cov = eval_tile_cover_tier(&g->world, (int32_t)g->world.px[act], (int32_t)g->world.py[act]);
+    g->show_help = 0;
+    push_sound(g, MW_SND_BRACE);
+    spawn_popup(g, g->world.px[act], g->world.py[act], g->world.pz[act] + 2.3f, 0xFF70D8FFu,
+                cov > 0 ? "COVER +35%" : "BRACED +25%");
+    set_log(g, cov > 0 ? "BRACE (-2 AP): hunkered in cover (-35% enemy hit, immune to crits)."
+                       : "BRACE (-2 AP): defensive stance (-25% enemy hit, immune to crits).");
+    return 1;
+}
+
+int mw_game_activate_med(MwGame *g) {
+    uint32_t act, tgt;
+    if (!g || g->phase != MW_PHASE_COMBAT || mw_game_is_animating(g)) return 0;
+    act = mk_tactical_active_unit(&g->world);
+    if (act == UINT32_MAX || g->maren_id == UINT32_MAX ||
+        !(g->world.flags[g->maren_id] & MK_ENT_ALIVE)) {
+        return 0;
+    }
+    if (g->world.cold[act].ap < MW_MED_AP_COST) {
+        set_log(g, "Need 3.0 AP for Med-Patch.");
+        return 0;
+    }
+    tgt = g->oran_id;
+    if (act == g->maren_id && g->oran_id != UINT32_MAX) {
+        float dx = g->world.px[g->maren_id] - g->world.px[g->oran_id];
+        float dy = g->world.py[g->maren_id] - g->world.py[g->oran_id];
+        if (dx * dx + dy * dy > 4.5f * 4.5f) tgt = g->maren_id;
+    } else if (act == g->oran_id) {
+        float dx = g->world.px[g->maren_id] - g->world.px[g->oran_id];
+        float dy = g->world.py[g->maren_id] - g->world.py[g->oran_id];
+        if (dx * dx + dy * dy > 4.5f * 4.5f) {
+            set_log(g, "Move closer to Maren (<=4.5 tiles) to apply Med-Patch.");
+            return 0;
+        }
+    }
+    if (tgt == UINT32_MAX || g->world.hp[tgt] >= g->world.cold[tgt].max_hp - 0.01f) {
+        set_log(g, "Already at full HP.");
+        return 0;
+    }
+    g->world.cold[act].ap -= MW_MED_AP_COST;
+    g->world.hp[tgt] = fminf(g->world.cold[tgt].max_hp, g->world.hp[tgt] + 10.0f);
+    spawn_vfx_ring(g, g->world.px[tgt], g->world.py[tgt], g->world.pz[tgt], 0xFF70F8A8u);
+    push_sound(g, MW_SND_HEAL);
+    spawn_popup(g, g->world.px[tgt], g->world.py[tgt], g->world.pz[tgt] + 2.3f, 0xFF66FFA8u, "+10 HP");
+    set_log(g, "Med-Patch applied (+10 HP)!");
+    return 1;
+}
+
 int mw_game_activate_shift(MwGame *g) {
     uint32_t act;
-    if (!g || g->phase != MW_PHASE_COMBAT) return 0;
+    if (!g || g->phase != MW_PHASE_COMBAT || mw_game_is_animating(g)) return 0;
     act = mk_tactical_active_unit(&g->world);
     if (act != g->oran_id) {
         set_log(g, "Only Oran can reshape his face.");
@@ -920,6 +1400,9 @@ int mw_game_activate_shift(MwGame *g) {
     g->world.hp[act]      -= MW_SHIFT_HP_COST;
     g->shift_charges--;
     g->disguised_turns = 1u;
+    spawn_vfx_ring(g, g->world.px[act], g->world.py[act], g->world.pz[act], 0xFFF8D860u);
+    push_sound(g, MW_SND_SHIFT);
+    spawn_popup(g, g->world.px[act], g->world.py[act], g->world.pz[act] + 2.3f, 0xFFF8DC68u, "MASKED -6HP");
     update_entity_tints(g);
     set_log(g, "SHIFT (-6 HP strain, -3 AP): distant guards hesitate; close scanners & Kess still spot you!");
     return 1;
@@ -935,6 +1418,7 @@ static void tick_bribe_reinforcement(MwGame *g) {
             g->world.tactical.order_ids[g->world.tactical.order_count++] = rid;
         }
         update_entity_tints(g);
+        push_sound(g, MW_SND_TIDE);
         set_log(g, "ALERT! Kess's bribe ping brought a Concord backup trooper to the ramp!");
     }
 }
@@ -950,6 +1434,9 @@ static void tick_maren_heal(MwGame *g) {
         float nhp = g->world.hp[g->oran_id] + 5.0f;
         if (nhp > g->world.cold[g->oran_id].max_hp) nhp = g->world.cold[g->oran_id].max_hp;
         g->world.hp[g->oran_id] = nhp;
+        spawn_vfx_ring(g, g->world.px[g->oran_id], g->world.py[g->oran_id], g->world.pz[g->oran_id], 0xFF70F8A8u);
+        push_sound(g, MW_SND_HEAL);
+        spawn_popup(g, g->world.px[g->oran_id], g->world.py[g->oran_id], g->world.pz[g->oran_id] + 2.3f, 0xFF66FFA8u, "+5 HP");
         set_log(g, "Maren patches Oran's wounds (+5 HP).");
     }
 }
@@ -961,12 +1448,14 @@ static void tick_rising_tide(MwGame *g) {
     g->last_surge_round = rnd;
     if (g->tide_level < 3u) g->tide_level++;
     update_water_colors(g);
+    push_sound(g, MW_SND_TIDE);
     for (uint32_t i = 0u; i < g->world.entity_count; ++i) {
         if (!(g->world.flags[i] & MK_ENT_ALIVE)) continue;
         if (g->world.team[i] != MK_TEAM_SQUAD && g->world.team[i] != MK_TEAM_ENEMY) continue;
         if (mw_game_is_basin_tile((int32_t)g->world.px[i], (int32_t)g->world.py[i])) {
             g->world.hp[i] -= 4.0f;
             surge_hits++;
+            spawn_popup(g, g->world.px[i], g->world.py[i], g->world.pz[i] + 2.2f, 0xFF56C8FFu, "TIDE -4");
             if (g->world.hp[i] <= 0.0f) {
                 g->world.hp[i] = 0.0f;
                 g->world.flags[i] &= (uint8_t)~(MK_ENT_ALIVE | MK_ENT_ACTIVE);
@@ -985,89 +1474,501 @@ static int enemy_sees_through_disguise(const MwGame *g, uint32_t enemy_id) {
     if (g->oran_id == UINT32_MAX || !(g->world.flags[g->oran_id] & MK_ENT_ALIVE)) return 0;
     dx = g->world.px[enemy_id] - g->world.px[g->oran_id];
     dy = g->world.py[enemy_id] - g->world.py[g->oran_id];
-    /* Warden Kess knows your face up to 7 tiles; regular guards spot you within 4.5 tiles. */
     scan_r = (enemy_id == g->kess_id) ? 7.0f : 4.5f;
     return (dx * dx + dy * dy <= scan_r * scan_r) ? 1 : 0;
 }
 
-int mw_game_end_turn(MwGame *g) {
-    uint32_t guard = 0u, ai_acts = 0u, fooled = 0u;
-    uint32_t prev_round = g ? g->world.tactical.round_index : 0u;
-    int pierced = 0;
-    if (!g || g->phase != MW_PHASE_COMBAT) return 0;
-    check_end_conditions(g);
-    if (g->phase != MW_PHASE_COMBAT) return 1;
-    g->selected_enemy = UINT32_MAX;
-    g->goal_tx = g->goal_ty = -1;
-    g->turns_taken++;
+static void ai_q_push(MwGame *g, uint8_t op, uint32_t uid, uint32_t tid, int32_t tx, int32_t ty, float delay) {
+    uint32_t next = (g->ai_q_tail + 1u) % MW_MAX_AI_Q;
+    if (next == g->ai_q_head) return;
+    g->ai_q[g->ai_q_tail].op = op;
+    g->ai_q[g->ai_q_tail].unit_id = uid;
+    g->ai_q[g->ai_q_tail].target_id = tid;
+    g->ai_q[g->ai_q_tail].tx = tx;
+    g->ai_q[g->ai_q_tail].ty = ty;
+    g->ai_q[g->ai_q_tail].delay = delay;
+    g->ai_q_tail = next;
+}
 
-    if (!mk_tactical_end_turn(&g->world)) {
-        check_end_conditions(g);
-        return 0;
+static void trigger_player_ambushes(MwGame *g, uint32_t moving_enemy) {
+    if (moving_enemy >= g->world.entity_count || !(g->world.flags[moving_enemy] & MK_ENT_ALIVE)) return;
+    for (uint32_t i = 0u; i < g->world.entity_count; ++i) {
+        MwShotInfo si;
+        if (!(g->world.flags[i] & MK_ENT_ALIVE) || g->world.team[i] != MK_TEAM_SQUAD) continue;
+        if (!(g->unit_stance[i] & MW_ST_AMBUSH)) continue;
+        if (!mw_game_calc_shot(g, i, moving_enemy, MW_ATK_SNAP, &si)) continue;
+        g->unit_stance[i] &= (uint8_t)~MW_ST_AMBUSH;
+        pan_cam_to_tile(g, (int32_t)g->world.px[moving_enemy], (int32_t)g->world.py[moving_enemy]);
+        (void)perform_attack_mode(g, i, moving_enemy, MW_ATK_SNAP, 1);
+        g->ai_timer = 0.36f;
+        if (!(g->world.flags[moving_enemy] & MK_ENT_ALIVE)) {
+            /* Enemy killed mid-stride! Flush remaining movement/fire ops for this enemy */
+            while (g->ai_q_head != g->ai_q_tail &&
+                   g->ai_q[g->ai_q_head].unit_id == moving_enemy &&
+                   g->ai_q[g->ai_q_head].op != MW_AI_END_ENEMY) {
+                g->ai_q_head = (g->ai_q_head + 1u) % MW_MAX_AI_Q;
+            }
+            return;
+        }
+    }
+}
+
+static void enqueue_enemy_turn(MwGame *g, uint32_t act) {
+    MK_World *w = &g->world;
+    uint32_t best_tgt = UINT32_MAX;
+    uint32_t nearest_sq = UINT32_MAX;
+    float best_score = -1.0f, nearest_d2 = 1e30f;
+    int ignore_oran = 0;
+
+    if (act == UINT32_MAX || !(w->flags[act] & MK_ENT_ALIVE) || w->team[act] != MK_TEAM_ENEMY) {
+        ai_q_push(g, MW_AI_END_ENEMY, act, UINT32_MAX, 0, 0, 0.05f);
+        return;
     }
 
-    while (g->phase == MW_PHASE_COMBAT && g->world.tactical.winner_team == 0u &&
-           guard++ < MK_MAX_TACTICAL_UNITS) {
-        uint32_t act = mk_tactical_active_unit(&g->world);
-        if (act == UINT32_MAX || g->world.team[act] == MK_TEAM_SQUAD) break;
-        if (g->world.team[act] == MK_TEAM_ENEMY) {
-            if (g->disguised_turns > 0u && g->oran_id != UINT32_MAX) {
-                if (enemy_sees_through_disguise(g, act)) {
-                    g->disguised_turns = 0u;
-                    pierced = 1;
-                    update_entity_tints(g);
-                    ai_acts += (uint32_t)mk_tactical_step_enemy_ai(&g->world, act);
-                } else {
-                    int ally_alive = ((g->tarek_id != UINT32_MAX && (g->world.flags[g->tarek_id] & MK_ENT_ALIVE)) ||
-                                      (g->maren_id != UINT32_MAX && (g->world.flags[g->maren_id] & MK_ENT_ALIVE)));
-                    if (ally_alive) {
-                        uint8_t saved_team = g->world.team[g->oran_id];
-                        g->world.team[g->oran_id] = MK_TEAM_NEUTRAL;
-                        ai_acts += (uint32_t)mk_tactical_step_enemy_ai(&g->world, act);
-                        g->world.team[g->oran_id] = saved_team;
-                    } else {
-                        fooled++;
-                    }
+    if (act < MW_MAX_ENTITIES && (g->unit_stance[act] & MW_ST_SUPPRESS)) {
+        w->cold[act].ap = fmaxf(0.0f, w->cold[act].ap - 3.0f);
+    }
+
+    if (g->disguised_turns > 0u && g->oran_id != UINT32_MAX) {
+        if (enemy_sees_through_disguise(g, act)) {
+            g->disguised_turns = 0u;
+            g->ai_pierced = 1;
+            update_entity_tints(g);
+            spawn_popup(g, w->px[g->oran_id], w->py[g->oran_id], w->pz[g->oran_id] + 2.4f, 0xFFFF5060u, "SPOTTED!");
+        } else {
+            int ally_alive = ((g->tarek_id != UINT32_MAX && (w->flags[g->tarek_id] & MK_ENT_ALIVE)) ||
+                              (g->maren_id != UINT32_MAX && (w->flags[g->maren_id] & MK_ENT_ALIVE)));
+            if (!ally_alive) {
+                g->ai_fooled_count++;
+                ai_q_push(g, MW_AI_END_ENEMY, act, UINT32_MAX, 0, 0, 0.16f);
+                return;
+            }
+            ignore_oran = 1;
+        }
+    }
+
+    for (uint32_t i = 0u; i < w->entity_count; ++i) {
+        MwShotInfo si;
+        float dx, dy, d2;
+        if (!(w->flags[i] & MK_ENT_ALIVE) || w->team[i] != MK_TEAM_SQUAD) continue;
+        if (ignore_oran && i == g->oran_id) continue;
+        dx = w->px[i] - w->px[act];
+        dy = w->py[i] - w->py[act];
+        d2 = dx * dx + dy * dy;
+        if (d2 < nearest_d2) { nearest_d2 = d2; nearest_sq = i; }
+        if (mw_game_calc_shot(g, act, i, MW_ATK_SNAP, &si) && w->cold[act].ap >= 3.0f) {
+            float sc = si.hit_chance * si.dmg;
+            if (sc > best_score) { best_score = sc; best_tgt = i; }
+        }
+    }
+
+    pan_cam_to_tile(g, (int32_t)w->px[act], (int32_t)w->py[act]);
+    if (best_tgt != UINT32_MAX) {
+        ai_q_push(g, MW_AI_FIRE, act, best_tgt, 0, 0, 0.34f);
+        ai_q_push(g, MW_AI_END_ENEMY, act, UINT32_MAX, 0, 0, 0.18f);
+        return;
+    }
+
+    if (nearest_sq != UINT32_MAX && w->cold[act].ap >= 1.0f) {
+        int32_t ux = (int32_t)w->px[act], uy = (int32_t)w->py[act];
+        int32_t tx = (int32_t)w->px[nearest_sq], ty = (int32_t)w->py[nearest_sq];
+        int32_t best_x = ux, best_y = uy;
+        float best_sc = -1e9f;
+        float cur_dist = sqrtf(nearest_d2);
+        int32_t max_r = (int32_t)fminf(w->cold[act].ap, 5.0f);
+
+        for (int32_t dy = -max_r; dy <= max_r; ++dy) {
+            for (int32_t dx = -max_r; dx <= max_r; ++dx) {
+                int32_t cx = ux + dx, cy = uy + dy;
+                float cost = 0.0f, nd, tsc;
+                int occ = 0, cov;
+                if (cx == ux && cy == uy) continue;
+                if (!(mk_get_tile(w, cx, cy) & MK_TILE_WALKABLE) ||
+                    (mk_get_tile(w, cx, cy) & (MK_TILE_LOW_COVER | MK_TILE_HIGH_COVER))) continue;
+                for (uint32_t k = 0u; k < w->entity_count; ++k) {
+                    if (k != act && (w->flags[k] & MK_ENT_ALIVE) &&
+                        (int32_t)w->px[k] == cx && (int32_t)w->py[k] == cy) { occ = 1; break; }
                 }
-            } else {
-                ai_acts += (uint32_t)mk_tactical_step_enemy_ai(&g->world, act);
+                if (occ) continue;
+                if (mk_find_path(w, ux, uy, cx, cy, NULL, w->map_tiles, &cost) == 0u) continue;
+                if (cost > w->cold[act].ap + 1e-4f) continue;
+
+                nd = sqrtf((float)((tx - cx) * (tx - cx) + (ty - cy) * (ty - cy)));
+                tsc = (cur_dist - nd) * 2.0f;
+                cov = eval_tile_cover_tier(w, cx, cy);
+                if (cov == 2) tsc += 3.0f;
+                else if (cov == 1) tsc += 2.0f;
+                if (mk_has_los_3d(w, (float)cx + 0.5f, (float)cy + 0.5f, mk_get_tile_height(w, cx, cy),
+                                  w->px[nearest_sq], w->py[nearest_sq], w->pz[nearest_sq]) &&
+                    nd <= w->cold[act].weapon_range && (w->cold[act].ap - cost) >= 3.0f) {
+                    tsc += 8.0f;
+                }
+                if (tsc > best_sc) { best_sc = tsc; best_x = cx; best_y = cy; }
             }
         }
-        if (!mk_tactical_end_turn(&g->world)) break;
+        if (best_x != ux || best_y != uy) {
+            int32_t path_xy[64];
+            float cost = 0.0f;
+            uint32_t steps = mk_find_path(w, ux, uy, best_x, best_y, path_xy, 32u, &cost);
+            for (uint32_t s = 0u; s < steps && s < 6u; ++s) {
+                ai_q_push(g, MW_AI_MOVE_TILE, act, UINT32_MAX, path_xy[s * 2u], path_xy[s * 2u + 1u], 0.14f);
+            }
+            if ((w->cold[act].ap - cost) >= 3.0f) {
+                ai_q_push(g, MW_AI_FIRE, act, nearest_sq, 0, 0, 0.30f);
+            }
+        }
     }
+    ai_q_push(g, MW_AI_END_ENEMY, act, UINT32_MAX, 0, 0, 0.16f);
+}
 
+static void finish_ai_turn_sequence(MwGame *g) {
+    g->ai_turn_running = 0;
     if (g->disguised_turns > 0u) {
         g->disguised_turns--;
         if (g->disguised_turns == 0u) update_entity_tints(g);
     }
-
-    if (g->world.tactical.round_index > prev_round) {
+    if (g->world.tactical.round_index > g->ai_prev_round) {
         tick_maren_heal(g);
         tick_bribe_reinforcement(g);
+        g->save_dirty = 1;
     }
     tick_rising_tide(g);
     check_end_conditions(g);
 
     if (g->phase == MW_PHASE_COMBAT) {
-        if (pierced) {
+        uint32_t na = mk_tactical_active_unit(&g->world);
+        if (na < MW_MAX_ENTITIES) {
+            g->unit_stance[na] &= (uint8_t)~(MW_ST_BRACE | MW_ST_AMBUSH);
+            if (g->unit_stance[na] & MW_ST_SUPPRESS) {
+                g->world.cold[na].ap = fmaxf(0.0f, g->world.cold[na].ap - 3.0f);
+                spawn_popup(g, g->world.px[na], g->world.py[na], g->world.pz[na] + 2.3f, 0xFFF2BE58u, "PINNED -3AP");
+            }
+        }
+        if (g->ai_pierced) {
             set_log(g, "Scanner pierced your stolen face! Guards open fire.");
-        } else if (fooled > 0u && ai_acts == 0u) {
+        } else if (g->ai_fooled_count > 0u && g->ai_acts_count == 0u) {
             set_log(g, "Guards fooled by your borrowed face — move fast!");
-        } else if (ai_acts > 0u && g->last_surge_round != g->world.tactical.round_index) {
+        } else if (g->ai_acts_count > 0u && g->last_surge_round != g->world.tactical.round_index) {
             char b[96];
-            snprintf(b, sizeof(b), "Round %u · Enemy made %u move%s.",
-                     g->world.tactical.round_index, ai_acts, ai_acts == 1u ? "" : "s");
+            snprintf(b, sizeof(b), "Round %u · Enemy made %u action%s.",
+                     g->world.tactical.round_index, g->ai_acts_count, g->ai_acts_count == 1u ? "" : "s");
             set_log(g, b);
         }
-        if (g->cursor_active) {
-            uint32_t na = mk_tactical_active_unit(&g->world);
-            if (na != UINT32_MAX) {
-                g->cursor_tx = (int32_t)g->world.px[na];
-                g->cursor_ty = (int32_t)g->world.py[na];
-            }
+        if (g->cursor_active && na != UINT32_MAX) {
+            g->cursor_tx = (int32_t)g->world.px[na];
+            g->cursor_ty = (int32_t)g->world.py[na];
         }
         set_cam_follow_active(g);
     }
+}
+
+static void tick_ai_queue(MwGame *g, float dt) {
+    if (!g->ai_turn_running || g->phase != MW_PHASE_COMBAT) return;
+    if (g->ai_timer > 0.0f) {
+        g->ai_timer -= dt;
+        if (g->ai_timer > 0.0f) return;
+    }
+    if (g->ai_q_head == g->ai_q_tail) {
+        uint32_t act = mk_tactical_active_unit(&g->world);
+        if (act != UINT32_MAX && g->world.team[act] == MK_TEAM_ENEMY) {
+            enqueue_enemy_turn(g, act);
+        } else {
+            finish_ai_turn_sequence(g);
+        }
+        return;
+    }
+    {
+        MwAiStep st = g->ai_q[g->ai_q_head];
+        g->ai_q_head = (g->ai_q_head + 1u) % MW_MAX_AI_Q;
+        if (st.op == MW_AI_MOVE_TILE) {
+            if (st.unit_id < g->world.entity_count && (g->world.flags[st.unit_id] & MK_ENT_ALIVE)) {
+                if (mk_tactical_move(&g->world, st.unit_id, st.tx, st.ty)) {
+                    g->ai_acts_count++;
+                    push_sound(g, MW_SND_MOVE);
+                    pan_cam_to_tile(g, st.tx, st.ty);
+                    trigger_player_ambushes(g, st.unit_id);
+                }
+            }
+            if (g->ai_timer <= 0.0f) g->ai_timer = st.delay;
+        } else if (st.op == MW_AI_FIRE) {
+            if (st.unit_id < g->world.entity_count && (g->world.flags[st.unit_id] & MK_ENT_ALIVE) &&
+                st.target_id < g->world.entity_count && (g->world.flags[st.target_id] & MK_ENT_ALIVE)) {
+                MwAttackMode em = (st.unit_id == g->kess_id && g->world.cold[st.unit_id].ap >= 5.0f)
+                                ? MW_ATK_AIMED : MW_ATK_SNAP;
+                if (perform_attack_mode(g, st.unit_id, st.target_id, em, 0) != 0) {
+                    g->ai_acts_count++;
+                }
+            }
+            g->ai_timer = st.delay;
+        } else if (st.op == MW_AI_END_ENEMY) {
+            if (st.unit_id < MW_MAX_ENTITIES) {
+                g->unit_stance[st.unit_id] &= (uint8_t)~MW_ST_SUPPRESS;
+            }
+            check_end_conditions(g);
+            if (g->phase != MW_PHASE_COMBAT) {
+                g->ai_q_head = g->ai_q_tail = 0u;
+                g->ai_turn_running = 0;
+                return;
+            }
+            if (!mk_tactical_end_turn(&g->world)) {
+                finish_ai_turn_sequence(g);
+                return;
+            }
+            {
+                uint32_t na = mk_tactical_active_unit(&g->world);
+                if (na != UINT32_MAX && g->world.team[na] == MK_TEAM_ENEMY) {
+                    enqueue_enemy_turn(g, na);
+                } else {
+                    finish_ai_turn_sequence(g);
+                }
+            }
+            g->ai_timer = st.delay;
+        }
+    }
+}
+
+int mw_game_end_turn(MwGame *g) {
+    uint32_t prev_act, next_act;
+    if (!g || g->phase != MW_PHASE_COMBAT || mw_game_is_animating(g)) return 0;
+    check_end_conditions(g);
+    if (g->phase != MW_PHASE_COMBAT) return 1;
+    prev_act = mk_tactical_active_unit(&g->world);
+    if (prev_act < MW_MAX_ENTITIES) {
+        g->unit_stance[prev_act] &= (uint8_t)~MW_ST_SUPPRESS;
+    }
+    g->selected_enemy = UINT32_MAX;
+    g->goal_tx = g->goal_ty = -1;
+    g->turns_taken++;
+    g->ai_prev_round   = g->world.tactical.round_index;
+    g->ai_acts_count   = 0u;
+    g->ai_fooled_count = 0u;
+    g->ai_pierced      = 0;
+    push_sound(g, MW_SND_UI_TICK);
+
+    if (!mk_tactical_end_turn(&g->world)) {
+        check_end_conditions(g);
+        return 0;
+    }
+    next_act = mk_tactical_active_unit(&g->world);
+    if (next_act != UINT32_MAX && g->world.team[next_act] == MK_TEAM_SQUAD) {
+        if (next_act < MW_MAX_ENTITIES) {
+            g->unit_stance[next_act] &= (uint8_t)~(MW_ST_BRACE | MW_ST_AMBUSH);
+            if (g->unit_stance[next_act] & MW_ST_SUPPRESS) {
+                g->world.cold[next_act].ap = fmaxf(0.0f, g->world.cold[next_act].ap - 3.0f);
+                spawn_popup(g, g->world.px[next_act], g->world.py[next_act], g->world.pz[next_act] + 2.3f,
+                            0xFFF2BE58u, "PINNED -3AP");
+            }
+        }
+        if (g->cursor_active) {
+            g->cursor_tx = (int32_t)g->world.px[next_act];
+            g->cursor_ty = (int32_t)g->world.py[next_act];
+        }
+        set_cam_follow_active(g);
+        {
+            char b[80];
+            snprintf(b, sizeof(b), "%s's turn (%.1f AP).", unit_name(g, next_act), g->world.cold[next_act].ap);
+            set_log(g, b);
+        }
+        return 1;
+    }
+
+    /* Queue enemy AI actions for visible step-by-step animated playback */
+    g->ai_q_head = g->ai_q_tail = 0u;
+    g->ai_turn_running = 1;
+    g->ai_timer = 0.08f;
+    if (next_act != UINT32_MAX && g->world.team[next_act] == MK_TEAM_ENEMY) {
+        enqueue_enemy_turn(g, next_act);
+        set_log(g, "Enemy turn...");
+    } else {
+        finish_ai_turn_sequence(g);
+    }
+    return 1;
+}
+
+/* ---- Versioned POD binary Save / Load (zero raw pointer dumps) ---- */
+typedef struct MwSaveEnt {
+    float    px, py, pz, yaw, hp, max_hp, damage, weapon_range, ap, max_ap;
+    uint8_t  team, flags, stance, pad0;
+    uint16_t mesh_id, pad1;
+} MwSaveEnt;
+
+typedef struct MwSaveBlob {
+    uint32_t     magic;   /* 0x5653574Du = "MWSV" */
+    uint32_t     version; /* 1u */
+    uint32_t     checksum;
+    uint32_t     reserved;
+    MwStoryState story;
+    uint32_t     phase, outcome, rng_seed;
+    uint32_t     oran_id, tarek_id, maren_id, kess_id;
+    uint32_t     shift_charges, disguised_turns, enemies_killed;
+    uint32_t     tide_level, tide_start_round, last_surge_round;
+    int32_t      reinf_spawned, atk_mode, show_help;
+    uint32_t     turns_taken;
+    MK_TacticalState tactical;
+    uint32_t     entity_count;
+    MwSaveEnt    ents[MW_MAX_ENTITIES];
+    char         event_log[160];
+} MwSaveBlob;
+
+static uint32_t fnv32_bytes(const void *data, size_t n) {
+    const uint8_t *p = (const uint8_t *)data;
+    uint32_t h = 2166136261u;
+    for (size_t i = 0u; i < n; ++i) {
+        h ^= (uint32_t)p[i];
+        h *= 16777619u;
+    }
+    return h;
+}
+
+int mw_game_has_save_file(const char *path) {
+    FILE *fp;
+    MwSaveBlob b;
+    if (!path || !path[0]) return 0;
+    fp = fopen(path, "rb");
+    if (!fp) return 0;
+    if (fread(&b, 1u, sizeof(b), fp) != sizeof(b)) { fclose(fp); return 0; }
+    fclose(fp);
+    if (b.magic != 0x5653574Du || b.version != 1u || b.entity_count > MW_MAX_ENTITIES) return 0;
+    return (b.checksum == fnv32_bytes(&b.story, sizeof(b) - offsetof(MwSaveBlob, story))) ? 1 : 0;
+}
+
+int mw_game_save_file(const MwGame *g, const char *path) {
+    MwSaveBlob b;
+    FILE *fp;
+    uint32_t n;
+    if (!g || !path || !path[0]) return 0;
+    memset(&b, 0, sizeof(b));
+    b.magic = 0x5653574Du;
+    b.version = 1u;
+    b.story = g->story;
+    b.phase = (uint32_t)g->phase;
+    b.outcome = (uint32_t)g->outcome;
+    b.rng_seed = g->rng_seed;
+    b.oran_id = g->oran_id;
+    b.tarek_id = g->tarek_id;
+    b.maren_id = g->maren_id;
+    b.kess_id = g->kess_id;
+    b.shift_charges = g->shift_charges;
+    b.disguised_turns = g->disguised_turns;
+    b.enemies_killed = g->enemies_killed;
+    b.tide_level = g->tide_level;
+    b.tide_start_round = g->tide_start_round;
+    b.last_surge_round = g->last_surge_round;
+    b.reinf_spawned = g->reinf_spawned;
+    b.atk_mode = (int32_t)g->atk_mode;
+    b.show_help = g->show_help;
+    b.turns_taken = g->turns_taken;
+    b.tactical = g->world.tactical;
+    n = g->world.entity_count;
+    if (n > MW_MAX_ENTITIES) n = MW_MAX_ENTITIES;
+    b.entity_count = n;
+    for (uint32_t i = 0u; i < n; ++i) {
+        b.ents[i].px = g->world.px[i];
+        b.ents[i].py = g->world.py[i];
+        b.ents[i].pz = g->world.pz[i];
+        b.ents[i].yaw = g->world.yaw[i];
+        b.ents[i].hp = g->world.hp[i];
+        b.ents[i].max_hp = g->world.cold[i].max_hp;
+        b.ents[i].damage = g->world.cold[i].damage;
+        b.ents[i].weapon_range = g->world.cold[i].weapon_range;
+        b.ents[i].ap = g->world.cold[i].ap;
+        b.ents[i].max_ap = g->world.cold[i].max_ap;
+        b.ents[i].team = g->world.team[i];
+        b.ents[i].flags = g->world.flags[i];
+        b.ents[i].stance = g->unit_stance[i];
+        b.ents[i].mesh_id = g->world.mesh_id[i];
+    }
+    snprintf(b.event_log, sizeof(b.event_log), "%s", g->event_log);
+    b.checksum = fnv32_bytes(&b.story, sizeof(b) - offsetof(MwSaveBlob, story));
+
+    fp = fopen(path, "wb");
+    if (!fp) return 0;
+    {
+        size_t wr = fwrite(&b, 1u, sizeof(b), fp);
+        fclose(fp);
+        return (wr == sizeof(b)) ? 1 : 0;
+    }
+}
+
+int mw_game_load_file(MwGame *g, const char *path) {
+    MwSaveBlob b;
+    FILE *fp;
+    if (!g || !g->arena || !path || !path[0]) return 0;
+    fp = fopen(path, "rb");
+    if (!fp) return 0;
+    if (fread(&b, 1u, sizeof(b), fp) != sizeof(b)) { fclose(fp); return 0; }
+    fclose(fp);
+    if (b.magic != 0x5653574Du || b.version != 1u || b.entity_count > MW_MAX_ENTITIES) return 0;
+    if (b.checksum != fnv32_bytes(&b.story, sizeof(b) - offsetof(MwSaveBlob, story))) return 0;
+
+    mk_world_reset(&g->world);
+    build_cistern_map(g);
+    setup_lights(g);
+    g->world.cfg.mode = MK_MODE_TACTICAL;
+
+    g->story = b.story;
+    g->phase = (MwPhase)b.phase;
+    g->outcome = (MwOutcome)b.outcome;
+    g->rng_seed = b.rng_seed;
+    g->oran_id = b.oran_id;
+    g->tarek_id = b.tarek_id;
+    g->maren_id = b.maren_id;
+    g->kess_id = b.kess_id;
+    g->shift_charges = b.shift_charges;
+    g->disguised_turns = b.disguised_turns;
+    g->enemies_killed = b.enemies_killed;
+    g->tide_level = b.tide_level;
+    g->tide_start_round = b.tide_start_round;
+    g->last_surge_round = b.last_surge_round;
+    g->reinf_spawned = b.reinf_spawned;
+    g->atk_mode = (MwAttackMode)b.atk_mode;
+    g->show_help = b.show_help;
+    g->turns_taken = b.turns_taken;
+    g->ai_q_head = g->ai_q_tail = 0u;
+    g->ai_turn_running = 0;
+    g->selected_enemy = UINT32_MAX;
+    g->goal_tx = g->goal_ty = -1;
+    g->cam_shake = 0.0f;
+    g->shake_ox = g->shake_oy = 0.0f;
+    memset(g->unit_stance, 0, sizeof(g->unit_stance));
+    memset(g->unit_flash, 0, sizeof(g->unit_flash));
+    memset(g->vfx, 0, sizeof(g->vfx));
+    memset(g->popups, 0, sizeof(g->popups));
+
+    for (uint32_t i = 0u; i < b.entity_count; ++i) {
+        const MwSaveEnt *e = &b.ents[i];
+        uint32_t id = mk_spawn_entity(&g->world, e->px, e->py, e->pz, 0.0f, 0.0f, 0.0f,
+                                      0.42f, e->hp, 18.0f, e->team, e->flags, e->mesh_id, 0u);
+        if (id != UINT32_MAX) {
+            g->world.yaw[id]               = e->yaw;
+            g->world.cold[id].max_hp       = e->max_hp;
+            g->world.cold[id].damage       = e->damage;
+            g->world.cold[id].weapon_range = e->weapon_range;
+            g->world.cold[id].ap           = e->ap;
+            g->world.cold[id].max_ap       = e->max_ap;
+            g->unit_stance[id]             = e->stance;
+        }
+    }
+    g->world.tactical = b.tactical;
+    update_water_colors(g);
+    update_entity_tints(g);
+    mk_step_fused_soa(&g->world, 0.016f);
+    if (g->phase == MW_PHASE_COMBAT) {
+        uint32_t na = mk_tactical_active_unit(&g->world);
+        if (na != UINT32_MAX) {
+            g->cursor_tx = (int32_t)g->world.px[na];
+            g->cursor_ty = (int32_t)g->world.py[na];
+        }
+        g->world.cam.yaw      = -1.52f;
+        g->world.cam.pitch    = 0.64f;
+        g->world.cam.distance = 18.0f;
+        mk_cam_update(&g->world.cam);
+        set_cam_follow_active(g);
+    } else {
+        reset_camera_overview(g);
+    }
+    set_log(g, b.event_log[0] ? b.event_log : "Loaded saved game.");
+    push_sound(g, MW_SND_UI_CONFIRM);
     return 1;
 }
 
@@ -1081,25 +1982,63 @@ void mw_game_recenter_cam(MwGame *g) {
 }
 
 void mw_game_tick(MwGame *g, float dt) {
+    int flash_dirty = 0;
     if (!g) return;
     if (dt < 0.0f) dt = 0.0f;
     if (dt > 0.05f) dt = 0.05f;
     g->sim_time += dt;
+
+    /* Remove previous transient camera shake so target never drifts */
+    if (g->shake_ox != 0.0f || g->shake_oy != 0.0f) {
+        g->world.cam.target[0] -= g->shake_ox;
+        g->world.cam.target[1] -= g->shake_oy;
+        g->shake_ox = g->shake_oy = 0.0f;
+    }
+
     if (g->breach_flash > 0.0f) {
         g->breach_flash -= dt * 0.85f;
         if (g->breach_flash < 0.0f) g->breach_flash = 0.0f;
     }
 
-    /* North crimson alarm light (pulses intensely right when the breach tears open) */
+    for (uint32_t i = 0u; i < MW_MAX_ENTITIES; ++i) {
+        if (g->unit_flash[i] > 0.0f) {
+            g->unit_flash[i] -= dt;
+            if (g->unit_flash[i] <= 0.0f) { g->unit_flash[i] = 0.0f; flash_dirty = 1; }
+        }
+    }
+    if (flash_dirty) update_entity_tints(g);
+
+    for (uint32_t i = 0u; i < MW_MAX_VFX; ++i) {
+        MwVfx *v = &g->vfx[i];
+        if (v->kind == MW_VFX_NONE) continue;
+        v->age += dt;
+        if (v->age >= v->life) {
+            v->kind = MW_VFX_NONE;
+            continue;
+        }
+        if (v->kind == MW_VFX_SPARK || v->kind == MW_VFX_RING) {
+            v->x0 += v->vx * dt;
+            v->y0 += v->vy * dt;
+            v->z0 += v->vz * dt;
+            if (v->kind == MW_VFX_SPARK) v->vz -= 6.5f * dt;
+        }
+    }
+
+    for (uint32_t i = 0u; i < MW_MAX_POPUPS; ++i) {
+        if (!g->popups[i].active) continue;
+        g->popups[i].age += dt;
+        if (g->popups[i].age >= g->popups[i].life) g->popups[i].active = 0u;
+    }
+
+    tick_ai_queue(g, dt);
+
     if (g->world.static_light_count > 2u) {
         g->world.lights[2].intensity = 2.4f + 0.8f * sinf(g->sim_time * 5.2f) + 4.5f * g->breach_flash;
     }
-    /* Soft pulse on green extraction pad beacon */
     if (g->world.static_light_count > 7u) {
         g->world.lights[7].intensity = 3.0f + 0.7f * sinf(g->sim_time * 2.8f);
     }
 
-    /* Slow atmospheric camera drift behind the full-screen prologue/title cards */
     if (g->phase == MW_PHASE_STORY && mw_story_is_fullscreen(&g->story)) {
         g->world.cam.yaw = -1.52f + 0.14f * sinf(g->sim_time * 0.22f);
         mk_cam_update(&g->world.cam);
@@ -1112,10 +2051,41 @@ void mw_game_tick(MwGame *g, float dt) {
         if (fabsf(g->cam_goal[0] - t[0]) < 0.05f && fabsf(g->cam_goal[1] - t[1]) < 0.05f) {
             g->follow_cam_dirty = 0;
         }
-        mk_cam_update(&g->world.cam);
     }
 
+    if (g->cam_shake > 0.0f) {
+        g->cam_shake -= dt * 1.6f;
+        if (g->cam_shake < 0.0f) g->cam_shake = 0.0f;
+        g->shake_ox = sinf(g->sim_time * 79.0f) * g->cam_shake * 0.45f;
+        g->shake_oy = cosf(g->sim_time * 67.0f) * g->cam_shake * 0.45f;
+        g->world.cam.target[0] += g->shake_ox;
+        g->world.cam.target[1] += g->shake_oy;
+    }
+    mk_cam_update(&g->world.cam);
+
     mk_step_fused_soa(&g->world, dt);
+
+    /* Append dynamic muzzle/tracer glow lights after mk_step_fused_soa resets light_count */
+    for (uint32_t i = 0u; i < MW_MAX_VFX && g->world.light_count < MK_MAX_LIGHTS; ++i) {
+        const MwVfx *v = &g->vfx[i];
+        if (v->kind == MW_VFX_MUZZLE && v->age >= 0.0f) {
+            float k = 1.0f - (v->age / v->life);
+            MK_Light *l = &g->world.lights[g->world.light_count++];
+            l->wx = v->x0; l->wy = v->y0; l->wz = v->z0 + 0.5f; l->radius = 6.5f;
+            l->r = 1.0f; l->g = 0.78f; l->b = 0.36f; l->intensity = 4.2f * k;
+        } else if (v->kind == MW_VFX_TRACER && v->age >= 0.0f) {
+            float t = v->age / v->life;
+            MK_Light *l = &g->world.lights[g->world.light_count++];
+            l->wx = v->x0 + (v->x1 - v->x0) * t;
+            l->wy = v->y0 + (v->y1 - v->y0) * t;
+            l->wz = v->z0 + (v->z1 - v->z0) * t + 0.3f;
+            l->radius = 4.5f;
+            l->r = (float)(v->abgr & 0xFFu) / 255.0f;
+            l->g = (float)((v->abgr >> 8) & 0xFFu) / 255.0f;
+            l->b = (float)((v->abgr >> 16) & 0xFFu) / 255.0f;
+            l->intensity = 2.8f;
+        }
+    }
 }
 
 static int project_world_label(const MK_Camera3D *c, float wx, float wy, float wz,
@@ -1139,7 +2109,6 @@ uint32_t mw_game_build_labels(const MwGame *g, MwLabel *out, uint32_t max_out) {
     uint32_t act;
     float sx, sy, max_sy;
     if (!g || !out || max_out == 0u || g->phase == MW_PHASE_ENDED) return 0u;
-    /* Keep Prelude, Title, Narration, and Outcome beats spotless and cinematic! */
     if (g->phase == MW_PHASE_STORY) {
         const MwStoryBeat *b = mw_story_current(&g->story);
         if (!b || g->story.showing_outcome || b->kind != MW_BEAT_CHOICE) return 0u;
@@ -1147,11 +2116,11 @@ uint32_t mw_game_build_labels(const MwGame *g, MwLabel *out, uint32_t max_out) {
     max_sy = (g->phase == MW_PHASE_STORY) ? 0.48f : 0.98f;
     act = (g->phase == MW_PHASE_COMBAT) ? mk_tactical_active_unit(&g->world) : UINT32_MAX;
 
-    /* Always label the green boat escape pad cleanly above the pier guard */
     if (cnt < max_out && project_world_label(&g->world.cam, 22.4f, 7.6f, 3.65f, max_sy, &sx, &sy)) {
         MwLabel *l = &out[cnt++];
         l->sx = sx; l->sy = sy; l->hp_frac = -1.0f;
         l->kind = MW_LBL_EXTRACT; l->is_active = 1u;
+        l->cover_tier = 0u; l->stance = 0u;
         snprintf(l->text, sizeof(l->text), "ESCAPE PAD");
     }
 
@@ -1174,6 +2143,11 @@ uint32_t mw_game_build_labels(const MwGame *g, MwLabel *out, uint32_t max_out) {
         l->sy = sy;
         l->hp_frac = (g->phase == MW_PHASE_COMBAT) ? hp_f : -1.0f;
         l->is_active = (i == act) ? 1u : 0u;
+        l->cover_tier = (g->phase == MW_PHASE_COMBAT)
+                      ? (uint8_t)eval_tile_cover_tier(&g->world, (int32_t)g->world.px[i], (int32_t)g->world.py[i])
+                      : 0u;
+        l->stance = (i < MW_MAX_ENTITIES) ? g->unit_stance[i] : 0u;
+
         if (i == g->oran_id) {
             l->kind = MW_LBL_ORAN;
             snprintf(l->text, sizeof(l->text), "%s",
@@ -1197,6 +2171,57 @@ uint32_t mw_game_build_labels(const MwGame *g, MwLabel *out, uint32_t max_out) {
     return cnt;
 }
 
+uint32_t mw_game_build_popups(const MwGame *g, MwPopupScreen *out, uint32_t max_out) {
+    uint32_t cnt = 0u;
+    if (!g || !out || max_out == 0u || g->phase != MW_PHASE_COMBAT) return 0u;
+    for (uint32_t i = 0u; i < MW_MAX_POPUPS && cnt < max_out; ++i) {
+        const MwPopup *p = &g->popups[i];
+        float t, sx, sy;
+        if (!p->active) continue;
+        t = p->age / p->life;
+        if (!project_world_label(&g->world.cam, p->wx, p->wy, p->wz + t * 1.45f, 0.96f, &sx, &sy)) continue;
+        out[cnt].sx = sx;
+        out[cnt].sy = sy;
+        out[cnt].alpha = (t < 0.65f) ? 1.0f : (1.0f - (t - 0.65f) / 0.35f);
+        out[cnt].argb = p->argb;
+        snprintf(out[cnt].text, sizeof(out[cnt].text), "%s", p->text);
+        cnt++;
+    }
+    return cnt;
+}
+
+uint32_t mw_game_build_beams(const MwGame *g, MwBeamScreen *out, uint32_t max_out) {
+    uint32_t cnt = 0u;
+    if (!g || !out || max_out == 0u || g->phase != MW_PHASE_COMBAT) return 0u;
+    for (uint32_t i = 0u; i < MW_MAX_VFX && cnt < max_out; ++i) {
+        const MwVfx *v = &g->vfx[i];
+        float t, t0, t1, sx0, sy0, sx1, sy1, mx, my;
+        if (v->kind != MW_VFX_TRACER || v->age < 0.0f) continue;
+        t = v->age / (v->life > 0.01f ? v->life : 0.01f);
+        t0 = t - 0.58f; if (t0 < 0.0f) t0 = 0.0f;
+        t1 = t + 0.16f; if (t1 > 1.0f) t1 = 1.0f;
+        if (!project_world_label(&g->world.cam,
+                                 v->x0 + (v->x1 - v->x0) * t0,
+                                 v->y0 + (v->y1 - v->y0) * t0,
+                                 v->z0 + (v->z1 - v->z0) * t0, 1.05f, &sx0, &sy0)) continue;
+        if (!project_world_label(&g->world.cam,
+                                 v->x0 + (v->x1 - v->x0) * t1,
+                                 v->y0 + (v->y1 - v->y0) * t1,
+                                 v->z0 + (v->z1 - v->z0) * t1, 1.05f, &sx1, &sy1)) continue;
+        out[cnt].x0 = sx0; out[cnt].y0 = sy0;
+        out[cnt].x1 = sx1; out[cnt].y1 = sy1;
+        out[cnt].alpha = (t < 0.72f) ? 1.0f : (1.0f - (t - 0.72f) / 0.28f);
+        out[cnt].width = (v->scale > 0.85f) ? 11.0f : 7.5f;
+        out[cnt].argb = abgr_to_argb(v->abgr);
+        out[cnt].has_muzzle = (t < 0.55f &&
+                               project_world_label(&g->world.cam, v->x0, v->y0, v->z0, 1.05f, &mx, &my)) ? 1 : 0;
+        out[cnt].mx = out[cnt].has_muzzle ? mx : sx0;
+        out[cnt].my = out[cnt].has_muzzle ? my : sy0;
+        cnt++;
+    }
+    return cnt;
+}
+
 uint32_t mw_game_build_overlay(MwGame *g, MK_Instance *out, uint32_t max_out) {
     uint32_t cnt = 0u;
     float bob = 0.14f * sinf(g->sim_time * 3.8f);
@@ -1205,6 +2230,15 @@ uint32_t mw_game_build_overlay(MwGame *g, MK_Instance *out, uint32_t max_out) {
     /* Glowing emerald extraction beacons on the raised east landing pad */
     add_marker(out, &cnt, max_out, 21.5f, 6.5f, 0.72f, 1.35f + bob, 1.05f, 0xFF88FF44u, 0xFFE00001u);
     add_marker(out, &cnt, max_out, 22.5f, 6.5f, 0.72f, 1.35f - bob, 1.05f, 0xFF88FF44u, 0xFFE00002u);
+
+    /* Render impact sparks and shockwave rings (beams/muzzle flares render razor-sharp in LabelView) */
+    for (uint32_t i = 0u; i < MW_MAX_VFX && cnt < max_out; ++i) {
+        const MwVfx *v = &g->vfx[i];
+        if ((v->kind != MW_VFX_SPARK && v->kind != MW_VFX_RING) || v->age < 0.0f) continue;
+        float t = v->age / v->life;
+        add_marker(out, &cnt, max_out, v->x0, v->y0, v->z0, 0.0f, v->scale * (1.0f - 0.55f * t),
+                   v->abgr, 0xFFFC0000u + i);
+    }
 
     if (g->phase == MW_PHASE_STORY) {
         const MwStoryBeat *b = mw_story_current(&g->story);
@@ -1232,6 +2266,22 @@ uint32_t mw_game_build_overlay(MwGame *g, MK_Instance *out, uint32_t max_out) {
 
     if (g->phase != MW_PHASE_COMBAT) return cnt;
 
+    /* Status beacons on all alive units (AMBUSH amber, BRACE cyan, SUPPRESSED red-amber) */
+    for (uint32_t i = 0u; i < g->world.entity_count && i < MW_MAX_ENTITIES && cnt < max_out; ++i) {
+        if (!(g->world.flags[i] & MK_ENT_ALIVE)) continue;
+        if (g->unit_stance[i] & MW_ST_AMBUSH) {
+            add_marker(out, &cnt, max_out, g->world.px[i], g->world.py[i], g->world.pz[i],
+                       2.18f + bob * 0.6f, 0.72f, 0xFF48C8FFu, 0xFFFA0000u + i);
+        } else if (g->unit_stance[i] & MW_ST_BRACE) {
+            add_marker(out, &cnt, max_out, g->world.px[i] + 0.42f, g->world.py[i], g->world.pz[i],
+                       1.15f, 0.52f, 0xFFFFD870u, 0xFFF90000u + i);
+        }
+        if (g->unit_stance[i] & MW_ST_SUPPRESS) {
+            add_marker(out, &cnt, max_out, g->world.px[i] - 0.35f, g->world.py[i], g->world.pz[i],
+                       2.10f - bob * 0.5f, 0.52f, 0xFF4090FFu, 0xFFF80000u + i);
+        }
+    }
+
     /* Active unit beacon */
     {
         uint32_t act = mk_tactical_active_unit(&g->world);
@@ -1240,7 +2290,6 @@ uint32_t mw_game_build_overlay(MwGame *g, MK_Instance *out, uint32_t max_out) {
             add_marker(out, &cnt, max_out, g->world.px[act], g->world.py[act],
                        g->world.pz[act], 2.48f + bob, 1.15f, col, 0xFFFF0001u);
         }
-        /* Disguised shimmer ring above Oran */
         if (g->oran_id != UINT32_MAX && g->disguised_turns > 0u &&
             (g->world.flags[g->oran_id] & MK_ENT_ALIVE)) {
             for (uint32_t k = 0u; k < 3u; ++k) {
@@ -1251,16 +2300,16 @@ uint32_t mw_game_build_overlay(MwGame *g, MK_Instance *out, uint32_t max_out) {
                            g->world.pz[g->oran_id], 1.75f, 0.45f, 0xFFF8D860u, 0xFFFF0020u + k);
             }
         }
-        /* Gamepad 3D tile cursor reticle */
         if (g->cursor_active) {
             float cx = (float)g->cursor_tx + 0.5f;
             float cy = (float)g->cursor_ty + 0.5f;
             float cz = mk_sample_ground_z(&g->world, cx, cy);
+            int cov = eval_tile_cover_tier(&g->world, g->cursor_tx, g->cursor_ty);
             uint32_t ccol = (g->selected_enemy != UINT32_MAX) ? 0xFF5566FFu
-                          : (mw_game_is_extraction_tile(g->cursor_tx, g->cursor_ty) ? 0xFF88FF66u : 0xFFFAFAFFu);
+                          : (mw_game_is_extraction_tile(g->cursor_tx, g->cursor_ty) ? 0xFF88FF66u
+                          : (cov > 0 ? 0xFFFFDC70u : 0xFFFAFAFFu));
             add_marker(out, &cnt, max_out, cx, cy, cz, 0.90f + bob, 0.95f, ccol, 0xFFFF0090u);
         }
-        /* Target reticle */
         if (g->selected_enemy != UINT32_MAX && g->selected_enemy < g->world.entity_count &&
             (g->world.flags[g->selected_enemy] & MK_ENT_ALIVE)) {
             add_marker(out, &cnt, max_out,

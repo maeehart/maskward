@@ -30,6 +30,14 @@ static volatile float g_analog_rt = 0.0f;
 static pthread_mutex_t g_lbl_mtx = PTHREAD_MUTEX_INITIALIZER;
 static MwLabel         g_lbl_snap[MW_MAX_LABELS];
 static uint32_t        g_lbl_count = 0u;
+static MwPopupScreen   g_pop_snap[MW_MAX_POPUPS];
+static uint32_t        g_pop_count = 0u;
+static MwBeamScreen    g_beam_snap[MW_MAX_VFX];
+static uint32_t        g_beam_count = 0u;
+static char            g_save_path[512] = "";
+static pthread_mutex_t g_snd_mtx = PTHREAD_MUTEX_INITIALIZER;
+static int             g_snd_buf[MW_MAX_SND_Q];
+static uint32_t        g_snd_n = 0u;
 
 static double now_ms(void) {
     struct timespec ts;
@@ -63,13 +71,23 @@ JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeResize(JNIEnv *
     }
 }
 
+static void drain_game_sounds_locked(void) {
+    int s;
+    pthread_mutex_lock(&g_snd_mtx);
+    while ((s = mw_game_pop_sound(&g_game)) != (int)MW_SND_NONE) {
+        if (g_snd_n < MW_MAX_SND_Q) g_snd_buf[g_snd_n++] = s;
+    }
+    pthread_mutex_unlock(&g_snd_mtx);
+}
+
 JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeDraw(JNIEnv *env, jclass cls) {
     double t = now_ms();
     float dt = (float)((t - g_last_ms) * 0.001);
     float rx, ry, lt, rt, cdt;
     MK_RenderStats rs;
     MwLabel tmp_lbl[MW_MAX_LABELS];
-    uint32_t ov_n, lbl_n;
+    MwPopupScreen tmp_pop[MW_MAX_POPUPS];
+    uint32_t ov_n, lbl_n, pop_n;
     (void)env; (void)cls;
     if (g_last_ms > 0.0) {
         g_fps_acc += (t - g_last_ms);
@@ -94,6 +112,13 @@ JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeDraw(JNIEnv *en
     }
 
     mw_game_tick(&g_game, dt);
+    if (g_game.save_dirty && g_save_path[0] != '\0') {
+        g_game.save_dirty = 0;
+        (void)mw_game_save_file(&g_game, g_save_path);
+        LOGI("Auto-saved -> %s", g_save_path);
+    }
+    drain_game_sounds_locked();
+
     if (g_game.tile_colors_dirty) {
         mk_renderer_set_tile_colors(g_ren, g_game.tile_colors, MW_MAP_W * MW_MAP_H);
         g_game.tile_colors_dirty = 0;
@@ -107,16 +132,25 @@ JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeDraw(JNIEnv *en
     mk_renderer_render(g_ren, &g_game.world, g_vw, g_vh, &rs);
 
     lbl_n = mw_game_build_labels(&g_game, tmp_lbl, MW_MAX_LABELS);
-    pthread_mutex_lock(&g_lbl_mtx);
-    g_lbl_count = lbl_n;
-    if (lbl_n > 0u) memcpy(g_lbl_snap, tmp_lbl, (size_t)lbl_n * sizeof(MwLabel));
-    pthread_mutex_unlock(&g_lbl_mtx);
+    pop_n = mw_game_build_popups(&g_game, tmp_pop, MW_MAX_POPUPS);
+    {
+        MwBeamScreen tmp_beam[MW_MAX_VFX];
+        uint32_t beam_n = mw_game_build_beams(&g_game, tmp_beam, MW_MAX_VFX);
+        pthread_mutex_lock(&g_lbl_mtx);
+        g_lbl_count = lbl_n;
+        if (lbl_n > 0u) memcpy(g_lbl_snap, tmp_lbl, (size_t)lbl_n * sizeof(MwLabel));
+        g_pop_count = pop_n;
+        if (pop_n > 0u) memcpy(g_pop_snap, tmp_pop, (size_t)pop_n * sizeof(MwPopupScreen));
+        g_beam_count = beam_n;
+        if (beam_n > 0u) memcpy(g_beam_snap, tmp_beam, (size_t)beam_n * sizeof(MwBeamScreen));
+        pthread_mutex_unlock(&g_lbl_mtx);
+    }
 }
 
 JNIEXPORT jint JNICALL Java_dev_maskward_game_MainActivity_nativeFillLabels(
     JNIEnv *env, jclass cls,
     jfloatArray outX, jfloatArray outY, jfloatArray outHp,
-    jintArray outKind, jintArray outAct, jobjectArray outText
+    jintArray outKind, jintArray outAct, jintArray outCov, jintArray outSt, jobjectArray outText
 ) {
     MwLabel snap[MW_MAX_LABELS];
     uint32_t n;
@@ -134,13 +168,15 @@ JNIEXPORT jint JNICALL Java_dev_maskward_game_MainActivity_nativeFillLabels(
 
     {
         jfloat xs[MW_MAX_LABELS], ys[MW_MAX_LABELS], hps[MW_MAX_LABELS];
-        jint kinds[MW_MAX_LABELS], acts[MW_MAX_LABELS];
+        jint kinds[MW_MAX_LABELS], acts[MW_MAX_LABELS], covs[MW_MAX_LABELS], sts[MW_MAX_LABELS];
         for (uint32_t i = 0u; i < n; ++i) {
             xs[i] = snap[i].sx;
             ys[i] = snap[i].sy;
             hps[i] = snap[i].hp_frac;
             kinds[i] = (jint)snap[i].kind;
             acts[i] = (jint)snap[i].is_active;
+            covs[i] = (jint)snap[i].cover_tier;
+            sts[i] = (jint)snap[i].stance;
             jstring s = (*env)->NewStringUTF(env, snap[i].text);
             (*env)->SetObjectArrayElement(env, outText, (jsize)i, s);
             (*env)->DeleteLocalRef(env, s);
@@ -150,7 +186,108 @@ JNIEXPORT jint JNICALL Java_dev_maskward_game_MainActivity_nativeFillLabels(
         (*env)->SetFloatArrayRegion(env, outHp, 0, (jsize)n, hps);
         (*env)->SetIntArrayRegion(env, outKind, 0, (jsize)n, kinds);
         (*env)->SetIntArrayRegion(env, outAct, 0, (jsize)n, acts);
+        (*env)->SetIntArrayRegion(env, outCov, 0, (jsize)n, covs);
+        (*env)->SetIntArrayRegion(env, outSt, 0, (jsize)n, sts);
     }
+    return (jint)n;
+}
+
+JNIEXPORT jint JNICALL Java_dev_maskward_game_MainActivity_nativeFillPopups(
+    JNIEnv *env, jclass cls,
+    jfloatArray outX, jfloatArray outY, jfloatArray outAlpha,
+    jintArray outCol, jobjectArray outText
+) {
+    MwPopupScreen snap[MW_MAX_POPUPS];
+    uint32_t n;
+    jsize cap;
+    (void)cls;
+    pthread_mutex_lock(&g_lbl_mtx);
+    n = g_pop_count;
+    if (n > 0u) memcpy(snap, g_pop_snap, (size_t)n * sizeof(MwPopupScreen));
+    pthread_mutex_unlock(&g_lbl_mtx);
+
+    cap = (*env)->GetArrayLength(env, outX);
+    if (cap < 0) return 0;
+    if (n > (uint32_t)cap) n = (uint32_t)cap;
+    if (n == 0u) return 0;
+    {
+        jfloat xs[MW_MAX_POPUPS], ys[MW_MAX_POPUPS], as[MW_MAX_POPUPS];
+        jint cols[MW_MAX_POPUPS];
+        for (uint32_t i = 0u; i < n; ++i) {
+            xs[i] = snap[i].sx; ys[i] = snap[i].sy; as[i] = snap[i].alpha;
+            cols[i] = (jint)snap[i].argb;
+            jstring s = (*env)->NewStringUTF(env, snap[i].text);
+            (*env)->SetObjectArrayElement(env, outText, (jsize)i, s);
+            (*env)->DeleteLocalRef(env, s);
+        }
+        (*env)->SetFloatArrayRegion(env, outX, 0, (jsize)n, xs);
+        (*env)->SetFloatArrayRegion(env, outY, 0, (jsize)n, ys);
+        (*env)->SetFloatArrayRegion(env, outAlpha, 0, (jsize)n, as);
+        (*env)->SetIntArrayRegion(env, outCol, 0, (jsize)n, cols);
+    }
+    return (jint)n;
+}
+
+JNIEXPORT jint JNICALL Java_dev_maskward_game_MainActivity_nativeFillBeams(
+    JNIEnv *env, jclass cls,
+    jfloatArray outX0, jfloatArray outY0, jfloatArray outX1, jfloatArray outY1,
+    jfloatArray outMx, jfloatArray outMy, jfloatArray outAlpha, jfloatArray outW,
+    jintArray outMuz, jintArray outCol
+) {
+    MwBeamScreen snap[MW_MAX_VFX];
+    uint32_t n;
+    jsize cap;
+    (void)cls;
+    pthread_mutex_lock(&g_lbl_mtx);
+    n = g_beam_count;
+    if (n > 0u) memcpy(snap, g_beam_snap, (size_t)n * sizeof(MwBeamScreen));
+    pthread_mutex_unlock(&g_lbl_mtx);
+
+    cap = (*env)->GetArrayLength(env, outX0);
+    if (cap < 0) return 0;
+    if (n > (uint32_t)cap) n = (uint32_t)cap;
+    if (n == 0u) return 0;
+    {
+        jfloat x0[MW_MAX_VFX], y0[MW_MAX_VFX], x1[MW_MAX_VFX], y1[MW_MAX_VFX];
+        jfloat mx[MW_MAX_VFX], my[MW_MAX_VFX], al[MW_MAX_VFX], wd[MW_MAX_VFX];
+        jint mz[MW_MAX_VFX], cl[MW_MAX_VFX];
+        for (uint32_t i = 0u; i < n; ++i) {
+            x0[i] = snap[i].x0; y0[i] = snap[i].y0; x1[i] = snap[i].x1; y1[i] = snap[i].y1;
+            mx[i] = snap[i].mx; my[i] = snap[i].my; al[i] = snap[i].alpha; wd[i] = snap[i].width;
+            mz[i] = (jint)snap[i].has_muzzle; cl[i] = (jint)snap[i].argb;
+        }
+        (*env)->SetFloatArrayRegion(env, outX0, 0, (jsize)n, x0);
+        (*env)->SetFloatArrayRegion(env, outY0, 0, (jsize)n, y0);
+        (*env)->SetFloatArrayRegion(env, outX1, 0, (jsize)n, x1);
+        (*env)->SetFloatArrayRegion(env, outY1, 0, (jsize)n, y1);
+        (*env)->SetFloatArrayRegion(env, outMx, 0, (jsize)n, mx);
+        (*env)->SetFloatArrayRegion(env, outMy, 0, (jsize)n, my);
+        (*env)->SetFloatArrayRegion(env, outAlpha, 0, (jsize)n, al);
+        (*env)->SetFloatArrayRegion(env, outW, 0, (jsize)n, wd);
+        (*env)->SetIntArrayRegion(env, outMuz, 0, (jsize)n, mz);
+        (*env)->SetIntArrayRegion(env, outCol, 0, (jsize)n, cl);
+    }
+    return (jint)n;
+}
+
+JNIEXPORT jint JNICALL Java_dev_maskward_game_MainActivity_nativeDrainSounds(JNIEnv *env, jclass cls, jintArray outIds) {
+    int tmp[MW_MAX_SND_Q];
+    uint32_t n;
+    jsize cap;
+    (void)cls;
+    if (g_game_ready) drain_game_sounds_locked();
+    cap = (*env)->GetArrayLength(env, outIds);
+    if (cap <= 0) return 0;
+    pthread_mutex_lock(&g_snd_mtx);
+    n = g_snd_n;
+    if (n > (uint32_t)cap) n = (uint32_t)cap;
+    if (n > 0u) {
+        memcpy(tmp, g_snd_buf, (size_t)n * sizeof(int));
+        if (n < g_snd_n) memmove(g_snd_buf, g_snd_buf + n, (size_t)(g_snd_n - n) * sizeof(int));
+        g_snd_n -= n;
+    }
+    pthread_mutex_unlock(&g_snd_mtx);
+    if (n > 0u) (*env)->SetIntArrayRegion(env, outIds, 0, (jsize)n, tmp);
     return (jint)n;
 }
 
@@ -274,6 +411,73 @@ JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeShift(JNIEnv *e
     LOGI("Shift -> disguised=%u charges=%u", g_game.disguised_turns, g_game.shift_charges);
 }
 
+JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeSetAtkMode(JNIEnv *env, jclass cls, jint mode) {
+    (void)env; (void)cls;
+    if (!g_game_ready) return;
+    mw_game_set_attack_mode(&g_game, (MwAttackMode)mode);
+    LOGI("AtkMode -> %d", (int)g_game.atk_mode);
+}
+
+JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeCycleAtkMode(JNIEnv *env, jclass cls) {
+    (void)env; (void)cls;
+    if (!g_game_ready) return;
+    mw_game_cycle_attack_mode(&g_game);
+    LOGI("CycleAtkMode -> %d", (int)g_game.atk_mode);
+}
+
+JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeAmbush(JNIEnv *env, jclass cls) {
+    (void)env; (void)cls;
+    if (!g_game_ready) return;
+    (void)mw_game_activate_ambush(&g_game);
+}
+
+JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeBrace(JNIEnv *env, jclass cls) {
+    (void)env; (void)cls;
+    if (!g_game_ready) return;
+    (void)mw_game_activate_brace(&g_game);
+}
+
+JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeMed(JNIEnv *env, jclass cls) {
+    (void)env; (void)cls;
+    if (!g_game_ready) return;
+    (void)mw_game_activate_med(&g_game);
+}
+
+JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeSetSavePath(JNIEnv *env, jclass cls, jstring path) {
+    const char *p;
+    (void)cls;
+    if (!path) return;
+    p = (*env)->GetStringUTFChars(env, path, NULL);
+    if (p) {
+        snprintf(g_save_path, sizeof(g_save_path), "%s", p);
+        (*env)->ReleaseStringUTFChars(env, path, p);
+    }
+}
+
+JNIEXPORT jint JNICALL Java_dev_maskward_game_MainActivity_nativeSaveGame(JNIEnv *env, jclass cls) {
+    int ok;
+    (void)env; (void)cls;
+    if (!g_game_ready || g_save_path[0] == '\0') return 0;
+    ok = mw_game_save_file(&g_game, g_save_path);
+    LOGI("SaveGame -> %d (%s)", ok, g_save_path);
+    return ok ? 1 : 0;
+}
+
+JNIEXPORT jint JNICALL Java_dev_maskward_game_MainActivity_nativeLoadGame(JNIEnv *env, jclass cls) {
+    int ok;
+    (void)env; (void)cls;
+    if (!g_game_ready || g_save_path[0] == '\0') return 0;
+    ok = mw_game_load_file(&g_game, g_save_path);
+    LOGI("LoadGame -> %d (%s)", ok, g_save_path);
+    return ok ? 1 : 0;
+}
+
+JNIEXPORT jint JNICALL Java_dev_maskward_game_MainActivity_nativeHasSave(JNIEnv *env, jclass cls) {
+    (void)env; (void)cls;
+    if (g_save_path[0] == '\0') return 0;
+    return mw_game_has_save_file(g_save_path) ? 1 : 0;
+}
+
 JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeEndTurn(JNIEnv *env, jclass cls) {
     (void)env; (void)cls;
     if (!g_game_ready) return;
@@ -307,16 +511,29 @@ JNIEXPORT jint JNICALL Java_dev_maskward_game_MainActivity_nativeGetDlgCursor(JN
     return (jint)g_game.dlg_cursor;
 }
 
-JNIEXPORT jint JNICALL Java_dev_maskward_game_MainActivity_nativeGetShiftState(JNIEnv *env, jclass cls) {
+JNIEXPORT jint JNICALL Java_dev_maskward_game_MainActivity_nativeGetCombatState(JNIEnv *env, jclass cls) {
+    int st = 0;
     (void)env; (void)cls;
     if (!g_game_ready) return 0;
     {
         uint32_t act = mk_tactical_active_unit(&g_game.world);
-        int st = (int)(g_game.shift_charges & 0xFFu);
-        if (g_game.disguised_turns > 0u) st |= 256;
-        if (act == g_game.oran_id) st |= 512;
-        return (jint)st;
+        float ap = (act != UINT32_MAX) ? g_game.world.cold[act].ap : 0.0f;
+        int maren_alive = (g_game.maren_id != UINT32_MAX &&
+                           (g_game.world.flags[g_game.maren_id] & MK_ENT_ALIVE)) ? 1 : 0;
+        st |= ((int)g_game.atk_mode & 3);
+        if (mw_game_is_animating(&g_game)) st |= (1 << 2);
+        if (act != UINT32_MAX && g_game.world.team[act] == MK_TEAM_SQUAD && ap >= MW_AMBUSH_AP_COST) st |= (1 << 3);
+        if (act < MW_MAX_ENTITIES && (g_game.unit_stance[act] & MW_ST_AMBUSH)) st |= (1 << 4);
+        if (act != UINT32_MAX && g_game.world.team[act] == MK_TEAM_SQUAD && ap >= MW_BRACE_AP_COST) st |= (1 << 5);
+        if (act < MW_MAX_ENTITIES && (g_game.unit_stance[act] & MW_ST_BRACE)) st |= (1 << 6);
+        if (maren_alive && ap >= MW_MED_AP_COST) st |= (1 << 7);
+        if (maren_alive) st |= (1 << 8);
+        st |= ((int)(g_game.shift_charges & 7u) << 9);
+        if (g_game.disguised_turns > 0u) st |= (1 << 13);
+        if (act == g_game.oran_id) st |= (1 << 14);
+        if (g_save_path[0] != '\0' && mw_game_has_save_file(g_save_path)) st |= (1 << 15);
     }
+    return (jint)st;
 }
 
 JNIEXPORT jint JNICALL Java_dev_maskward_game_MainActivity_nativeGetSpeakerAccent(JNIEnv *env, jclass cls) {

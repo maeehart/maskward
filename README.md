@@ -2,62 +2,66 @@
 
 **A branching-narrative tactical escape game** built in freestanding C99 on top of [`monokernel-iso`](https://github.com/maeehart/monokernel-iso) (included as the `engine/` git submodule).
 
-*Current milestone: **v0.4 playable vertical slice — Cinematic Prologue & Act I: "Should Machines Rule Us?"***
+*Current milestone: **v0.5 playable vertical slice — Tactical Combat, Firing VFX, Procedural Audio & Save/Load***
 
 > **Original IP notice:** *Maskward* is a completely original sci-fi setting, cast, and script. It explores the broad genre question of whether humanity should yield self-rule to benevolent superintelligent AIs — with zero borrowed characters, factions, locations, terminology, or text.
 
-## Screenshots (v0.4, Mali-G57 MC2 · 2388×1080 · 119–120 fps · Performance Game Mode)
+## Screenshots (v0.5, Mali-G57 MC2 · 2388×1080 · 119–120 fps · Performance Game Mode)
 
-| Prologue 1/3 (Backstory) | Chapter Title Card | Breach Narration Bridge |
+| Firing VFX — Suppress Burst & Pin | Ambush Stance & Floating Popups | Combat HUD & Cover Badges |
 |---|---|---|
-| ![Prologue](docs/phone_v04_prelude.png) | ![Title Card](docs/phone_v04_title.png) | ![Breach narration](docs/phone_v04_narration.png) |
+| ![Firing VFX](docs/phone_v05_firing.png) | ![Ambush set](docs/phone_v05_ambush.png) | ![Combat HUD](docs/phone_v05_combat.png) |
 
-| Choice 2/3 — Gain Ally or Stay Solo | Dynamic Outcome — Tarek Walks Out | Combat After Losing Tarek |
+| Prologue 1/3 with `LOAD SAVE` | Target Preview (Cover & Shot%) | Dynamic Outcome — Tarek Walks Out |
 |---|---|---|
-| ![Breach dilemma](docs/phone_v04_breach.png) | ![Tarek walks out](docs/phone_v04_tarek_left.png) | ![Combat solo](docs/phone_v04_combat.png) |
+| ![Prologue load save](docs/phone_v05_prologue_load.png) | ![Target preview](docs/phone_v05_target.png) | ![Tarek walks out](docs/phone_v04_tarek_left.png) |
 
-## What's Playable in v0.4
+## What's New in v0.5
 
-- **Cinematic 10-beat book-like opening (`MW_PHASE_STORY`):** No more jumping straight into unexplained dialogue:
-  - **Full-screen Prologue (3 pages + Chapter Title Card)** over a slow-drifting 3D view of the Salt Cistern with clean typography, drop-shadowed contrast, chapter progress dots, and **`SKIP [Y]`**. Covers the Winter Wars, why humanity willingly ceded rule to the superintelligent **Archons** (`Aurelian Concord` vs `Vaelor Covenant`), and who **Oran** is / why he woke up chained beneath Verkh harbor.
-  - **Narration bridges** between every encounter (*Bootsteps on Iron*, *Smoke and Limestone*, *The Engine Dies*) that pan the camera smoothly and trigger live world events — spawning Tarek & Maren with a crimson alarm flash when the north wall blows open.
+- **Directional Cover & `BRACE` (`2 AP`):** Crates and cistern walls grant `LOW COV` or `FULL COV` pills directly above unit nameplates. Taking `BRACE` hunkers down (`-25%` enemy hit chance, `-35%` when already in cover, immune to crits; badge reads `BRACED` or `BRACE+COV`).
+- **Three Attack Modes (cycle with `LB` or tap the top combat row):**
+  - **`SNAP` (`3 AP`):** Fast close shot (`0.85×` dmg, `-5%` hit, `5%` base crit).
+  - **`AIMED` (`5 AP`):** Deliberate shot (`1.30×` dmg, `+20%` hit, `+20%` crit, `1.5×` crit dmg).
+  - **`SUPP` (`4 AP`):** 3-round staggered suppressing burst (`0.55×` dmg, `+15%` hit) — always applies **`PINNED`** (`-25%` hit, `-3 AP` on next turn).
+- **`AMBUSH` Overwatch (`3 AP`, `X` button):** Arms a golden watch stance (`AMBUSH SET`). During the **tile-by-tile animated enemy turn**, moving guards trigger a mid-step reaction shot — cancelling the rest of their move if dropped.
+- **Active Field Medicine (`MED +10`, `3 AP`):** When **Maren** is alive and within `4.5` tiles, she can actively patch an injured ally for `+10 HP`.
+- **Visible Firing VFX & Dynamic Lighting:** Projected multi-layer glowing laser streaks + white-hot core + radial muzzle flash starbursts, hit-flash white tints, flying spark shards, breach crimson ring + camera shake, dynamic 3D point lights reflecting off the cistern water/walls, and lifted floating combat popups (`-12 PIN!`, `AMBUSH SET`).
+- **Procedural Sound Bank (`SoundBank.java`, zero external assets):** Synthesizes 15 mono 22050 Hz 16-bit PCM effects into `SoundPool` on a background thread (`UI_TICK`, `UI_CONFIRM`, `SNAP`, `AIMED`, `SUPPRESS`, `AMBUSH`, `HIT`, `CRIT`, `MISS`, `MOVE`, `BRACE`, `SHIFT`, `HEAL`, `BREACH`, `TIDE`), with persisted `SFX` / `MUTE` toggle.
+- **Versioned Quick-Save / Quick-Load (`SAV` / `LD`, `R3`):** Binary `MWSV` v1 blob with FNV-1a checksum covering story state, units, HP/AP/stances, tactical turn order, RNG, tide, flags, and combat log. Auto-saves on entering combat and at each new round; **`LOAD SAVE`** appears right beside `SKIP [Y]` on Prologue 1/3 when a save exists.
+
+## Narrative & Branching Choices (Act I: "Should Machines Rule Us?")
+
+- **Cinematic 10-beat book-like opening (`MW_PHASE_STORY`):**
+  - **Full-screen Prologue (3 pages + Chapter Title Card)** over a slow-drifting 3D view of the Salt Cistern with clean typography, drop-shadowed contrast, chapter progress dots, **`LOAD SAVE`**, and **`SKIP [Y]`**. Covers the Winter Wars, why humanity willingly ceded rule to the superintelligent **Archons** (`Aurelian Concord` vs `Vaelor Covenant`), and who **Oran** is / why he woke up chained beneath Verkh harbor.
+  - **Narration bridges** between every encounter (*Bootsteps on Iron*, *Smoke and Limestone*, *The Engine Dies*) that pan the camera smoothly and trigger live world events — spawning Tarek & Maren with a crimson alarm flash, shockwave ring, camera shake, and breach SFX when the north wall blows open.
   - **Dedicated consequence / outcome beats** after every choice, including dramatic squad-loss scenes (**`TAREK WALKS OUT`** removes Tarek from the 3D scene immediately; **`SHAKEN TRUST`** weakens Maren on Round 1).
-  - **Spotless cinematic framing:** Floating 3D-to-2D labels stay hidden during Prologue, Title, Narration, and Outcome beats, and clip cleanly above the lower choice card (`sy <= 0.48`) during `CHOICE` beats so pills never peek behind UI cards.
-- **Start completely solo (`Oran`):** No pre-built party. Allies are **gained** during Decision 2 (`Tarek` or `Maren`) and can be **lost or strained** during Decision 3 based on your stance:
-  - **Decision 1/3 · Warden Kess** *(human jailer holding you for payout)*:
-    - `[BRIBE]` `+ Kess steps aside` / `− Radio ping brings backup on Round 3`
-    - `[CHALLENGE]` `+ Kess rushes out exposed (-10 HP)` / `− Floodgate jams (surge starts R2)`
-    - `[SLIP OUT]` `+ Start dry in cover (+2 AP)` / `− Leave a chained engineer to drown`
-  - **Decision 2/3 · The Breach** *(Tarek vs Maren — both spawn live in the crimson breach)*:
-    - `[JOIN TAREK]` `+ Ally: Tarek (heavy fighter)` / `− Maren drowns (-2 conscience)`
-    - `[SAVE MAREN]` `+ Ally: Maren (heals +5 HP nearby)` / `− Tarek refuses to join you`
-    - `[STAY ALONE]` `+ 1 fewer ramp guard · +2 R1 AP` / `− Fight completely solo (no ally)`
-  - **Decision 3/3 · Archon Solis** *(superintelligent AI speaking from the green boat pad)*:
-    - `[DEFY IT]` `+ Resolve hardens (+8 Max HP)` / `− Solis flags you (+1 pier guard)`
-    - `[ADMIT DOUBT]` `+ Solis delays flood & holds 1 guard` / `− Tarek walks out if in your squad!`
-    - `[IGNORE IT]` `+ Head start (+2 R1 AP)` / `− Maren loses faith (hesitates R1)`
-- **Shapeshifting is a small, costly last resort (`SHIFT (-6HP)`):** Max `1` use per scene (never boosted by dialogue), costs **`3.0 AP` AND `6.0 HP` metabolic strain** (refuses at `<= 8 HP`), and is easily pierced up close (`4.5` tiles for regular guards, `7.0` tiles for Warden Kess).
-- **Floating 3D-to-2D world nameplates & HP bars:** Live projected pills over every character (**`ORAN (YOU)`**, **`TAREK (FIGHTER)`**, **`MAREN (MEDIC)`**, **`KESS (WARDEN)`**, **`GUARD`**) and the glowing **`ESCAPE PAD`**, plus a compact Round 1 quick-guide (`?` toggle).
-- **Dynamic rising tide & reinforcements:** Flood starts Round 4 normally — Round 2 if you challenged Kess, delayed +1 round if you admitted doubt to Solis. Bribing Kess spawns a Concord backup trooper on the ramp on Round 3.
-- **Aftermath summary:** Tracks outcome, survivors/departures (`Tarek survived` / `Lost Tarek (walked out after your doubt)` / `Maren survived` / `Fought alone`), philosophical stance (`Fierce Human Autonomy` → `Sympathetic to Stewardship`), `Autonomy / Conscience / Alert`, and every trade-off.
-- **Edge-to-edge 120 Hz Android APK (`dev.maskward.game` v0.4.0):** Zero-Gradle NDK r28 build (`174K` `libmaskward.so`, `205K` APK) with `android:isGame="true"`, `android:appCategory="game"`, `res/xml/game_mode_config.xml`, Android **Performance** Game Mode, and automatic **Moto Gametime** activation.
+  - **Spotless cinematic framing:** Floating 3D-to-2D labels stay hidden during Prologue, Title, Narration, and Outcome beats, clip cleanly above the lower choice card (`sy <= 0.48`) during `CHOICE` beats, and clamp inside the horizontal viewport so `ESCAPE PAD` never clips.
+- **Start completely solo (`Oran`):** Allies are **gained** during Decision 2 (`Tarek` or `Maren`) and can be **lost or strained** during Decision 3:
+  - **Decision 1/3 · Warden Kess:** `[BRIBE]` (R3 backup) · `[CHALLENGE]` (`-10 HP` exposed, flood R2) · `[SLIP OUT]` (`+2 AP` in cover, prisoner drowns).
+  - **Decision 2/3 · The Breach:** `[JOIN TAREK]` (heavy fighter) · `[SAVE MAREN]` (medic: passive + active `MED +10`) · `[STAY ALONE]` (`-1` ramp guard, `+2 R1 AP`, solo).
+  - **Decision 3/3 · Archon Solis:** `[DEFY IT]` (`+8 Max HP`, `+1` pier guard) · `[ADMIT DOUBT]` (delays flood & holds 1 guard, Tarek walks out!) · `[IGNORE IT]` (`+2 R1 AP`, Maren shaken R1).
+- **Shapeshifting is a small, costly last resort (`SHIFT`):** Max `1` use per scene, costs **`3.0 AP` AND `6.0 HP` metabolic strain** (refuses at `<= 8 HP`), and is pierced up close (`4.5` tiles for regular guards, `7.0` tiles for Warden Kess).
+- **Aftermath summary:** Outcome, survivors/departures, philosophical stance (`Fierce Human Autonomy` → `Sympathetic to Stewardship`), `Autonomy / Conscience / Alert`, and every trade-off.
+- **Edge-to-edge 120 Hz Android APK (`dev.maskward.game` v0.5.0):** Zero-Gradle NDK r28 build (`207K` `libmaskward.so`, `249K` APK) with `android:isGame="true"`, `android:appCategory="game"`, `res/xml/game_mode_config.xml`, Android **Performance** Game Mode, and automatic **Moto Gametime** activation.
 
 ## Project Layout
 
 ```text
 maskward/
 ├── engine/         # git submodule -> maeehart/monokernel-iso
-├── game/           # pure C99 10-beat cinematic story + tactical loop + label projection
+├── game/           # pure C99 cinematic story + tactical combat + VFX/AI/audio queues + save/load
 │   ├── story.h/.c
 │   └── maskward.h/.c
 ├── tests/          # deterministic logic tests + headless EGL/llvmpipe shot check
 │   ├── test_maskward.c
 │   └── render_shots.c
-├── android/        # thin zero-Gradle ARM64 shell (120Hz, Game Mode, LabelView, literary UI)
+├── android/        # thin zero-Gradle ARM64 shell (120Hz, Game Mode, LabelView, procedural audio)
 │   ├── build_apk.sh
 │   ├── res/xml/game_mode_config.xml
 │   ├── jni/maskward_jni.c
-│   └── java/dev/maskward/game/MainActivity.java
+│   └── java/dev/maskward/game/
+│       ├── MainActivity.java
+│       └── SoundBank.java
 └── docs/           # verified phone screenshots
 ```
 
@@ -69,10 +73,12 @@ Full controller playability from Prologue → Title Card → Narration → Decis
 |---|---|---|---|---|
 | **D-Pad / Left Stick** | — | Move highlighted choice (`▶`) | Move camera-relative 3D tile cursor (auto-previews path / shot%) | — |
 | **A / Start** | Advance page / Wake up / Continue | Confirm choice | Move / Fire (`Start` ends turn in combat) | Play Again |
-| **B / Back** | Back | Back | Snap cursor to active unit & clear preview | — |
-| **X** | — | — | Activate **SHIFT** (last-resort disguise: `-3 AP`, `-6 HP`) | — |
+| **B / Back** | Back | Back | Clear preview & focus active unit (or **`BRACE`** if cursor is already on unit) | — |
+| **X** | — | — | Activate **`AMBUSH`** (`3 AP` overwatch reaction shot) | — |
 | **Y** | **Skip Prologue** (jumps to Act I) | — | End Turn | — |
-| **LB / RB** | — | — | Focus active unit / Cycle enemy targets with shot% preview | — |
+| **LB (`L1`)** | — | — | Cycle attack mode (`SNAP 3` / `AIMED 5` / `SUPP 4`) | — |
+| **RB (`R1`)** | — | — | Cycle enemy targets with shot% preview | — |
+| **L3 / R3** | — / Quick-Save | — / Quick-Save | **`SHIFT`** (`-3 AP`, `-6 HP`) / **Quick-Save** | — |
 | **Right Stick** | Orbit camera (120 Hz) | Orbit camera (120 Hz) | Orbit camera (120 Hz) | — |
 | **LT / RT** | Zoom out / in | Zoom out / in | Zoom out / in | — |
 | **Select (×2)** | Restart Act I | Restart Act I | Restart Act I (double-press protection) | Play Again |
@@ -87,11 +93,11 @@ make all test shots
 make apk
 ```
 
-### Verified Test Results (v0.4)
+### Verified Test Results (v0.5)
 
-- **Host C99 unit tests:** `ALL MASKWARD v0.4 TESTS PASSED` (10-beat cinematic story, label suppression rules, breach flash + ally spawn, gain/lose Tarek, Maren medic/shaken, bribe R3 backup, costly minor SHIFT, extraction, full gamepad confirm path).
+- **Host C99 unit tests:** `ALL MASKWARD v0.5 TESTS PASSED` (10-beat cinematic story, gain/lose Tarek, Maren active/passive heal & shaken, bribe R3 backup, costly minor SHIFT, `SNAP`/`AIMED`/`SUPPRESS` + `PINNED`, `BRACE`, `AMBUSH` armed, dynamic point lights, beam/popup projection, `MWSV` v1 Save/Load round-trip + corrupt-checksum rejection, sequential AI completion, extraction).
 - **Headless Mesa `llvmpipe` (`960×540`):** `SHOT prelude | draws=4 tris=4872 err=0x0`, `SHOT breach | draws=4 tris=4872 err=0x0`, `SHOT combat | draws=4 tris=4872 err=0x0`.
-- **Android hardware (Mali-G57 MC2, `2388×1080`, `PERFORMANCE` Game Mode + Moto Gametime active):** `174K` `libmaskward.so`, `205K` `maskward-debug.apk`, cold launch `239–288 ms`, `119–120 fps`, visually verified Prologue 1/3 & 3/3 → Title Card → Bootsteps → Warden Kess → Breach Narration → The Breach (zero occluded labels) → Solis Narration → `TAREK WALKS OUT` → solo Combat with zero crashes/GL errors.
+- **Android hardware (Mali-G57 MC2, `2388×1080`, `PERFORMANCE` Game Mode + Moto Gametime active):** `207K` `libmaskward.so`, `249K` `maskward-debug.apk`, cold launch `264–317 ms`, `119–120 fps`, `Procedural sound bank ready (15 effects)`, auto-save + manual `SAV`/`LD` + `LOAD SAVE` verified, and live screenshots verified (`docs/phone_v05_firing.png`, `docs/phone_v05_ambush.png`, `docs/phone_v05_combat.png`, `docs/phone_v05_target.png`, `docs/phone_v05_prologue_load.png`) with zero crashes/GL errors.
 
 ## License
 
