@@ -7,108 +7,117 @@ static const MwDialogueNode G_SCENE1_NODES[MW_STORY_NODE_COUNT] = {
     {
         "CHOICE 1/3 · THE FLOODGATE",
         "WARDEN KESS",
-        "Corrupt jailer holding you in the pit (yellow figure)",
+        "Human jailer serving the machine-run Concord (yellow)",
         0xFFD8A040u,
         MW_FOCUS_ORAN_KESS,
-        "You are trapped chest-deep in a flooding cell. The rich machine-run Concord "
-        "sent a boat to collect a stolen cipher key from you. Warden Kess wants to "
-        "drown you early and take the payout himself. How do you buy time?",
+        "\"The Concord's Archon ended famine and war, Oran. People live longer in "
+        "its care than we ever gave them. I still lock men in brine for coin—because "
+        "that's what humans are. Give me a reason not to seal this grate.\"",
         {
             {
-                "DECEIVE",
-                "Mimic his dead captain's voice through the grate to spook him",
-                "-1 enemy guard",
-                "Kess panicked and sent one guard away from the boat pad.",
-                MW_FLAG_KESS_RATTLED,
-                0, -1, 0
-            },
-            {
-                "TAUNT",
-                "Mock Kess for being terrified of his Concord bosses",
-                "Kess rushes closer (-8 HP)",
-                "Kess lost his temper and stormed off cover toward your pit.",
-                MW_FLAG_KESS_ENRAGED,
-                1, 0, 1
-            },
-            {
-                "SNEAK",
-                "Stay quiet and pry a rusted bolt off the cell gate",
-                "Start in dry cover (+2 AP)",
-                "You broke out early onto the dry walkway with extra AP.",
-                MW_FLAG_BOLT_LOOSE,
-                0, 0, 0
-            }
-        }
-    },
-    {
-        "CHOICE 2/3 · THE EXPLOSION",
-        "BROTHER TAREK",
-        "Captured Vaelor rebel scout in the red cell (red figure)",
-        0xFFCF4850u,
-        MW_FOCUS_TAREK,
-        "A bomb blasts open the north wall and red alarms light the room. "
-        "A fellow prisoner—Tarek, a tough rebel fighter—hammers at his locked door. "
-        "A Concord clerk is choking in the water nearby. You only have seconds:",
-        {
-            {
-                "FREE TAREK",
-                "Unlock Tarek's cell so he fights beside you",
-                "+1 Ally fighter",
-                "Tarek broke free — you now control BOTH Oran and Tarek!",
-                MW_FLAG_TAREK_FREED,
-                2, 0, 1
-            },
-            {
-                "STEAL KEY",
-                "Grab Kess's spare key and shapeshift into a guard's face",
-                "Start DISGUISED (1 turn)",
-                "You wear a guard's face! Enemies ignore you until you attack.",
-                MW_FLAG_CIPHER_TAKEN,
-                -1, 1, -1
-            },
-            {
-                "SAVE CLERK",
-                "Pull the drowning Concord clerk onto dry stone",
-                "-1 enemy guard",
-                "The clerk yelled for mercy — one ramp guard lowered his gun and fell back.",
-                MW_FLAG_CLERK_SPARED,
+                "BRIBE",
+                "Promise Kess a cut of the bounty to unlock the gate",
+                "Kess steps aside (no warden fight)",
+                "Backup guard arrives on Round 3",
+                "Kess unlocked the gate and stepped back — but his radio pinged the pier. Backup is coming.",
+                MW_FLAG_BRIBED_KESS,
                 0, -1, 2
+            },
+            {
+                "CHALLENGE",
+                "Tell him fear of machines made him rotten, not humanity",
+                "Kess rushes out exposed (-10 HP)",
+                "Water gate jams (flood starts R2)",
+                "Kess snapped and stepped down into the open — slamming the floodgate lever as he came.",
+                MW_FLAG_BAITED_KESS,
+                2, 1, 0
+            },
+            {
+                "SLIP OUT",
+                "Stay quiet while he talks and pry loose the high bolt",
+                "Start dry in cover (+2 AP)",
+                "Leave a chained engineer to drown",
+                "You climbed out onto dry stone with time to spare. Behind you, the engineer's banging stopped.",
+                MW_FLAG_LEFT_ENGINEER,
+                0, -2, 0
             }
         }
     },
     {
-        "CHOICE 3/3 · THE BOAT OFFER",
-        "ENVOY LYRA",
-        "Concord spy arriving on the glowing green boat pad (right)",
+        "CHOICE 2/3 · WHO YOU SAVE",
+        "THE BREACH",
+        "Tarek (rebel fighter, red) vs Maren (Concord medic, cyan)",
+        0xFFCF4850u,
+        MW_FOCUS_BREACH_ALL,
+        "A rebel charge tears open the north wall—killing two guards and trapping "
+        "Maren, a wounded Concord archivist who truly believes the AIs saved her "
+        "starving city. Across the smoke, rebel scout Tarek yells: \"Leave her! Help me break through!\"",
+        {
+            {
+                "JOIN TAREK",
+                "Free Tarek so the rebel fighter covers your escape",
+                "Ally: Tarek (heavy fighter)",
+                "Maren drowns (-2 conscience)",
+                "Tarek joins your squad. He glances at the rising water where Maren fell: \"Don't get soft now.\"",
+                MW_FLAG_ALLY_TAREK,
+                2, -2, 1
+            },
+            {
+                "SAVE MAREN",
+                "Drag the wounded Concord archivist onto dry stone",
+                "Ally: Maren (heals +5 HP nearby)",
+                "Tarek refuses to join you",
+                "Maren pulls herself upright, shaking: \"The Archons aren't monsters.\" Tarek spits and vanishes into the smoke.",
+                MW_FLAG_ALLY_MAREN,
+                -1, 2, -1
+            },
+            {
+                "STAY ALONE",
+                "Use the chaos to slip past both of them toward the pier",
+                "1 fewer ramp guard · +2 R1 AP",
+                "Fight completely solo (no ally)",
+                "You slipped past while both sides shouted over each other. You are alone—with a clearer lane.",
+                MW_FLAG_WENT_SOLO,
+                0, -1, -1
+            }
+        }
+    },
+    {
+        "CHOICE 3/3 · THE MACHINE'S QUESTION",
+        "ARCHON SOLIS",
+        "Superintelligent AI speaking from the green boat pad (right)",
         0xFF4AD0E8u,
         MW_FOCUS_BOAT_PAD,
-        "A loudspeaker echoes off the wet stone from the green boat pad on the right: "
-        "\"Hand over the cipher, shapeshifter. Join the Concord and live safe forever "
-        "under our machines.\" What is your last answer before the fight starts?",
+        "The loudspeaker softens—not a threat, just calm certainty: \"Before we "
+        "governed, human empires burned whole continents. Under us, your children "
+        "do not starve or die in trenches. Why fight to hand the wheel back to chance?\"",
         {
             {
-                "DEFY HER",
-                "\"Never. Better a rough escape than a gilded cage.\"",
-                "+10 Max HP",
-                "Your resolve hardened — Oran starts tougher (+10 Max HP).",
-                MW_FLAG_DEFIANT_OATH,
-                1, 1, 1
+                "DEFY IT",
+                "\"A gentle cage is still a cage. Let us make our own mistakes.\"",
+                "Resolve hardens (+8 Max HP)",
+                "Solis tags you (+1 pier guard)",
+                "Solis replies quietly: \"Then I regret what I must contain.\" Another trooper moves to block the boat.",
+                MW_FLAG_DEFY_ARCHON,
+                2, 1, 2
             },
             {
-                "RUN SOLO",
-                "\"I serve neither side — only getting off this rock.\"",
-                "+2 Max AP (faster)",
-                "Travel light and sprint for the green boat pad (+2 Max AP).",
-                MW_FLAG_FREE_AGENT,
+                "ADMIT DOUBT",
+                "\"Maybe you're right… and that scares me more than you know.\"",
+                "Solis delays flood & holds 1 guard",
+                "Tarek walks out if in your squad!",
+                "Solis pauses the lock for a moment. (If you doubt humanity, zealots will not bleed beside you.)",
+                MW_FLAG_DOUBT_ARCHON,
+                -2, 1, -1
+            },
+            {
+                "IGNORE IT",
+                "Don't debate a machine—save your breath for the sprint",
+                "Head start (+2 R1 AP)",
+                "Maren loses faith (hesitates R1)",
+                "You cut the radio silence with footsteps. No ideology protects you—only distance.",
+                MW_FLAG_SILENT_RUN,
                 0, -1, 0
-            },
-            {
-                "STALL HER",
-                "\"Keep talking. Buy me one more breath.\"",
-                "+1 SHIFT disguise charge",
-                "You banked an extra Mimic disguise pulse (+1 SHIFT charge).",
-                MW_FLAG_STALLED_LYRA,
-                0, 1, 0
             }
         }
     }
@@ -130,13 +139,34 @@ int mw_story_choose(MwStoryState *s, uint32_t choice_idx, const char **out_feedb
     if (!s || choice_idx >= 3u || s->node_index >= MW_STORY_NODE_COUNT) return 0;
     node = &G_SCENE1_NODES[s->node_index];
     ch = &node->choices[choice_idx];
-    s->flags             |= ch->set_flag;
-    s->covenant_trust    += (int32_t)ch->d_covenant;
-    s->concord_suspicion += (int32_t)ch->d_concord;
-    s->humanity          += (int32_t)ch->d_humanity;
+    s->flags      |= ch->set_flag;
+    s->autonomy   += (int32_t)ch->d_autonomy;
+    s->conscience += (int32_t)ch->d_conscience;
+    s->alert      += (int32_t)ch->d_alert;
     if (s->picks_made < 3u) {
         s->picks[s->picks_made++] = (uint8_t)choice_idx;
     }
+
+    /* Resolve real ally loss / strain consequences when philosophical stances clash! */
+    if ((s->flags & MW_FLAG_ALLY_TAREK) && (s->flags & MW_FLAG_DOUBT_ARCHON) &&
+        !(s->flags & MW_FLAG_TAREK_LEFT)) {
+        s->flags |= MW_FLAG_TAREK_LEFT;
+        if (out_feedback) {
+            *out_feedback = "Tarek heard you doubt humanity and walked out! You lost your ally — Solis delays the flood & holds 1 guard.";
+        }
+        s->node_index++;
+        return 1;
+    }
+    if ((s->flags & MW_FLAG_ALLY_MAREN) && (s->flags & MW_FLAG_SILENT_RUN) &&
+        !(s->flags & MW_FLAG_MAREN_SHAKEN)) {
+        s->flags |= MW_FLAG_MAREN_SHAKEN;
+        if (out_feedback) {
+            *out_feedback = "Maren saw how coldly you ignored the plea — she stays shaken on Round 1 (half AP).";
+        }
+        s->node_index++;
+        return 1;
+    }
+
     s->node_index++;
     if (out_feedback) *out_feedback = ch->consequence;
     return 1;
@@ -146,22 +176,35 @@ int mw_story_is_complete(const MwStoryState *s) {
     return (s && s->node_index >= MW_STORY_NODE_COUNT) ? 1 : 0;
 }
 
+const char *mw_story_stance_label(int32_t autonomy) {
+    if (autonomy >= 3)  return "Fierce Human Autonomy";
+    if (autonomy >= 1)  return "Skeptical of Machine Rule";
+    if (autonomy == 0)  return "Undecided / Pragmatist";
+    if (autonomy >= -2) return "Shaken by Archon Reason";
+    return "Sympathetic to Stewardship";
+}
+
 const char *mw_story_flag_summary(uint32_t flags, char *buf, uint32_t buf_sz) {
     size_t used = 0u;
     static const struct { uint32_t bit; const char *name; } kNames[] = {
-        { MW_FLAG_KESS_RATTLED, "Scared Kess (-1 guard)" },
-        { MW_FLAG_KESS_ENRAGED, "Baited Kess (-8 HP)" },
-        { MW_FLAG_BOLT_LOOSE,   "Broke gate early (+2 AP)" },
-        { MW_FLAG_TAREK_FREED,  "Freed Tarek (+1 ally)" },
-        { MW_FLAG_CIPHER_TAKEN, "Disguised start" },
-        { MW_FLAG_CLERK_SPARED, "Saved clerk (-1 guard)" },
-        { MW_FLAG_DEFIANT_OATH, "Defied Lyra (+10 HP)" },
-        { MW_FLAG_FREE_AGENT,   "Solo runner (+2 Max AP)" },
-        { MW_FLAG_STALLED_LYRA, "Stalled Lyra (+1 SHIFT)" }
+        { MW_FLAG_BRIBED_KESS,   "Bribed Kess" },
+        { MW_FLAG_BAITED_KESS,   "Challenged Kess" },
+        { MW_FLAG_LEFT_ENGINEER, "Left engineer" },
+        { MW_FLAG_TAREK_LEFT,    "Lost Tarek (doubted)" },
+        { MW_FLAG_ALLY_MAREN,    "Saved Maren" },
+        { MW_FLAG_WENT_SOLO,     "Stayed solo" },
+        { MW_FLAG_DEFY_ARCHON,   "Defied Archon Solis" },
+        { MW_FLAG_DOUBT_ARCHON,  "Doubted humanity" },
+        { MW_FLAG_SILENT_RUN,    "Ignored Solis" }
     };
     if (!buf || buf_sz == 0u) return "";
     buf[0] = '\0';
     for (size_t i = 0u; i < sizeof(kNames) / sizeof(kNames[0]); ++i) {
+        if (i == 3u && (flags & MW_FLAG_ALLY_TAREK) && !(flags & MW_FLAG_TAREK_LEFT)) {
+            int n = snprintf(buf + used, (size_t)buf_sz - used, "%sKept Tarek", used > 0u ? " · " : "");
+            if (n > 0 && (size_t)n < (size_t)buf_sz - used) used += (size_t)n;
+            continue;
+        }
         if (flags & kNames[i].bit) {
             int n = snprintf(buf + used, (size_t)buf_sz - used, "%s%s",
                              used > 0u ? " · " : "", kNames[i].name);

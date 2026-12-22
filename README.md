@@ -2,40 +2,37 @@
 
 **A branching-narrative tactical escape game** built in freestanding C99 on top of [`monokernel-iso`](https://github.com/maeehart/monokernel-iso) (included as the `engine/` git submodule).
 
-*Current milestone: **v0.2 playable vertical slice — Act I, Scene I: "The Rising Gate"***
+*Current milestone: **v0.3 playable vertical slice — Act I: "Should Machines Rule Us?"***
 
-> **Original IP notice:** *Maskward* is a completely original sci-fi setting, cast, and script. It takes broad genre inspiration from classic space-opera themes (a biological shapeshifter caught between a machine-stewarded confederation and an austere martial empire), with zero borrowed characters, factions, locations, terminology, or text.
+> **Original IP notice:** *Maskward* is a completely original sci-fi setting, cast, and script. It explores the broad genre question of whether humanity should yield self-rule to benevolent superintelligent AIs — with zero borrowed characters, factions, locations, terminology, or text.
 
-## Screenshots (v0.1, Mali-G57 MC2 · 2388×1080 · 119–120 fps)
+## Screenshots (v0.3, Mali-G57 MC2 · 2388×1080 · 119–120 fps · Performance Game Mode)
 
-| Opening Interrogation (`1/3`) | Two-Tap A* Path Preview (`VEILED`) | Round 2 After Mimic Bluff |
+| Intro Briefing (Solo Start) | Choice 2/3 — Gain Ally or Stay Solo | Combat After Losing Tarek |
 |---|---|---|
-| ![Opening dialogue](docs/phone_dialogue.png) | ![Path preview](docs/phone_path_preview.png) | ![Combat Round 2](docs/phone_combat_r2.png) |
+| ![Intro briefing](docs/phone_v03_intro.png) | ![Breach dilemma](docs/phone_v03_breach.png) | ![Combat solo](docs/phone_v03_combat.png) |
 
-## What's Playable in v0.2
+## What's Playable in v0.3
 
-- **Intro briefing screen (`MW_PHASE_INTRO`):** Explains who you are (**Oran**, a captured shapeshifter), what the conflict is (**machine-run Concord vs rebel Vaelor pilgrims**), your goal (**escape to the green `ESCAPE PAD` or defeat all guards**), and a color-coded cast legend over the live 3D Salt Cistern.
-- **Plain-English 3-step branching choices** with speaker roles, camera focus panning to each speaker/objective, a `↳` consequence banner showing what just happened, and right-aligned effect hints on every button:
-  - **Choice 1/3 · Warden Kess** *(your jailer, yellow figure)*:
-    - `[DECEIVE]` → `-1 enemy guard`
-    - `[TAUNT]` → `Kess rushes closer (-8 HP)`
-    - `[SNEAK]` → `Start in dry cover (+2 AP)`
-  - **Choice 2/3 · Brother Tarek** *(rebel prisoner, red figure)*:
-    - `[FREE TAREK]` → `+1 Ally fighter`
-    - `[STEAL KEY]` → `Start DISGUISED (1 turn)`
-    - `[SAVE CLERK]` → `-1 enemy guard`
-  - **Choice 3/3 · Envoy Lyra** *(Concord spy on the green boat pad, right)*:
-    - `[DEFY HER]` → `+10 Max HP`
-    - `[RUN SOLO]` → `+2 Max AP (faster)`
-    - `[STALL HER]` → `+1 SHIFT disguise charge`
-- **Floating 3D-to-2D world nameplates & HP bars:** Live projected pills directly over every character (**`ORAN (YOU)`**, **`TAREK (ALLY)`**, **`KESS (WARDEN)`**, **`GUARD`**) and the glowing **`ESCAPE PAD`** so you always know who is who and where to go.
-- **First-turn combat quick-guide (`?` toggle):** Auto-shown at the start of combat, auto-hidden after your first move or shot, and toggleable anytime via top-right **`?`**.
-- **Signature Mimic mechanic (`SHIFT`):** Spend `2.0 AP` + `1` charge to wear a Concord trooper's face. Enemies ignore you until you fire or end a turn within `2.5` tiles of a scanner. When Brother Tarek is alive, enemies divert toward him while you stay veiled.
-- **Tactical escape combat (`24×16` multi-elevation Salt Cistern):**
-  - Flooded basin (`z = -0.22`, `2×` AP wading), dry limestone causeway (`z = 0.00`), stepped ramp (`z = 0.36`), and raised extraction skiff pad (`z = 0.72`).
-  - **Rising Tide Surge:** After Round 3, brine surges higher (`mk_renderer_set_tile_colors` dynamic re-bake) and deals `4` damage per round to anyone still standing in the basin.
-  - **Win / Lose outcomes:** Reach the emerald **`ESCAPE PAD`** (`ESCAPED!`), clear all hostiles (`ALL GUARDS DEFEATED!`), or fall (`CAPTURED`), with full choice/faction summary and instant `PLAY AGAIN`.
-- **Edge-to-edge 120 Hz Android APK (`dev.maskward.game` v0.2.0):** Zero-Gradle NDK r28 build (`157K` `libmaskward.so`, `185K` APK) with `android:isGame="true"`, `android:appCategory="game"`, and `res/xml/game_mode_config.xml` (Performance & Battery Game Modes, no forced downscaling/FPS cap).
+- **Philosophical premise up front (`MW_PHASE_INTRO`):** Should humanity surrender self-rule to superintelligent AIs (**Archons**) that genuinely ended hunger and war — or keep flawed human freedom at a bloody cost?
+- **Start completely solo (`Oran`):** No pre-built party. Allies are **gained** during Choice 2 (`Tarek` or `Maren`) and can be **lost or strained** during Choice 3 based on your stance:
+  - **Choice 1/3 · Warden Kess** *(human jailer serving the Concord)*:
+    - `[BRIBE]` `+ Kess steps aside` / `− Backup guard arrives on Round 3`
+    - `[CHALLENGE]` `+ Kess rushes out exposed (-10 HP)` / `− Water gate jams (flood starts R2)`
+    - `[SLIP OUT]` `+ Start dry in cover (+2 AP)` / `− Leave a chained engineer to drown`
+  - **Choice 2/3 · The Breach** *(Tarek vs Maren — both appear live on screen)*:
+    - `[JOIN TAREK]` `+ Ally: Tarek (heavy fighter)` / `− Maren drowns (-2 conscience)`
+    - `[SAVE MAREN]` `+ Ally: Maren (heals +5 HP nearby)` / `− Tarek refuses to join you`
+    - `[STAY ALONE]` `+ 1 fewer ramp guard · +2 R1 AP` / `− Fight completely solo (no ally)`
+  - **Choice 3/3 · Archon Solis** *(superintelligent AI speaking from the boat pad)*:
+    - `[DEFY IT]` `+ Resolve hardens (+8 Max HP)` / `− Solis tags you (+1 pier guard)`
+    - `[ADMIT DOUBT]` `+ Solis delays flood & holds 1 guard` / `− Tarek walks out if in your squad!`
+    - `[IGNORE IT]` `+ Head start (+2 R1 AP)` / `− Maren loses faith (hesitates R1)`
+- **Shapeshifting is a small, costly last resort (`SHIFT (-6HP)`):** Max `1` use per scene (never boosted by dialogue), costs **`3.0 AP` AND `6.0 HP` metabolic strain** (refuses at `<= 8 HP`), and is easily pierced up close (`4.5` tiles for regular guards, `7.0` tiles for Warden Kess).
+- **Floating 3D-to-2D world nameplates & HP bars:** Live projected pills over every character (**`ORAN (YOU)`**, **`TAREK (FIGHTER)`**, **`MAREN (MEDIC)`**, **`KESS (WARDEN)`**, **`GUARD`**) and the glowing **`ESCAPE PAD`**, plus a compact Round 1 quick-guide (`?` toggle).
+- **Dynamic rising tide & reinforcements:** Flood starts Round 4 normally — Round 2 if you challenged Kess, delayed +1 round if you admitted doubt to Solis. Bribing Kess spawns a Concord backup trooper on the ramp on Round 3.
+- **Aftermath summary:** Tracks outcome, survivors/departures (`Tarek survived` / `Lost Tarek (walked out after your doubt)` / `Maren survived` / `Fought alone`), philosophical stance (`Fierce Human Autonomy` → `Sympathetic to Stewardship`), `Autonomy / Conscience / Alert`, and every trade-off.
+- **Edge-to-edge 120 Hz Android APK (`dev.maskward.game` v0.3.0):** Zero-Gradle NDK r28 build (`163K` `libmaskward.so`, `193K` APK) with `android:isGame="true"`, `android:appCategory="game"`, `res/xml/game_mode_config.xml`, Android **Performance** Game Mode, and automatic **Moto Gametime** activation.
 
 ## Project Layout
 
@@ -65,7 +62,7 @@ Full controller playability from Intro → Dialogue → Combat → Aftermath (ze
 | **D-Pad / Left Stick** | Move highlighted choice (`▶`) | Move camera-relative 3D tile cursor (auto-previews path / shot%) | — |
 | **A / Start** | Begin / Confirm choice | Move to tile / Fire at enemy (`Start` ends turn in combat) | Play Again |
 | **B / Back** | Back | Snap cursor to active unit & clear preview | — |
-| **X** | — | Activate **SHIFT** (Mimic Disguise) | — |
+| **X** | — | Activate **SHIFT** (last-resort disguise: `-3 AP`, `-6 HP`) | — |
 | **Y** | — | End Turn | — |
 | **LB / RB** | — | Focus active unit / Cycle enemy targets with shot% preview | — |
 | **Right Stick** | Orbit camera (120 Hz) | Orbit camera (120 Hz) | — |
@@ -82,11 +79,11 @@ make all test shots
 make apk
 ```
 
-### Verified Test Results (v0.2)
+### Verified Test Results (v0.3)
 
-- **Host C99 unit tests:** `ALL MASKWARD TESTS PASSED` (intro, projected labels, help toggle, dialogue branches, Mimic Shift, rising tide, gamepad controls).
+- **Host C99 unit tests:** `ALL MASKWARD v0.3 TESTS PASSED` (solo start, gain/lose Tarek, Maren medic/shaken, bribe R3 backup, costly minor SHIFT, extraction, gamepad).
 - **Headless Mesa `llvmpipe` (`960×540`):** `SHOT dialogue | draws=4 tris=4872 err=0x0`, `SHOT combat | draws=4 tris=4872 err=0x0`.
-- **Android APK (`make apk` + `aapt2`):** `157K` `libmaskward.so`, `185K` `maskward-debug.apk` (`versionCode=2`, `isGame=true`, `appCategory=0`, `android.game_mode_config` verified). *(On-device v0.2 install pending USB reconnect; v0.1 verified at `228 ms` cold launch, `117–120 fps` on Mali-G57 MC2.)*
+- **Android hardware (Mali-G57 MC2, `2388×1080`, `performance` Game Mode + Moto Gametime active):** `163K` `libmaskward.so`, `193K` `maskward-debug.apk`, cold launch `240–327 ms`, `119–120 fps`, verified Intro → Challenge Kess → Join Tarek → Admit Doubt (Tarek walks out!) with zero crashes/GL errors.
 
 ## License
 

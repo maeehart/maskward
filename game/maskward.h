@@ -31,13 +31,17 @@ typedef enum MwOutcome {
     MW_OUTCOME_CAPTURED  = 3
 } MwOutcome;
 
+#define MW_SHIFT_AP_COST 3.0f
+#define MW_SHIFT_HP_COST 6.0f
+
 typedef enum MwLabelKind {
     MW_LBL_ORAN     = 0,
     MW_LBL_ALLY     = 1,
     MW_LBL_WARDEN   = 2,
     MW_LBL_ENEMY    = 3,
     MW_LBL_EXTRACT  = 4,
-    MW_LBL_PRISONER = 5
+    MW_LBL_PRISONER = 5,
+    MW_LBL_MAREN    = 6
 } MwLabelKind;
 
 typedef struct MwLabel {
@@ -61,16 +65,19 @@ typedef struct MwGame {
     /* Key entity IDs (UINT32_MAX if absent) */
     uint32_t     oran_id;
     uint32_t     tarek_id;
+    uint32_t     maren_id;
     uint32_t     kess_id;
 
-    /* Mimic disguise mechanic */
+    /* Minor, costly Mimic quirk */
     uint32_t     shift_charges;
     uint32_t     disguised_turns;
     uint32_t     enemies_killed;
 
-    /* Rising tide surge mechanic */
+    /* Rising tide surge & bribe alert reinforcement */
     uint32_t     tide_level;
+    uint32_t     tide_start_round;
     uint32_t     last_surge_round;
+    int          reinf_spawned;
 
     /* UI selection & two-tap / gamepad cursor state */
     uint32_t     selected_enemy;

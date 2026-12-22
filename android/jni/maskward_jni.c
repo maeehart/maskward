@@ -330,12 +330,12 @@ JNIEXPORT jstring JNICALL Java_dev_maskward_game_MainActivity_nativeGetLog(JNIEn
 
 JNIEXPORT jobjectArray JNICALL Java_dev_maskward_game_MainActivity_nativeGetDialoguePack(JNIEnv *env, jclass cls) {
     jclass strCls = (*env)->FindClass(env, "java/lang/String");
-    jobjectArray arr = (*env)->NewObjectArray(env, 11, strCls, NULL);
+    jobjectArray arr = (*env)->NewObjectArray(env, 14, strCls, NULL);
     const MwDialogueNode *n;
     char cbuf[192];
     (void)cls;
     if (!g_game_ready || g_game.phase != MW_PHASE_DIALOGUE) {
-        for (int i = 0; i < 11; ++i) (*env)->SetObjectArrayElement(env, arr, i, (*env)->NewStringUTF(env, ""));
+        for (int i = 0; i < 14; ++i) (*env)->SetObjectArrayElement(env, arr, i, (*env)->NewStringUTF(env, ""));
         return arr;
     }
     n = mw_story_get_node(g_game.story.node_index);
@@ -348,27 +348,37 @@ JNIEXPORT jobjectArray JNICALL Java_dev_maskward_game_MainActivity_nativeGetDial
     for (int i = 0; i < 3; ++i) {
         snprintf(cbuf, sizeof(cbuf), "[%s]  %s", n->choices[i].tag, n->choices[i].label);
         (*env)->SetObjectArrayElement(env, arr, 5 + i, (*env)->NewStringUTF(env, cbuf));
-        (*env)->SetObjectArrayElement(env, arr, 8 + i, (*env)->NewStringUTF(env, n->choices[i].effect_hint));
+        (*env)->SetObjectArrayElement(env, arr, 8 + i, (*env)->NewStringUTF(env, n->choices[i].good_side));
+        (*env)->SetObjectArrayElement(env, arr, 11 + i, (*env)->NewStringUTF(env, n->choices[i].bad_side));
     }
     return arr;
 }
 
 JNIEXPORT jstring JNICALL Java_dev_maskward_game_MainActivity_nativeGetSummaryText(JNIEnv *env, jclass cls) {
-    char flags[256];
-    char buf[560];
+    char flags[280];
+    char buf[640];
     float hp = (g_game_ready && g_game.oran_id != UINT32_MAX) ? g_game.world.hp[g_game.oran_id] : 0.0f;
+    const char *ally = "Fought alone";
     (void)cls;
     if (!g_game_ready) return (*env)->NewStringUTF(env, "");
+    if (g_game.story.flags & MW_FLAG_TAREK_LEFT) {
+        ally = "Lost Tarek (walked out after your doubt)";
+    } else if (g_game.tarek_id != UINT32_MAX) {
+        ally = (g_game.world.flags[g_game.tarek_id] & MK_ENT_ALIVE) ? "Tarek survived" : "Tarek fell";
+    } else if (g_game.maren_id != UINT32_MAX) {
+        ally = (g_game.world.flags[g_game.maren_id] & MK_ENT_ALIVE) ? "Maren survived" : "Maren fell";
+    }
     mw_story_flag_summary(g_game.story.flags, flags, sizeof(flags));
     snprintf(buf, sizeof(buf),
              "%s\n"
-             "Rounds: %u  ·  Oran HP: %.0f  ·  Guards defeated: %u\n"
-             "Your choices: %s\n"
-             "Covenant (rebels) %+d  ·  Concord Suspicion %+d  ·  Humanity %+d\n"
+             "Rounds: %u  ·  Oran HP: %.0f  ·  Guards down: %u  ·  %s\n"
+             "Stance: %s  (Autonomy %+d · Conscience %+d · Alert %+d)\n"
+             "Trade-offs: %s\n"
              "Next chapter: Act I, Scene II — The Salvage Ship",
              mw_game_outcome_title(g_game.outcome),
-             g_game.world.tactical.round_index, hp, g_game.enemies_killed,
-             flags[0] ? flags : "None",
-             g_game.story.covenant_trust, g_game.story.concord_suspicion, g_game.story.humanity);
+             g_game.world.tactical.round_index, hp, g_game.enemies_killed, ally,
+             mw_story_stance_label(g_game.story.autonomy),
+             g_game.story.autonomy, g_game.story.conscience, g_game.story.alert,
+             flags[0] ? flags : "None");
     return (*env)->NewStringUTF(env, buf);
 }

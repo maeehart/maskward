@@ -122,11 +122,12 @@ public class MainActivity extends Activity {
         private static int accentForKind(int kind) {
             switch (kind) {
                 case 0: return Color.rgb(92, 232, 174);  /* ORAN */
-                case 1: return Color.rgb(242, 108, 120); /* TAREK ALLY */
+                case 1: return Color.rgb(242, 108, 120); /* TAREK FIGHTER */
                 case 2: return Color.rgb(242, 186, 72);  /* KESS WARDEN */
                 case 3: return Color.rgb(122, 190, 242); /* GUARD */
                 case 4: return Color.rgb(72, 238, 152);  /* ESCAPE PAD */
-                default: return Color.rgb(242, 108, 120); /* PRISONER */
+                case 6: return Color.rgb(176, 232, 252); /* MAREN MEDIC */
+                default: return Color.rgb(242, 108, 120); /* REBEL */
             }
         }
 
@@ -186,6 +187,7 @@ public class MainActivity extends Activity {
     private final LinearLayout[] choiceRows = new LinearLayout[3];
     private final TextView[] choiceTexts = new TextView[3];
     private final TextView[] choiceEffects = new TextView[3];
+    private final TextView[] choiceBads = new TextView[3];
     private Button shiftBtn, turnBtn;
     private final Handler uiHandler = new Handler(Looper.getMainLooper());
     private int viewW = 1, viewH = 1;
@@ -259,7 +261,7 @@ public class MainActivity extends Activity {
             helpBanner.setVisibility(View.GONE);
             String[] pack = nativeGetDialoguePack();
             int sel = nativeGetDlgCursor();
-            if (pack != null && pack.length >= 11) {
+            if (pack != null && pack.length >= 14) {
                 dlgAccent.setBackgroundColor(nativeGetSpeakerAccent());
                 dlgTitle.setText(pack[0]);
                 dlgSpeaker.setText(pack[1]);
@@ -276,8 +278,10 @@ public class MainActivity extends Activity {
                     choiceRows[i].setBackgroundColor(active ? BG_CHOICE_SEL : BG_CHOICE);
                     choiceTexts[i].setText((active ? "▶ " : "   ") + pack[5 + i]);
                     choiceTexts[i].setTextColor(active ? Color.WHITE : Color.rgb(218, 232, 244));
-                    choiceEffects[i].setText("→ " + pack[8 + i]);
-                    choiceEffects[i].setTextColor(active ? Color.rgb(160, 255, 206) : Color.rgb(122, 214, 178));
+                    choiceEffects[i].setText("+ " + pack[8 + i]);
+                    choiceEffects[i].setTextColor(active ? Color.rgb(154, 255, 200) : Color.rgb(112, 214, 168));
+                    choiceBads[i].setText("− " + pack[11 + i]);
+                    choiceBads[i].setTextColor(active ? Color.rgb(255, 196, 152) : Color.rgb(226, 150, 122));
                 }
             }
         } else if (phase == PHASE_COMBAT) {
@@ -291,11 +295,11 @@ public class MainActivity extends Activity {
             boolean veiled = (st & 256) != 0;
             boolean oranActive = (st & 512) != 0;
             if (veiled) {
-                shiftBtn.setText("[X] DISGUISED");
+                shiftBtn.setText("[X] MASKED");
                 shiftBtn.setBackgroundColor(BG_VEIL);
                 shiftBtn.setEnabled(false);
             } else {
-                shiftBtn.setText("[X] SHIFT (" + charges + ")");
+                shiftBtn.setText(charges > 0 ? "[X] SHIFT (-6HP)" : "[X] SHIFT (0)");
                 boolean canUse = (charges > 0) && oranActive;
                 shiftBtn.setBackgroundColor(canUse ? BG_ACTION : BG_DISABLED);
                 shiftBtn.setEnabled(canUse);
@@ -386,7 +390,7 @@ public class MainActivity extends Activity {
         helpBanner.setPadding(20, 10, 20, 10);
         helpBanner.setText(
                 "GOAL: Move ORAN (green) onto the ESCAPE PAD on the right — or defeat every guard.\n" +
-                "HOW: D-Pad/Tap tile -> A/Tap again to move  ·  RB/Tap enemy -> A to shoot  ·  X = SHIFT disguise (guards ignore you 1 turn)  ·  Y = End Turn  ·  LB = find unit");
+                "HOW: D-Pad/Tap tile -> A/Tap again to move  ·  RB/Tap enemy -> A to shoot  ·  X = SHIFT (last resort: -3 AP, -6 HP; close guards & Kess still spot you)  ·  Y = End Turn  ·  LB = find unit");
         final FrameLayout.LayoutParams helpLp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP | Gravity.START);
@@ -432,7 +436,7 @@ public class MainActivity extends Activity {
         // Bottom-right tactical action bar (combat)
         combatBar = new LinearLayout(this);
         combatBar.setOrientation(LinearLayout.HORIZONTAL);
-        shiftBtn = makeChip("[X] SHIFT (1)", BG_ACTION);
+        shiftBtn = makeChip("[X] SHIFT (-6HP)", BG_ACTION);
         shiftBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
         shiftBtn.setPadding(26, 14, 26, 14);
         shiftBtn.setOnClickListener(v -> runGlThenSync(MainActivity::nativeShift));
@@ -467,7 +471,7 @@ public class MainActivity extends Activity {
         titleTv.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
         titleRow.addView(titleTv);
         TextView subTv = new TextView(this);
-        subTv.setText("   ACT I · THE SALT CISTERN");
+        subTv.setText("   ACT I · SHOULD MACHINES RULE US?");
         subTv.setTextColor(Color.rgb(180, 206, 224));
         subTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
         subTv.setTypeface(Typeface.MONOSPACE);
@@ -480,16 +484,16 @@ public class MainActivity extends Activity {
         briefTv.setLineSpacing(2.5f, 1.12f);
         briefTv.setPadding(0, 8, 0, 8);
         briefTv.setText(
-                "• WHO YOU ARE:  Oran — a captured shapeshifter. Use SHIFT to copy a guard's face and walk past enemies unseen.\n" +
-                "• THE WAR:  You stole a secret cipher from the machine-run Concord. Now their boat is arriving—and rebel pilgrims broke in to grab it.\n" +
-                "• YOUR GOAL:  Make 3 quick choices that change the fight, then escape to the green ESCAPE PAD on the right (or defeat all guards).");
+                "• THE QUESTION:  Superintelligent AIs (Archons) ended hunger and war—in exchange for human self-rule. The rebel Covenant fights to take it back, whatever the blood price.\n" +
+                "• YOU START ALONE:  Oran is trapped solo in a flooding salt cistern. Every choice helps AND hurts—and can win or lose allies along the way.\n" +
+                "• YOUR TRAIT:  Reshaping your face (SHIFT) is painful, rare, and unreliable—a last resort, not a free pass. Reach the green ESCAPE PAD (right) or survive.");
         introCard.addView(briefTv);
 
         LinearLayout introBottom = new LinearLayout(this);
         introBottom.setOrientation(LinearLayout.HORIZONTAL);
         introBottom.setGravity(Gravity.CENTER_VERTICAL);
         TextView castTv = new TextView(this);
-        castTv.setText("GREEN = Oran (You)   ·   RED = Tarek (Rebel)   ·   YELLOW = Kess (Warden)   ·   BLUE = Guards");
+        castTv.setText("GREEN = Oran (Solo start)   ·   YELLOW = Kess (Warden)   ·   BLUE = Guards");
         castTv.setTextColor(Color.rgb(172, 202, 220));
         castTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
         castTv.setTypeface(Typeface.MONOSPACE);
@@ -574,14 +578,28 @@ public class MainActivity extends Activity {
             row.addView(mainT, new LinearLayout.LayoutParams(
                     0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.0f));
 
-            TextView effT = new TextView(this);
-            effT.setTextColor(Color.rgb(122, 214, 178));
-            effT.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.8f);
-            effT.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-            LinearLayout.LayoutParams efLp = new LinearLayout.LayoutParams(
+            LinearLayout tradeCol = new LinearLayout(this);
+            tradeCol.setOrientation(LinearLayout.VERTICAL);
+            tradeCol.setGravity(Gravity.END);
+            LinearLayout.LayoutParams tcLp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            efLp.setMargins(16, 0, 0, 0);
-            row.addView(effT, efLp);
+            tcLp.setMargins(18, 0, 0, 0);
+
+            TextView effT = new TextView(this);
+            effT.setTextColor(Color.rgb(112, 214, 168));
+            effT.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.2f);
+            effT.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+            effT.setGravity(Gravity.END);
+            tradeCol.addView(effT);
+
+            TextView badT = new TextView(this);
+            badT.setTextColor(Color.rgb(226, 150, 122));
+            badT.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.0f);
+            badT.setTypeface(Typeface.MONOSPACE);
+            badT.setGravity(Gravity.END);
+            tradeCol.addView(badT);
+
+            row.addView(tradeCol, tcLp);
 
             LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -590,6 +608,7 @@ public class MainActivity extends Activity {
             choiceRows[i] = row;
             choiceTexts[i] = mainT;
             choiceEffects[i] = effT;
+            choiceBads[i] = badT;
         }
         final FrameLayout.LayoutParams dlgLp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT,

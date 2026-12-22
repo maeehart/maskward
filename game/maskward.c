@@ -20,8 +20,9 @@ static const uint32_t COL_WATER_SURGE = MW_RGBA(48, 138, 172);
 static const uint32_t COL_WATER_DEEP  = MW_RGBA(70, 176, 208);
 
 static const uint32_t TINT_ORAN       = MW_RGBA(116, 232, 184);
-static const uint32_t TINT_ORAN_SHIFT = MW_RGBA(110, 206, 248); /* Wears Concord trooper face */
-static const uint32_t TINT_TAREK      = MW_RGBA(218, 76, 90);   /* Vaelor Covenant pilgrim */
+static const uint32_t TINT_ORAN_SHIFT = MW_RGBA(110, 206, 248); /* Borrowed guard face */
+static const uint32_t TINT_TAREK      = MW_RGBA(218, 76, 90);   /* Vaelor rebel fighter */
+static const uint32_t TINT_MAREN      = MW_RGBA(186, 232, 248); /* Concord archivist medic */
 static const uint32_t TINT_KESS       = MW_RGBA(232, 174, 68);  /* Corrupt warden */
 static const uint32_t TINT_TROOPER    = MW_RGBA(138, 186, 224); /* Aurelian Concord guard */
 
@@ -29,7 +30,7 @@ static const uint32_t TINT_TROOPER    = MW_RGBA(138, 186, 224); /* Aurelian Conc
  * 24x16 Salt Cistern map legend:
  *   # = high cover wall
  *   c = low cover crate / barricade
- *   ~ = flooded salt basin (z = -0.22, difficult terrain, surge hazard after R3)
+ *   ~ = flooded salt basin (z = -0.22, difficult terrain, surge hazard)
  *   . = dry limestone walkway (z = 0.00)
  *   n = north breached alcove floor (z = 0.00)
  *   / = pier ramp (z = 0.36)
@@ -108,6 +109,9 @@ static void update_entity_tints(MwGame *g) {
     }
     if (g->tarek_id < MW_MAX_ENTITIES) {
         g->entity_tints[g->tarek_id] = TINT_TAREK;
+    }
+    if (g->maren_id < MW_MAX_ENTITIES) {
+        g->entity_tints[g->maren_id] = TINT_MAREN;
     }
     if (g->kess_id < MW_MAX_ENTITIES) {
         g->entity_tints[g->kess_id] = TINT_KESS;
@@ -222,53 +226,74 @@ static void spawn_scene_cast(MwGame *g, int apply_story_flags) {
     MK_World *w = &g->world;
     uint32_t sf = apply_story_flags ? g->story.flags : 0u;
 
-    float oran_x = (sf & MW_FLAG_BOLT_LOOSE) ? 10.0f : 4.0f;
-    float oran_y = (sf & MW_FLAG_BOLT_LOOSE) ? 5.0f : 7.0f;
-    float oran_hp = 52.0f + ((sf & MW_FLAG_DEFIANT_OATH) ? 10.0f : 0.0f);
-    float oran_ap = 10.0f + ((sf & MW_FLAG_FREE_AGENT) ? 2.0f : 0.0f);
+    float oran_x = (sf & MW_FLAG_LEFT_ENGINEER) ? 10.0f : 4.0f;
+    float oran_y = (sf & MW_FLAG_LEFT_ENGINEER) ? 5.0f  : 7.0f;
+    float oran_hp = 52.0f + ((sf & MW_FLAG_DEFY_ARCHON) ? 8.0f : 0.0f);
+    float oran_ap = 10.0f;
 
     g->oran_id = spawn_unit(g, oran_x, oran_y, MK_TEAM_SQUAD, MK_MESH_RANGER,
                             oran_hp, 22.0f, 11.5f, oran_ap);
-    if (g->oran_id != UINT32_MAX && (sf & MW_FLAG_BOLT_LOOSE)) {
-        w->cold[g->oran_id].ap = oran_ap + 2.0f;
+    if (g->oran_id != UINT32_MAX) {
+        float bonus_ap = 0.0f;
+        if (sf & MW_FLAG_LEFT_ENGINEER) bonus_ap += 2.0f;
+        if (sf & MW_FLAG_WENT_SOLO)     bonus_ap += 2.0f;
+        if (sf & MW_FLAG_SILENT_RUN)    bonus_ap += 2.0f;
+        w->cold[g->oran_id].ap = oran_ap + bonus_ap;
     }
 
-    /* Brother Tarek: visible in north cell during dialogue; joins squad only if freed! */
-    if (!apply_story_flags || (sf & MW_FLAG_TAREK_FREED)) {
+    /* Solo start! Allies only appear for Choice 2 preview, or join in combat if kept. */
+    g->tarek_id = UINT32_MAX;
+    g->maren_id = UINT32_MAX;
+    if (!apply_story_flags && g->phase == MW_PHASE_DIALOGUE && g->story.node_index == 1u) {
         g->tarek_id = spawn_unit(g, 9.0f, 13.0f, MK_TEAM_SQUAD, MK_MESH_RANGER,
-                                 48.0f, 24.0f, 10.5f, 9.0f);
-    } else {
-        g->tarek_id = UINT32_MAX;
+                                 50.0f, 24.0f, 10.5f, 9.0f);
+        g->maren_id = spawn_unit(g, 6.0f, 11.0f, MK_TEAM_SQUAD, MK_MESH_RANGER,
+                                 36.0f, 12.0f, 9.5f, 9.0f);
+    } else if (apply_story_flags) {
+        if ((sf & MW_FLAG_ALLY_TAREK) && !(sf & MW_FLAG_TAREK_LEFT)) {
+            g->tarek_id = spawn_unit(g, 9.0f, 13.0f, MK_TEAM_SQUAD, MK_MESH_RANGER,
+                                     50.0f, 24.0f, 10.5f, 9.0f);
+        } else if (sf & MW_FLAG_ALLY_MAREN) {
+            g->maren_id = spawn_unit(g, 6.0f, 11.0f, MK_TEAM_SQUAD, MK_MESH_RANGER,
+                                     36.0f, 12.0f, 9.5f, 9.0f);
+            if (g->maren_id != UINT32_MAX && (sf & MW_FLAG_MAREN_SHAKEN)) {
+                w->cold[g->maren_id].ap = 5.0f;
+            }
+        }
     }
 
-    /* Warden Kess */
-    {
-        float kx = (sf & MW_FLAG_KESS_ENRAGED) ? 9.0f : 10.0f;
-        float ky = (sf & MW_FLAG_KESS_ENRAGED) ? 7.0f : 7.0f;
-        float khp = (sf & MW_FLAG_KESS_ENRAGED) ? 38.0f : 46.0f;
+    /* Warden Kess — stands down if bribed; storms out exposed (-10 HP) if challenged */
+    if (!(sf & MW_FLAG_BRIBED_KESS)) {
+        float kx = (sf & MW_FLAG_BAITED_KESS) ? 9.0f  : 10.0f;
+        float ky = 7.0f;
+        float khp = (sf & MW_FLAG_BAITED_KESS) ? 36.0f : 46.0f;
         g->kess_id = spawn_unit(g, kx, ky, MK_TEAM_ENEMY, MK_MESH_ENEMY,
                                 khp, 14.0f, 10.0f, 8.0f);
+    } else {
+        g->kess_id = UINT32_MAX;
     }
 
     /* Cistern guard (always present) */
     (void)spawn_unit(g, 13.0f, 5.0f, MK_TEAM_ENEMY, MK_MESH_ENEMY, 30.0f, 12.0f, 10.0f, 8.0f);
 
-    /* Pad Trooper 1 — called off if Kess was rattled */
-    if (!(sf & MW_FLAG_KESS_RATTLED)) {
+    /* Ramp guard — slipped past if stayed solo */
+    if (!(sf & MW_FLAG_WENT_SOLO)) {
         (void)spawn_unit(g, 15.0f, 9.0f, MK_TEAM_ENEMY, MK_MESH_ENEMY, 28.0f, 12.0f, 10.0f, 8.0f);
     }
 
-    /* Ramp Vanguard — hesitates if Concord clerk was spared */
-    if (!(sf & MW_FLAG_CLERK_SPARED)) {
-        (void)spawn_unit(g, 18.0f, 7.0f, MK_TEAM_ENEMY, MK_MESH_ENEMY, 30.0f, 12.0f, 10.5f, 8.0f);
+    /* Pier guard — holds fire/stands down if you admit doubt to Archon Solis */
+    if (!(sf & MW_FLAG_DOUBT_ARCHON)) {
+        (void)spawn_unit(g, 20.0f, 4.0f, MK_TEAM_ENEMY, MK_MESH_ENEMY, 34.0f, 13.0f, 11.0f, 8.0f);
     }
 
-    /* Pier Guard holding the skiff approach */
-    (void)spawn_unit(g, 20.0f, 4.0f, MK_TEAM_ENEMY, MK_MESH_ENEMY, 34.0f, 13.0f, 11.0f, 8.0f);
+    /* Extra Archon containment trooper if you defied Solis outright */
+    if (sf & MW_FLAG_DEFY_ARCHON) {
+        (void)spawn_unit(g, 19.0f, 8.0f, MK_TEAM_ENEMY, MK_MESH_ENEMY, 30.0f, 12.0f, 10.5f, 8.0f);
+    }
 
-    /* Mimic charges & starting disguise */
-    g->shift_charges   = 1u + ((sf & MW_FLAG_STALLED_LYRA) ? 1u : 0u);
-    g->disguised_turns = (sf & MW_FLAG_CIPHER_TAKEN) ? 1u : 0u;
+    /* Shapeshifting is a small, rare, painful survival quirk (max 1 use, never free) */
+    g->shift_charges   = 1u;
+    g->disguised_turns = 0u;
 
     /* Orient Oran & Kess toward each other */
     if (g->oran_id != UINT32_MAX && g->kess_id != UINT32_MAX) {
@@ -295,9 +320,9 @@ static void reset_camera_overview(MwGame *g) {
 static void apply_dialogue_focus(MwGame *g) {
     const MwDialogueNode *n = mw_story_get_node(g->story.node_index);
     if (!n) return;
-    if (n->focus_kind == MW_FOCUS_TAREK) {
-        g->cam_goal[0] = 9.5f;
-        g->cam_goal[1] = 10.2f;
+    if (n->focus_kind == MW_FOCUS_BREACH_ALL) {
+        g->cam_goal[0] = 8.5f;
+        g->cam_goal[1] = 9.4f;
         g->cam_goal[2] = 0.35f;
         g->follow_cam_dirty = 1;
     } else if (n->focus_kind == MW_FOCUS_BOAT_PAD) {
@@ -331,7 +356,13 @@ static void rebuild_world_for_phase(MwGame *g, int combat_mode) {
     setup_lights(g);
 
     g->tide_level       = 0u;
+    g->tide_start_round = 4u;
+    if (combat_mode) {
+        if (g->story.flags & MW_FLAG_BAITED_KESS)  g->tide_start_round = 2u;
+        if (g->story.flags & MW_FLAG_DOUBT_ARCHON) g->tide_start_round += 1u;
+    }
     g->last_surge_round = 0u;
+    g->reinf_spawned    = 0;
     g->selected_enemy   = UINT32_MAX;
     g->goal_tx          = -1;
     g->goal_ty          = -1;
@@ -344,18 +375,24 @@ static void rebuild_world_for_phase(MwGame *g, int combat_mode) {
     g->turns_taken      = 0u;
     g->outcome          = MW_OUTCOME_NONE;
 
+    if (!combat_mode) {
+        g->phase = MW_PHASE_INTRO;
+    }
     spawn_scene_cast(g, combat_mode);
     mk_step_fused_soa(&g->world, 0.016f);
 
     if (combat_mode) {
-        uint32_t extra_ap = 0u;
+        float bonus_ap = 0.0f;
         uint32_t act;
-        if (g->oran_id != UINT32_MAX && (g->story.flags & MW_FLAG_BOLT_LOOSE)) {
-            extra_ap = 2u;
-        }
+        if (g->story.flags & MW_FLAG_LEFT_ENGINEER) bonus_ap += 2.0f;
+        if (g->story.flags & MW_FLAG_WENT_SOLO)     bonus_ap += 2.0f;
+        if (g->story.flags & MW_FLAG_SILENT_RUN)    bonus_ap += 2.0f;
         mk_tactical_start(&g->world, g->rng_seed);
-        if (extra_ap > 0u && g->oran_id != UINT32_MAX) {
-            g->world.cold[g->oran_id].ap = g->world.cold[g->oran_id].max_ap + (float)extra_ap;
+        if (g->oran_id != UINT32_MAX && bonus_ap > 0.0f) {
+            g->world.cold[g->oran_id].ap = g->world.cold[g->oran_id].max_ap + bonus_ap;
+        }
+        if (g->maren_id != UINT32_MAX && (g->story.flags & MW_FLAG_MAREN_SHAKEN)) {
+            g->world.cold[g->maren_id].ap = 5.0f;
         }
         act = mk_tactical_active_unit(&g->world);
         if (act != UINT32_MAX) {
@@ -370,7 +407,6 @@ static void rebuild_world_for_phase(MwGame *g, int combat_mode) {
         mk_cam_update(&g->world.cam);
         set_cam_follow_active(g);
     } else {
-        g->phase = MW_PHASE_INTRO;
         g->show_help = 0;
         reset_camera_overview(g);
     }
@@ -416,7 +452,7 @@ void mw_game_reset(MwGame *g, uint32_t seed) {
     g->last_consequence[0] = '\0';
     mw_story_reset(&g->story);
     rebuild_world_for_phase(g, 0);
-    set_log(g, "Read your mission briefing, then begin your escape.");
+    set_log(g, "Read your situation, then begin.");
 }
 
 int mw_game_begin_story(MwGame *g) {
@@ -433,6 +469,25 @@ void mw_game_toggle_help(MwGame *g) {
     g->show_help = g->show_help ? 0 : 1;
 }
 
+static void show_breach_preview_cast(MwGame *g) {
+    if (g->story.node_index == 1u && g->tarek_id == UINT32_MAX) {
+        g->tarek_id = spawn_unit(g, 9.0f, 13.0f, MK_TEAM_SQUAD, MK_MESH_RANGER,
+                                 50.0f, 24.0f, 10.5f, 9.0f);
+        g->maren_id = spawn_unit(g, 6.0f, 11.0f, MK_TEAM_SQUAD, MK_MESH_RANGER,
+                                 36.0f, 12.0f, 9.5f, 9.0f);
+        update_entity_tints(g);
+        mk_step_fused_soa(&g->world, 0.016f);
+    } else if (g->story.node_index == 2u) {
+        if (g->tarek_id != UINT32_MAX && !(g->story.flags & MW_FLAG_ALLY_TAREK)) {
+            g->world.flags[g->tarek_id] &= (uint8_t)~(MK_ENT_ALIVE | MK_ENT_ACTIVE);
+        }
+        if (g->maren_id != UINT32_MAX && !(g->story.flags & MW_FLAG_ALLY_MAREN)) {
+            g->world.flags[g->maren_id] &= (uint8_t)~(MK_ENT_ALIVE | MK_ENT_ACTIVE);
+        }
+        mk_step_fused_soa(&g->world, 0.016f);
+    }
+}
+
 int mw_game_choose_dialogue(MwGame *g, uint32_t choice_idx) {
     const char *fb = NULL;
     if (!g || g->phase != MW_PHASE_DIALOGUE) return 0;
@@ -444,14 +499,17 @@ int mw_game_choose_dialogue(MwGame *g, uint32_t choice_idx) {
     }
     if (mw_story_is_complete(&g->story)) {
         rebuild_world_for_phase(g, 1);
-        if (g->disguised_turns > 0u) {
-            set_log(g, "DISGUISED! Reach the green ESCAPE PAD (right) — guards ignore you until you shoot.");
+        if (g->story.flags & MW_FLAG_TAREK_LEFT) {
+            set_log(g, "Tarek abandoned you after you doubted humanity! Fighting alone — reach the green ESCAPE PAD.");
         } else if (g->tarek_id != UINT32_MAX) {
-            set_log(g, "Escape with Oran & Tarek! Move to the green ESCAPE PAD (right) or defeat all guards.");
+            set_log(g, "Escape with Tarek (fighter ally)! Move to the green ESCAPE PAD or defeat all guards.");
+        } else if (g->maren_id != UINT32_MAX) {
+            set_log(g, "Escape with Maren (heals Oran +5 HP nearby)! Reach the green ESCAPE PAD or defeat guards.");
         } else {
-            set_log(g, "Escape! Move Oran to the green ESCAPE PAD (right) or defeat all guards.");
+            set_log(g, "Alone against the cistern. Reach the green ESCAPE PAD (right) or defeat all guards.");
         }
     } else {
+        show_breach_preview_cast(g);
         apply_dialogue_focus(g);
     }
     return 1;
@@ -814,33 +872,67 @@ int mw_game_activate_shift(MwGame *g) {
     if (!g || g->phase != MW_PHASE_COMBAT) return 0;
     act = mk_tactical_active_unit(&g->world);
     if (act != g->oran_id) {
-        set_log(g, "Only Oran can wear a borrowed face.");
+        set_log(g, "Only Oran can reshape his face.");
         return 0;
     }
     if (g->disguised_turns > 0u) {
-        set_log(g, "Mimic veil is already active.");
+        set_log(g, "Disguise is already active (breaks on attack or close scan).");
         return 0;
     }
     if (g->shift_charges == 0u) {
-        set_log(g, "No Mimic Shift charges left.");
+        set_log(g, "Exhausted — your body cannot shift again this escape.");
         return 0;
     }
-    if (g->world.cold[act].ap < 2.0f) {
-        set_log(g, "Need 2.0 AP to Shift.");
+    if (g->world.hp[act] <= MW_SHIFT_HP_COST + 2.0f) {
+        set_log(g, "Too wounded to reshape bone and skin (need >8 HP).");
         return 0;
     }
-    g->world.cold[act].ap -= 2.0f;
+    if (g->world.cold[act].ap < MW_SHIFT_AP_COST) {
+        set_log(g, "Need 3.0 AP to Shift.");
+        return 0;
+    }
+    g->world.cold[act].ap -= MW_SHIFT_AP_COST;
+    g->world.hp[act]      -= MW_SHIFT_HP_COST;
     g->shift_charges--;
     g->disguised_turns = 1u;
     update_entity_tints(g);
-    set_log(g, "SHIFT! You wear a Concord trooper's face until you strike.");
+    set_log(g, "SHIFT (-6 HP strain, -3 AP): distant guards hesitate; close scanners & Kess still spot you!");
     return 1;
+}
+
+static void tick_bribe_reinforcement(MwGame *g) {
+    if (!(g->story.flags & MW_FLAG_BRIBED_KESS) || g->reinf_spawned) return;
+    if (g->world.tactical.round_index < 3u) return;
+    g->reinf_spawned = 1;
+    {
+        uint32_t rid = spawn_unit(g, 18.0f, 7.0f, MK_TEAM_ENEMY, MK_MESH_ENEMY, 30.0f, 12.0f, 10.5f, 8.0f);
+        if (rid != UINT32_MAX && g->world.tactical.order_count < MK_MAX_TACTICAL_UNITS) {
+            g->world.tactical.order_ids[g->world.tactical.order_count++] = rid;
+        }
+        update_entity_tints(g);
+        set_log(g, "ALERT! Kess's bribe ping brought a Concord backup trooper to the ramp!");
+    }
+}
+
+static void tick_maren_heal(MwGame *g) {
+    float dx, dy;
+    if (g->maren_id == UINT32_MAX || g->oran_id == UINT32_MAX) return;
+    if (!(g->world.flags[g->maren_id] & MK_ENT_ALIVE)) return;
+    if (!(g->world.flags[g->oran_id] & MK_ENT_ALIVE)) return;
+    dx = g->world.px[g->maren_id] - g->world.px[g->oran_id];
+    dy = g->world.py[g->maren_id] - g->world.py[g->oran_id];
+    if (dx * dx + dy * dy <= 3.5f * 3.5f && g->world.hp[g->oran_id] < g->world.cold[g->oran_id].max_hp) {
+        float nhp = g->world.hp[g->oran_id] + 5.0f;
+        if (nhp > g->world.cold[g->oran_id].max_hp) nhp = g->world.cold[g->oran_id].max_hp;
+        g->world.hp[g->oran_id] = nhp;
+        set_log(g, "Maren patches Oran's wounds (+5 HP).");
+    }
 }
 
 static void tick_rising_tide(MwGame *g) {
     uint32_t rnd = g->world.tactical.round_index;
     uint32_t surge_hits = 0u;
-    if (rnd < 4u || rnd <= g->last_surge_round) return;
+    if (rnd < g->tide_start_round || rnd <= g->last_surge_round) return;
     g->last_surge_round = rnd;
     if (g->tide_level < 3u) g->tide_level++;
     update_water_colors(g);
@@ -864,15 +956,18 @@ static void tick_rising_tide(MwGame *g) {
 }
 
 static int enemy_sees_through_disguise(const MwGame *g, uint32_t enemy_id) {
-    float dx, dy;
+    float dx, dy, scan_r;
     if (g->oran_id == UINT32_MAX || !(g->world.flags[g->oran_id] & MK_ENT_ALIVE)) return 0;
     dx = g->world.px[enemy_id] - g->world.px[g->oran_id];
     dy = g->world.py[enemy_id] - g->world.py[g->oran_id];
-    return (dx * dx + dy * dy <= 2.5f * 2.5f) ? 1 : 0;
+    /* Warden Kess knows your face up to 7 tiles; regular guards spot you within 4.5 tiles. */
+    scan_r = (enemy_id == g->kess_id) ? 7.0f : 4.5f;
+    return (dx * dx + dy * dy <= scan_r * scan_r) ? 1 : 0;
 }
 
 int mw_game_end_turn(MwGame *g) {
     uint32_t guard = 0u, ai_acts = 0u, fooled = 0u;
+    uint32_t prev_round = g ? g->world.tactical.round_index : 0u;
     int pierced = 0;
     if (!g || g->phase != MW_PHASE_COMBAT) return 0;
     check_end_conditions(g);
@@ -898,9 +993,9 @@ int mw_game_end_turn(MwGame *g) {
                     update_entity_tints(g);
                     ai_acts += (uint32_t)mk_tactical_step_enemy_ai(&g->world, act);
                 } else {
-                    int tarek_alive = (g->tarek_id != UINT32_MAX &&
-                                       (g->world.flags[g->tarek_id] & MK_ENT_ALIVE));
-                    if (tarek_alive) {
+                    int ally_alive = ((g->tarek_id != UINT32_MAX && (g->world.flags[g->tarek_id] & MK_ENT_ALIVE)) ||
+                                      (g->maren_id != UINT32_MAX && (g->world.flags[g->maren_id] & MK_ENT_ALIVE)));
+                    if (ally_alive) {
                         uint8_t saved_team = g->world.team[g->oran_id];
                         g->world.team[g->oran_id] = MK_TEAM_NEUTRAL;
                         ai_acts += (uint32_t)mk_tactical_step_enemy_ai(&g->world, act);
@@ -921,6 +1016,10 @@ int mw_game_end_turn(MwGame *g) {
         if (g->disguised_turns == 0u) update_entity_tints(g);
     }
 
+    if (g->world.tactical.round_index > prev_round) {
+        tick_maren_heal(g);
+        tick_bribe_reinforcement(g);
+    }
     tick_rising_tide(g);
     check_end_conditions(g);
 
@@ -1011,8 +1110,8 @@ uint32_t mw_game_build_labels(const MwGame *g, MwLabel *out, uint32_t max_out) {
     if (!g || !out || max_out == 0u || g->phase == MW_PHASE_ENDED) return 0u;
     act = (g->phase == MW_PHASE_COMBAT) ? mk_tactical_active_unit(&g->world) : UINT32_MAX;
 
-    /* Always label the green boat escape pad so the goal is unmistakable */
-    if (cnt < max_out && project_world_label(&g->world.cam, 21.8f, 6.5f, 2.35f, &sx, &sy)) {
+    /* Always label the green boat escape pad cleanly above the pier guard */
+    if (cnt < max_out && project_world_label(&g->world.cam, 22.4f, 7.6f, 3.65f, &sx, &sy)) {
         MwLabel *l = &out[cnt++];
         l->sx = sx; l->sy = sy; l->hp_frac = -1.0f;
         l->kind = MW_LBL_EXTRACT; l->is_active = 1u;
@@ -1041,11 +1140,15 @@ uint32_t mw_game_build_labels(const MwGame *g, MwLabel *out, uint32_t max_out) {
         if (i == g->oran_id) {
             l->kind = MW_LBL_ORAN;
             snprintf(l->text, sizeof(l->text), "%s",
-                     (g->disguised_turns > 0u) ? "ORAN [VEILED]" : "ORAN (YOU)");
+                     (g->disguised_turns > 0u) ? "ORAN [MASKED]" : "ORAN (YOU)");
         } else if (i == g->tarek_id) {
             l->kind = (g->phase == MW_PHASE_COMBAT) ? MW_LBL_ALLY : MW_LBL_PRISONER;
             snprintf(l->text, sizeof(l->text), "%s",
-                     (g->phase == MW_PHASE_COMBAT) ? "TAREK (ALLY)" : "TAREK (REBEL)");
+                     (g->phase == MW_PHASE_COMBAT) ? "TAREK (FIGHTER)" : "TAREK (REBEL)");
+        } else if (i == g->maren_id) {
+            l->kind = MW_LBL_MAREN;
+            snprintf(l->text, sizeof(l->text), "%s",
+                     (g->phase == MW_PHASE_COMBAT) ? "MAREN (MEDIC)" : "MAREN (ARCHIVIST)");
         } else if (i == g->kess_id) {
             l->kind = MW_LBL_WARDEN;
             snprintf(l->text, sizeof(l->text), "KESS (WARDEN)");
@@ -1077,7 +1180,11 @@ uint32_t mw_game_build_overlay(MwGame *g, MK_Instance *out, uint32_t max_out) {
         }
         if (g->tarek_id != UINT32_MAX && g->phase == MW_PHASE_DIALOGUE && g->story.node_index == 1u) {
             add_marker(out, &cnt, max_out, g->world.px[g->tarek_id], g->world.py[g->tarek_id],
-                       g->world.pz[g->tarek_id], 2.65f + bob, 1.25f, 0xFF5555FFu, 0xFFE00012u);
+                       g->world.pz[g->tarek_id], 2.65f + bob, 1.20f, 0xFF5555FFu, 0xFFE00012u);
+        }
+        if (g->maren_id != UINT32_MAX && g->phase == MW_PHASE_DIALOGUE && g->story.node_index == 1u) {
+            add_marker(out, &cnt, max_out, g->world.px[g->maren_id], g->world.py[g->maren_id],
+                       g->world.pz[g->maren_id], 2.65f - bob, 1.15f, 0xFFF8E8B0u, 0xFFE00013u);
         }
         return cnt;
     }
@@ -1152,21 +1259,22 @@ const char *mw_game_outcome_title(MwOutcome o) {
 const char *mw_game_build_hud_text(MwGame *g, char *buf, uint32_t buf_sz) {
     if (!g || !buf || buf_sz == 0u) return "";
     if (g->phase == MW_PHASE_INTRO) {
-        snprintf(buf, buf_sz, "MASKWARD · Act I: The Salt Cistern");
+        snprintf(buf, buf_sz, "MASKWARD · Act I: Should Machines Rule Us?");
     } else if (g->phase == MW_PHASE_DIALOGUE) {
-        snprintf(buf, buf_sz, "MASKWARD · Choice %u/%u (answers change the fight)",
+        snprintf(buf, buf_sz, "MASKWARD · Choice %u/%u (every choice has a cost)",
                  g->story.node_index + 1u, MW_STORY_NODE_COUNT);
     } else if (g->phase == MW_PHASE_COMBAT) {
         uint32_t act = mk_tactical_active_unit(&g->world);
         uint32_t enemies = count_alive_enemies(g);
-        const char *who = (act == g->tarek_id) ? "TAREK (Ally)" : "ORAN (You)";
+        const char *who = (act == g->tarek_id) ? "TAREK (Ally)"
+                        : ((act == g->maren_id) ? "MAREN (Medic)" : "ORAN (You)");
         float hp = (act != UINT32_MAX) ? g->world.hp[act] : 0.0f;
         float mhp = (act != UINT32_MAX) ? g->world.cold[act].max_hp : 1.0f;
         float ap = (act != UINT32_MAX) ? g->world.cold[act].ap : 0.0f;
-        snprintf(buf, buf_sz, "R%u · %s · HP %.0f/%.0f · AP %.1f · %u guards left%s%s",
+        snprintf(buf, buf_sz, "R%u · %s · HP %.0f/%.0f · AP %.1f · %u guards%s%s",
                  g->world.tactical.round_index, who, hp, mhp, ap, enemies,
-                 g->disguised_turns > 0u ? " · DISGUISED" : "",
-                 g->world.tactical.round_index >= 3u ? " · TIDE SURGING!" : "");
+                 g->disguised_turns > 0u ? " · MASKED" : "",
+                 (g->world.tactical.round_index + 1u >= g->tide_start_round) ? " · FLOODING!" : "");
     } else {
         snprintf(buf, buf_sz, "MASKWARD · %s  (Round %u · %u down)",
                  mw_game_outcome_title(g->outcome), g->world.tactical.round_index, g->enemies_killed);
