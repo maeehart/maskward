@@ -148,7 +148,15 @@ static void test_free_stick_movement_and_interacts(void) {
     assert(g.walk_goal_active == 0);
     assert(fabsf(g.world.px[g.oran_id] - 8.5f) < 0.4f && fabsf(g.world.py[g.oran_id] - 12.5f) < 0.4f);
 
-    /* Inspect Lore Terminal #1 */
+    /* Inspect grounded prop consoles & NPC meshes (Cellmate, captive Nila, LOG: VOTED YES) */
+    assert(g.cellmate_id != UINT32_MAX && (g.world.flags[g.cellmate_id] & MK_ENT_ALIVE));
+    assert(g.nila_npc_id != UINT32_MAX && (g.world.flags[g.nila_npc_id] & MK_ENT_ALIVE));
+    assert(mk_get_tile(&g.world, 3, 2) & MK_TILE_LOW_COVER);   /* LOG: NOTICE 411 console */
+    assert(mk_get_tile(&g.world, 33, 20) & MK_TILE_LOW_COVER); /* LOG: VOTED YES console */
+    assert(mk_get_tile(&g.world, 8, 49) & MK_TILE_LOW_COVER);  /* STEAM VALVE housing */
+    assert(mk_get_tile(&g.world, 27, 34) & MK_TILE_LOW_COVER); /* SALVAGE CELL crate */
+
+    /* Inspect Lore Terminal #1 and verify +4% INTEL accuracy bonus */
     g.world.px[g.oran_id] = 3.5f; g.world.py[g.oran_id] = 3.2f;
     mw_game_tick(&g, 0.02f);
     assert(g.nearest_interact >= 0);
@@ -157,6 +165,23 @@ static void test_free_stick_movement_and_interacts(void) {
     assert(mw_story_lore_count(&g.story) == 1u);
     mw_game_close_info(&g);
     assert(g.info_open == 0);
+    {
+        MwShotInfo s0, s1;
+        g.world.px[g.oran_id] = 12.5f; g.world.py[g.oran_id] = 10.5f;
+        g.world.team[g.kess_id] = MK_TEAM_ENEMY;
+        assert(mw_game_calc_shot(&g, g.oran_id, g.kess_id, MW_ATK_SNAP, &s1));
+        uint32_t saved_mask = g.story.lore_read_mask;
+        g.story.lore_read_mask = 0u;
+        assert(mw_game_calc_shot(&g, g.oran_id, g.kess_id, MW_ATK_SNAP, &s0));
+        g.story.lore_read_mask = saved_mask;
+        g.world.team[g.kess_id] = MK_TEAM_NEUTRAL;
+        assert(s1.hit_chance > s0.hit_chance + 0.03f);
+    }
+
+    /* Exiting holding cell triggers Cellmate callout */
+    g.world.px[g.oran_id] = 6.2f; g.world.py[g.oran_id] = 5.5f;
+    mw_game_tick(&g, 0.02f);
+    assert(g.cellmate_called == 1);
 
     /* Walk north into Rust Foundry -> zone banner triggers! */
     g.world.px[g.oran_id] = 12.5f; g.world.py[g.oran_id] = 31.5f;
@@ -164,15 +189,16 @@ static void test_free_stick_movement_and_interacts(void) {
     assert(g.last_zone == MW_ZONE_FOUNDRY);
     assert(strcmp(g.zone_banner, "RUST FOUNDRY") == 0);
 
-    /* Rescue Engineer Nila + grab Salvage Cell + upgrade at Voss */
+    /* Rescue Engineer Nila (converts existing captive NPC -> no duplicate!) + grab Salvage Cell + upgrade at Voss */
     g.world.px[g.oran_id] = 25.0f; g.world.py[g.oran_id] = 51.0f;
     mw_game_tick(&g, 0.02f);
     assert(mw_game_interact(&g));
-    assert(g.nila_id != UINT32_MAX && (g.story.flags & MW_FLAG_ALLY_NILA));
+    assert(g.nila_id == g.nila_npc_id && (g.story.flags & MW_FLAG_ALLY_NILA));
+    assert(g.world.team[g.nila_id] == MK_TEAM_SQUAD);
     mw_game_close_info(&g);
 
-    g.world.px[g.oran_id] = 27.5f; g.world.py[g.oran_id] = 34.5f;
-    mw_game_tick(&g, 0.02f); /* auto-pickup salvage */
+    g.world.px[g.oran_id] = 26.5f; g.world.py[g.oran_id] = 34.5f;
+    mw_game_tick(&g, 0.02f); /* auto-pickup salvage beside grounded crate */
     assert(g.salvage == 1u);
 
     g.world.px[g.oran_id] = 33.5f; g.world.py[g.oran_id] = 13.0f;
@@ -182,14 +208,14 @@ static void test_free_stick_movement_and_interacts(void) {
     mw_game_close_info(&g);
 
     /* Save in EXPLORE mode & reload into fresh instance (MWSV v2 intact!) */
-    const char *sp = "build/maskward_v07_save.bin";
+    const char *sp = "build/maskward_v08_save.bin";
     assert(mw_game_save_file(&g, sp));
     assert(mw_game_has_save_file(sp));
     MwGame g2;
     assert(mw_game_init(&g2, 16.0f / 9.0f, 999u));
     assert(mw_game_load_file(&g2, sp));
     assert(g2.phase == MW_PHASE_EXPLORE && g2.opening_cine_done == 1);
-    assert(g2.nila_id != UINT32_MAX && g2.voss_tier == 1u && mw_story_lore_count(&g2.story) == 1u);
+    assert(g2.nila_id != UINT32_MAX && g2.cellmate_id != UINT32_MAX && g2.voss_tier == 1u && mw_story_lore_count(&g2.story) == 1u);
     remove(sp);
     mw_game_destroy(&g2);
     mw_game_destroy(&g);
@@ -200,6 +226,13 @@ static void test_story_tension_neutral_A_walkout_and_endings(void) {
     float mx0;
     assert(mw_game_init(&g, 16.0f / 9.0f, 303u));
     skip_to_explore(&g);
+
+    /* North Breach is locked until Warden Kess has been confronted */
+    g.world.px[g.oran_id] = 12.5f; g.world.py[g.oran_id] = 21.0f;
+    mw_game_tick(&g, 0.02f);
+    assert(mw_game_interact(&g));
+    assert(g.info_open == 1 && g.phase == MW_PHASE_EXPLORE);
+    mw_game_close_info(&g);
 
     /* Enter Kess detection ring -> fills tension gradually (does NOT snap instantly!), step back cancels */
     g.world.px[g.oran_id] = 16.0f; g.world.py[g.oran_id] = 10.5f;

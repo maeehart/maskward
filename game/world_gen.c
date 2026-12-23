@@ -101,7 +101,9 @@ static void build_zone_cistern(MK_World *w, uint32_t *tc, MwWorldData *wd, uint3
         }
     }
     fill_rect(w, tc, wd, 1, 8, 5, 8, MK_TILE_HIGH_COVER, 0.0f, wall_stone, MW_ZONE_CISTERN);
+    fill_rect(w, tc, wd, 2, 8, 4, 8, MK_TILE_LOW_COVER, 0.0f, MW_RGBA(78, 86, 98), MW_ZONE_CISTERN); /* Low barred cell rail */
     set_cell(w, tc, wd, 2, 2, MK_TILE_LOW_COVER, 0.0f, crate_wood, MW_ZONE_CISTERN);
+    set_cell(w, tc, wd, 3, 2, MK_TILE_LOW_COVER, 0.0f, MW_RGBA(78, 146, 186), MW_ZONE_CISTERN); /* Log: Notice 411 console */
     set_cell(w, tc, wd, 2, 11, MK_TILE_LOW_COVER, 0.0f, crate_wood, MW_ZONE_CISTERN);
 
     /* Flooded central salt basin */
@@ -129,6 +131,7 @@ static void build_zone_cistern(MK_World *w, uint32_t *tc, MwWorldData *wd, uint3
     set_cell(w, tc, wd, 9, 19, MK_TILE_LOW_COVER, 0.0f, crate_wood, MW_ZONE_CISTERN);
     set_cell(w, tc, wd, 3, 18, MK_TILE_LOW_COVER, 0.0f, crate_wood, MW_ZONE_CISTERN);
     set_cell(w, tc, wd, 4, 23, MK_TILE_LOW_COVER, 0.0f, crate_wood, MW_ZONE_CISTERN);
+    set_cell(w, tc, wd, 21, 22, MK_TILE_LOW_COVER, 0.0f, MW_RGBA(72, 178, 110), MW_ZONE_CISTERN); /* Med-cache crate */
     set_cell(w, tc, wd, 21, 23, MK_TILE_LOW_COVER, 0.0f, crate_wood, MW_ZONE_CISTERN);
 
     /* North breach alcove (where Tarek & Maren burst through!) */
@@ -164,8 +167,10 @@ static void build_zone_foundry(MK_World *w, uint32_t *tc, MwWorldData *wd) {
 
     /* Machinery pillars & crates */
     set_cell(w, tc, wd, 3, 35, MK_TILE_HIGH_COVER, 0.0f, wall_rust, MW_ZONE_FOUNDRY);
+    set_cell(w, tc, wd, 3, 36, MK_TILE_LOW_COVER, 0.0f, MW_RGBA(78, 146, 186), MW_ZONE_FOUNDRY); /* Log: Quota console */
     set_cell(w, tc, wd, 3, 44, MK_TILE_HIGH_COVER, 0.0f, wall_rust, MW_ZONE_FOUNDRY);
     set_cell(w, tc, wd, 7, 48, MK_TILE_LOW_COVER, 0.0f, cover_mach, MW_ZONE_FOUNDRY);
+    set_cell(w, tc, wd, 8, 49, MK_TILE_LOW_COVER, 0.0f, MW_RGBA(198, 116, 56), MW_ZONE_FOUNDRY); /* Steam valve housing */
     set_cell(w, tc, wd, 13, 36, MK_TILE_LOW_COVER, 0.72f, cover_mach, MW_ZONE_FOUNDRY);
     set_cell(w, tc, wd, 17, 36, MK_TILE_LOW_COVER, 0.72f, cover_mach, MW_ZONE_FOUNDRY);
     set_cell(w, tc, wd, 13, 42, MK_TILE_LOW_COVER, 0.72f, cover_mach, MW_ZONE_FOUNDRY);
@@ -173,6 +178,7 @@ static void build_zone_foundry(MK_World *w, uint32_t *tc, MwWorldData *wd) {
     set_cell(w, tc, wd, 15, 39, MK_TILE_HIGH_COVER, 0.72f, wall_rust, MW_ZONE_FOUNDRY);
     set_cell(w, tc, wd, 22, 48, MK_TILE_HIGH_COVER, 0.0f, wall_rust, MW_ZONE_FOUNDRY);
     set_cell(w, tc, wd, 27, 47, MK_TILE_LOW_COVER, 0.0f, cover_mach, MW_ZONE_FOUNDRY);
+    set_cell(w, tc, wd, 27, 34, MK_TILE_LOW_COVER, 0.0f, MW_RGBA(206, 166, 62), MW_ZONE_FOUNDRY); /* Salvage cell crate */
     set_cell(w, tc, wd, 27, 36, MK_TILE_LOW_COVER, 0.0f, cover_mach, MW_ZONE_FOUNDRY);
     set_cell(w, tc, wd, 7, 31, MK_TILE_LOW_COVER, 0.0f, cover_mach, MW_ZONE_FOUNDRY);
     set_cell(w, tc, wd, 22, 31, MK_TILE_LOW_COVER, 0.0f, cover_mach, MW_ZONE_FOUNDRY);
@@ -217,6 +223,7 @@ static void build_zone_market(MK_World *w, uint32_t *tc, MwWorldData *wd, uint32
     set_cell(w, tc, wd, 34, 16, MK_TILE_LOW_COVER, 0.0f, stall_red, MW_ZONE_MARKET);
     set_cell(w, tc, wd, 37, 13, MK_TILE_LOW_COVER, 0.0f, stall_gld, MW_ZONE_MARKET);
     set_cell(w, tc, wd, 32, 22, MK_TILE_HIGH_COVER, 0.0f, wall_s, MW_ZONE_MARKET);
+    set_cell(w, tc, wd, 33, 20, MK_TILE_LOW_COVER, 0.0f, MW_RGBA(78, 146, 186), MW_ZONE_MARKET); /* Log: Voted Yes console */
     set_cell(w, tc, wd, 36, 23, MK_TILE_LOW_COVER, 0.0f, stall_red, MW_ZONE_MARKET);
     /* East bank cover for Canal Bridge firefight */
     set_cell(w, tc, wd, 46, 9, MK_TILE_LOW_COVER, 0.0f, stall_red, MW_ZONE_MARKET);
@@ -224,6 +231,8 @@ static void build_zone_market(MK_World *w, uint32_t *tc, MwWorldData *wd, uint32
     set_cell(w, tc, wd, 46, 19, MK_TILE_LOW_COVER, 0.0f, stall_gld, MW_ZONE_MARKET);
     set_cell(w, tc, wd, 50, 11, MK_TILE_LOW_COVER, 0.0f, stall_gld, MW_ZONE_MARKET);
     set_cell(w, tc, wd, 50, 16, MK_TILE_HIGH_COVER, 0.0f, wall_s, MW_ZONE_MARKET);
+    set_cell(w, tc, wd, 52, 5, MK_TILE_LOW_COVER, 0.0f, MW_RGBA(72, 178, 110), MW_ZONE_MARKET); /* Med-cache crate */
+    set_cell(w, tc, wd, 52, 7, MK_TILE_LOW_COVER, 0.0f, MW_RGBA(206, 166, 62), MW_ZONE_MARKET); /* Dead-drop crate */
     set_cell(w, tc, wd, 53, 7, MK_TILE_LOW_COVER, 0.0f, stall_red, MW_ZONE_MARKET);
     set_cell(w, tc, wd, 53, 21, MK_TILE_LOW_COVER, 0.0f, stall_gld, MW_ZONE_MARKET);
     set_cell(w, tc, wd, 49, 4, MK_TILE_LOW_COVER, 0.0f, stall_red, MW_ZONE_MARKET);
@@ -258,6 +267,8 @@ static void build_zone_vault(MK_World *w, uint32_t *tc, MwWorldData *wd) {
     }
 
     /* Low tactical glass/data consoles */
+    set_cell(w, tc, wd, 40, 36, MK_TILE_LOW_COVER, 0.0f, MW_RGBA(78, 146, 186), MW_ZONE_VAULT); /* Log: Casualties console */
+    set_cell(w, tc, wd, 40, 50, MK_TILE_LOW_COVER, 0.0f, MW_RGBA(78, 146, 186), MW_ZONE_VAULT); /* Log: Oran File console */
     set_cell(w, tc, wd, 44, 34, MK_TILE_LOW_COVER, 0.0f, console, MW_ZONE_VAULT);
     set_cell(w, tc, wd, 48, 34, MK_TILE_LOW_COVER, 0.0f, console, MW_ZONE_VAULT);
     set_cell(w, tc, wd, 44, 39, MK_TILE_LOW_COVER, 0.0f, console, MW_ZONE_VAULT);
@@ -286,10 +297,13 @@ static void build_zone_yards(MK_World *w, uint32_t *tc, MwWorldData *wd) {
     fill_rect(w, tc, wd, 67, 10, 68, 13, MK_TILE_HIGH_COVER, 0.0f, cont_cr, MW_ZONE_YARDS);
     fill_rect(w, tc, wd, 67, 20, 69, 21, MK_TILE_LOW_COVER, 0.0f, cont_oc, MW_ZONE_YARDS);
     fill_rect(w, tc, wd, 71, 4, 72, 6, MK_TILE_LOW_COVER, 0.0f, cont_bl, MW_ZONE_YARDS);
+    set_cell(w, tc, wd, 63, 22, MK_TILE_LOW_COVER, 0.0f, MW_RGBA(78, 146, 186), MW_ZONE_YARDS); /* Log: Manifest console */
+    set_cell(w, tc, wd, 65, 22, MK_TILE_LOW_COVER, 0.0f, MW_RGBA(72, 178, 110), MW_ZONE_YARDS); /* Med-cache crate */
     set_cell(w, tc, wd, 65, 14, MK_TILE_LOW_COVER, 0.0f, cont_oc, MW_ZONE_YARDS);
     set_cell(w, tc, wd, 69, 16, MK_TILE_LOW_COVER, 0.0f, cont_bl, MW_ZONE_YARDS);
     set_cell(w, tc, wd, 73, 18, MK_TILE_LOW_COVER, 0.0f, cont_cr, MW_ZONE_YARDS);
     set_cell(w, tc, wd, 75, 9, MK_TILE_LOW_COVER, 0.0f, cont_oc, MW_ZONE_YARDS);
+    set_cell(w, tc, wd, 77, 5, MK_TILE_LOW_COVER, 0.0f, MW_RGBA(206, 166, 62), MW_ZONE_YARDS); /* Salvage cell crate */
 
     /* Elevated sniper crane deck along east edge (high-ground bonus!) */
     fill_rect(w, tc, wd, 76, 12, 76, 17, MK_TILE_WALKABLE, 0.36f, deck, MW_ZONE_YARDS);
@@ -349,6 +363,53 @@ static void build_zone_links(MK_World *w, uint32_t *tc, MwWorldData *wd) {
     carve_door(w, tc, wd, 70, 27, 73, 30, 0.18f, MW_RGBA(98, 108, 122), MW_ZONE_SKYDOCK);
 }
 
+static uint32_t hash_xy(int32_t x, int32_t y) {
+    uint32_t h = (uint32_t)x * 374761393u + (uint32_t)y * 668265263u;
+    h = (h ^ (h >> 13)) * 1274126177u;
+    return h ^ (h >> 16);
+}
+
+static uint32_t weather_rgb(uint32_t col, int32_t x, int32_t y, int amp, int damp) {
+    uint32_t h = hash_xy(x, y);
+    int r = (int)(col & 0xFFu);
+    int g = (int)((col >> 8) & 0xFFu);
+    int b = (int)((col >> 16) & 0xFFu);
+    int d_lum = (int)(h % (uint32_t)(amp * 2 + 1)) - amp;
+    int d_warm = (int)((h >> 8) % 5u) - 2;
+    r += d_lum + d_warm;
+    g += d_lum;
+    b += d_lum - d_warm;
+    if (damp) {
+        r = (r * 84) / 100;
+        g = (g * 87) / 100;
+        b = (b * 90) / 100;
+    }
+    if (r < 0) r = 0; else if (r > 255) r = 255;
+    if (g < 0) g = 0; else if (g > 255) g = 255;
+    if (b < 0) b = 0; else if (b > 255) b = 255;
+    return MW_RGBA(r, g, b);
+}
+
+static void apply_weathering(const MK_World *w, uint32_t *tc, const MwWorldData *wd) {
+    for (int32_t y = 0; y < (int32_t)MW_MAP_H; ++y) {
+        for (int32_t x = 0; x < (int32_t)MW_MAP_W; ++x) {
+            uint32_t idx = (uint32_t)y * MW_MAP_W + (uint32_t)x;
+            uint8_t fl = mk_get_tile(w, x, y);
+            int damp = 0;
+            if (wd->is_water[idx] || wd->is_extract[idx]) continue;
+            if ((fl & MK_TILE_WALKABLE) && !(fl & (MK_TILE_HIGH_COVER | MK_TILE_LOW_COVER))) {
+                if ((x > 0 && wd->is_water[idx - 1u]) ||
+                    (x + 1 < (int32_t)MW_MAP_W && wd->is_water[idx + 1u]) ||
+                    (y > 0 && wd->is_water[idx - MW_MAP_W]) ||
+                    (y + 1 < (int32_t)MW_MAP_H && wd->is_water[idx + MW_MAP_W])) {
+                    damp = 1;
+                }
+            }
+            tc[idx] = weather_rgb(tc[idx], x, y, (fl & (MK_TILE_HIGH_COVER | MK_TILE_LOW_COVER)) ? 5 : 8, damp);
+        }
+    }
+}
+
 void mw_world_build(MK_World *w, uint32_t *tile_colors, MwWorldData *wd, uint32_t tide_level) {
     memset(wd, 0, sizeof(*wd));
     /* Default solid dark bulkhead between districts */
@@ -362,6 +423,7 @@ void mw_world_build(MK_World *w, uint32_t *tile_colors, MwWorldData *wd, uint32_
     build_zone_yards(w, tile_colors, wd);
     build_zone_skydock(w, tile_colors, wd);
     build_zone_links(w, tile_colors, wd);
+    apply_weathering(w, tile_colors, wd);
 }
 
 void mw_world_update_water(uint32_t *tile_colors, const MwWorldData *wd, uint32_t tide_level) {

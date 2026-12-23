@@ -285,6 +285,8 @@ typedef struct MwGame {
     uint32_t     pip_id;
     uint32_t     shard_id;
     uint32_t     dren_id;
+    uint32_t     cellmate_id;
+    uint32_t     nila_npc_id;
 
     /* Per-unit encounter ownership (0..5 for combat enemies, 255 = squad/NPC) */
     uint8_t      unit_enc[MW_MAX_ENTITIES];
@@ -416,6 +418,7 @@ typedef struct MwGame {
     float        bark_cooldown;
     float        alert_active;
     int          alert_inter_idx;
+    int          cellmate_called;
 } MwGame;
 
 int      mw_game_init(MwGame *g, float aspect, uint32_t seed);

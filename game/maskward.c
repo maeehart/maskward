@@ -15,6 +15,7 @@ static const uint32_t TINT_KESS       = MW_RGBA(236, 178, 72);
 static const uint32_t TINT_BRAM       = MW_RGBA(226, 134, 68);
 static const uint32_t TINT_VOSS       = MW_RGBA(188, 132, 224);
 static const uint32_t TINT_PIP        = MW_RGBA(228, 206, 128);
+static const uint32_t TINT_CELLMATE   = MW_RGBA(218, 190, 146);
 static const uint32_t TINT_SHARD      = MW_RGBA(112, 228, 255);
 static const uint32_t TINT_SHARD_DEAD = MW_RGBA(218, 70, 74);
 static const uint32_t TINT_DREN       = MW_RGBA(242, 126, 78);
@@ -219,15 +220,18 @@ static void update_entity_tints(MwGame *g) {
     if (g->kess_id  < MW_MAX_ENTITIES) g->entity_tints[g->kess_id]  = TINT_KESS;
     if (g->bram_id  < MW_MAX_ENTITIES) g->entity_tints[g->bram_id]  = TINT_BRAM;
     if (g->voss_id  < MW_MAX_ENTITIES) g->entity_tints[g->voss_id]  = TINT_VOSS;
-    if (g->pip_id   < MW_MAX_ENTITIES) g->entity_tints[g->pip_id]   = TINT_PIP;
-    if (g->shard_id < MW_MAX_ENTITIES) {
+    if (g->pip_id      < MW_MAX_ENTITIES) g->entity_tints[g->pip_id]      = TINT_PIP;
+    if (g->cellmate_id < MW_MAX_ENTITIES) g->entity_tints[g->cellmate_id] = TINT_CELLMATE;
+    if (g->nila_npc_id < MW_MAX_ENTITIES && g->nila_id != g->nila_npc_id) g->entity_tints[g->nila_npc_id] = TINT_NILA;
+    if (g->shard_id    < MW_MAX_ENTITIES) {
         g->entity_tints[g->shard_id] = (g->story.flags & MW_FLAG_SHARD_PURGED) ? TINT_SHARD_DEAD : TINT_SHARD;
     }
-    if (g->dren_id  < MW_MAX_ENTITIES) g->entity_tints[g->dren_id]  = TINT_DREN;
+    if (g->dren_id     < MW_MAX_ENTITIES) g->entity_tints[g->dren_id]     = TINT_DREN;
 
     for (uint32_t i = 0u; i < g->world.entity_count && i < MW_MAX_ENTITIES; ++i) {
         if (i == g->kess_id || i == g->bram_id || i == g->voss_id ||
-            i == g->pip_id || i == g->shard_id || i == g->dren_id) {
+            i == g->pip_id || i == g->cellmate_id || i == g->nila_npc_id ||
+            i == g->shard_id || i == g->dren_id) {
             /* keep named tint */
         } else if (g->world.team[i] == MK_TEAM_ENEMY) {
             g->entity_tints[i] = TINT_TROOPER;
@@ -339,35 +343,35 @@ static void populate_interacts(MwGame *g) {
     add_interact(g, MW_INT_LORE,     0, 0,  3.5f,  2.5f, 2.3f, 0xFF88D8FFu, "LOG: NOTICE 411");
     add_interact(g, MW_INT_SCENE,    1, MW_SCENE_KESS,   17.5f, 10.5f, 4.2f, 0xFF44C8FFu, "WARDEN KESS");
     add_interact(g, MW_INT_SCENE,    0, MW_SCENE_BREACH, 12.5f, 21.0f, 3.6f, 0xFF5555FFu, "NORTH BREACH");
-    add_interact(g, MW_INT_MEDCACHE, 1, 0, 21.5f, 22.5f, 1.8f, 0xFF68F088u, "MED-CACHE");
+    add_interact(g, MW_INT_MEDCACHE, 1, 0, 21.5f, 22.5f, 2.0f, 0xFF68F088u, "MED-CACHE");
 
     /* Zone 2: Rust Foundry */
-    add_interact(g, MW_INT_LORE,     0, 1,  4.0f, 36.5f, 2.4f, 0xFF88D8FFu, "LOG: QUOTA");
-    add_interact(g, MW_INT_VALVE,    0, 0,  8.0f, 49.0f, 2.6f, 0xFF42A8FFu, "STEAM VALVE");
-    add_interact(g, MW_INT_SCENE,    1, MW_SCENE_BRAM,   15.5f, 38.5f, 3.6f, 0xFF4298FFu, "FOREMAN BRAM");
+    add_interact(g, MW_INT_LORE,     0, 1,  3.5f, 36.5f, 2.4f, 0xFF88D8FFu, "LOG: QUOTA");
+    add_interact(g, MW_INT_VALVE,    0, 0,  8.5f, 49.5f, 2.6f, 0xFF42A8FFu, "STEAM VALVE");
+    add_interact(g, MW_INT_SCENE,    1, MW_SCENE_BRAM,   16.5f, 38.5f, 3.6f, 0xFF4298FFu, "FOREMAN BRAM");
     add_interact(g, MW_INT_NILA,     0, 0, 25.5f, 51.5f, 2.8f, 0xFF78E8FFu, "RESCUE NILA");
-    add_interact(g, MW_INT_SALVAGE,  1, 0, 27.5f, 34.5f, 1.8f, 0xFF48D8FFu, "SALVAGE CELL");
+    add_interact(g, MW_INT_SALVAGE,  1, 0, 27.5f, 34.5f, 2.0f, 0xFF48D8FFu, "SALVAGE CELL");
 
     /* Zone 3: Sunken Market & Canal */
     add_interact(g, MW_INT_PIP,      0, 0, 36.5f,  6.5f, 2.6f, 0xFF80D0F0u, "DOCKHAND PIP");
     add_interact(g, MW_INT_VOSS,     0, 0, 33.5f, 12.5f, 2.8f, 0xFFE888E0u, "MERCHANT VOSS");
     add_interact(g, MW_INT_LORE,     0, 2, 33.5f, 20.5f, 2.4f, 0xFF88D8FFu, "LOG: VOTED YES");
     add_interact(g, MW_INT_SCENE,    1, MW_SCENE_MARKET, 45.5f, 14.5f, 3.8f, 0xFF68C8E8u, "CHECKPOINT");
-    add_interact(g, MW_INT_MEDCACHE, 1, 0, 52.5f,  5.5f, 1.8f, 0xFF68F088u, "MED-CACHE");
-    add_interact(g, MW_INT_SALVAGE,  1, 0, 52.5f,  7.5f, 1.8f, 0xFF48D8FFu, "DEAD-DROP");
+    add_interact(g, MW_INT_MEDCACHE, 1, 0, 52.5f,  5.5f, 2.0f, 0xFF68F088u, "MED-CACHE");
+    add_interact(g, MW_INT_SALVAGE,  1, 0, 52.5f,  7.5f, 2.0f, 0xFF48D8FFu, "DEAD-DROP");
 
     /* Zone 4: Subterranean Archive Vault */
     add_interact(g, MW_INT_LORE,     0, 3, 40.5f, 36.5f, 2.5f, 0xFF88D8FFu, "LOG: CASUALTIES");
     add_interact(g, MW_INT_LORE,     0, 4, 40.5f, 50.5f, 2.5f, 0xFF88D8FFu, "LOG: ORAN FILE");
     add_interact(g, MW_INT_ENCOUNTER,1, 3, 46.5f, 36.5f, 3.8f, 0xFF6AB8FFu, "VAULT WARDENS");
-    add_interact(g, MW_INT_OVERRIDE, 0, 0, 46.0f, 48.0f, 2.7f, 0xFF88F0FFu, "OVERRIDE");
-    add_interact(g, MW_INT_SCENE,    0, MW_SCENE_SHARD,  55.5f, 43.5f, 3.6f, 0xFFFFE870u, "ARCHON SHARD");
+    add_interact(g, MW_INT_OVERRIDE, 0, 0, 46.5f, 47.5f, 2.7f, 0xFF88F0FFu, "OVERRIDE");
+    add_interact(g, MW_INT_SCENE,    0, MW_SCENE_SHARD,  56.0f, 43.5f, 3.6f, 0xFFFFE870u, "ARCHON SHARD");
 
     /* Zone 5: Cargo Yards */
     add_interact(g, MW_INT_LORE,     0, 5, 63.5f, 22.5f, 2.4f, 0xFF88D8FFu, "LOG: MANIFEST");
-    add_interact(g, MW_INT_MEDCACHE, 1, 0, 65.5f, 22.5f, 1.8f, 0xFF68F088u, "MED-CACHE");
+    add_interact(g, MW_INT_MEDCACHE, 1, 0, 65.5f, 22.5f, 2.0f, 0xFF68F088u, "MED-CACHE");
     add_interact(g, MW_INT_ENCOUNTER,1, 4, 66.5f, 14.5f, 4.0f, 0xFF5898D9u, "YARD AMBUSH");
-    add_interact(g, MW_INT_SALVAGE,  1, 0, 77.5f,  5.5f, 1.8f, 0xFF48D8FFu, "SALVAGE CELL");
+    add_interact(g, MW_INT_SALVAGE,  1, 0, 77.5f,  5.5f, 2.0f, 0xFF48D8FFu, "SALVAGE CELL");
 
     /* Zone 6: Sky-Dock Pier */
     add_interact(g, MW_INT_ENCOUNTER,1, 5, 68.5f, 43.5f, 4.2f, 0xFF4E7EF2u, "CAPT. DREN");
@@ -383,6 +387,10 @@ static void populate_cast(MwGame *g) {
     g->nila_id  = UINT32_MAX;
 
     /* Friendly / Narrative NPCs */
+    g->cellmate_id = spawn_unit(g, 3.0f, 10.0f, MK_TEAM_NEUTRAL, MK_MESH_RANGER, 30.0f, 0.0f, 1.0f, 0.0f, 255u, 2u);
+    if (g->cellmate_id != UINT32_MAX) g->world.yaw[g->cellmate_id] = 0.0f;
+    g->nila_npc_id = spawn_unit(g, 25.0f, 51.0f, MK_TEAM_NEUTRAL, MK_MESH_RANGER, 44.0f, 0.0f, 1.0f, 0.0f, 255u, 2u);
+    if (g->nila_npc_id != UINT32_MAX) g->world.yaw[g->nila_npc_id] = -2.35f;
     g->voss_id  = spawn_unit(g, 33.0f, 12.0f, MK_TEAM_NEUTRAL, MK_MESH_RANGER, 40.0f, 0.0f, 1.0f, 0.0f, 255u, 2u);
     g->pip_id   = spawn_unit(g, 36.0f,  6.0f, MK_TEAM_NEUTRAL, MK_MESH_RANGER, 30.0f, 0.0f, 1.0f, 0.0f, 255u, 2u);
     g->shard_id = spawn_unit(g, 55.5f, 43.0f, MK_TEAM_NEUTRAL, MK_MESH_MARKER, 99.0f, 0.0f, 1.0f, 0.0f, 255u, 3u);
@@ -536,6 +544,7 @@ static void reset_world_and_campaign(MwGame *g, uint32_t seed) {
     g->bark_cooldown = 0.0f;
     g->alert_active = 0.0f;
     g->alert_inter_idx = -1;
+    g->cellmate_called = 0;
 
     mk_world_reset(&g->world);
     mw_world_build(&g->world, g->tile_colors, &g->wdata, g->tide_level);
@@ -853,12 +862,15 @@ static int guard_vision_spec(const MwGame *g, uint32_t uid, float *out_range, fl
         *out_range = 7.2f; *out_half_fov = 0.56f; return 1;
     }
     if (uid == g->bram_id) {
-        *out_range = 6.2f; *out_half_fov = 0.52f; return 1;
+        *out_range = 7.2f; *out_half_fov = 0.59f; return 1;
     }
     if (uid == g->dren_id) {
-        *out_range = 7.6f; *out_half_fov = 0.60f; return 1;
+        *out_range = 8.4f; *out_half_fov = 0.66f; return 1;
     }
-    *out_range = 5.6f; *out_half_fov = 0.48f;
+    if (enc >= 1u) {
+        *out_range = 6.6f; *out_half_fov = 0.55f; return 1;
+    }
+    *out_range = 5.8f; *out_half_fov = 0.50f;
     return 1;
 }
 
@@ -1213,12 +1225,37 @@ static int trigger_interact(MwGame *g, uint32_t idx) {
         case MW_INT_LORE: {
             const MwLoreEntry *le = mw_story_get_lore(it->param);
             if (!le) return 0;
-            g->story.lore_read_mask |= (1u << it->param);
+            uint32_t bit = 1u << it->param;
+            int fresh = (g->story.lore_read_mask & bit) == 0u;
+            g->story.lore_read_mask |= bit;
+            if (fresh) {
+                uint32_t lc = mw_story_lore_count(&g->story);
+                spawn_popup(g, it->wx, it->wy, mk_sample_ground_z(&g->world, it->wx, it->wy) + 1.0f,
+                            "+4% INTEL!", 0xFF68E8FFu);
+                push_sound(g, MW_SND_UI_CONFIRM);
+                if (lc == 3u) {
+                    g->salvage += 1u;
+                    spawn_popup(g, g->world.px[g->oran_id], g->world.py[g->oran_id],
+                                g->world.pz[g->oran_id] + 1.2f, "+1 SALVAGE", 0xFFFFD870u);
+                    set_log(g, "Intel milestone (3/6 logs): +1 Salvage Cell! Squad accuracy +12%.");
+                } else {
+                    char msg[160];
+                    snprintf(msg, sizeof(msg), "Log decrypted (%u/6): Squad accuracy +%u%% against all targets.",
+                             lc, lc * 4u);
+                    set_log(g, msg);
+                }
+            }
             show_info(g, le->kicker, le->title, le->body);
             g->save_dirty = 1;
             return 1;
         }
         case MW_INT_SCENE:
+            if (it->param == MW_SCENE_BREACH && !(g->story.scenes_done_mask & (1u << MW_SCENE_KESS))) {
+                show_info(g, "SECURITY LOCK · NORTH BREACH", "Kess Holds the Override",
+                          "Warden Kess's patrol locks the North Breach alarm relay. Cross the Salt Cistern and confront "
+                          "Warden Kess first to unlock the breach.");
+                return 1;
+            }
             it->used = 1u;
             start_cine_scene(g, (MwSceneId)it->param, find_speaker_for_scene(g, (MwSceneId)it->param), it->wx, it->wy);
             return 1;
@@ -1272,8 +1309,23 @@ static int trigger_interact(MwGame *g, uint32_t idx) {
             it->used = 1u;
             g->story.flags |= MW_FLAG_ALLY_NILA;
             g->story.conscience += 1;
-            g->nila_id = spawn_unit(g, 24.5f, 51.0f, MK_TEAM_SQUAD, MK_MESH_RANGER,
-                                    44.0f + (float)g->max_hp_bonus, 15.0f + (float)g->dmg_bonus, 11.0f, 9.5f, 255u, 0u);
+            if (g->nila_npc_id != UINT32_MAX && g->nila_npc_id < g->world.entity_count &&
+                (g->world.flags[g->nila_npc_id] & MK_ENT_ALIVE)) {
+                uint32_t nid = g->nila_npc_id;
+                g->world.team[nid] = MK_TEAM_SQUAD;
+                g->world.flags[nid] |= MK_ENT_HAS_VISION;
+                g->world.cold[nid].max_hp = 44.0f + (float)g->max_hp_bonus;
+                g->world.hp[nid] = g->world.cold[nid].max_hp;
+                g->world.cold[nid].damage = 15.0f + (float)g->dmg_bonus;
+                g->world.cold[nid].weapon_range = 11.0f;
+                g->world.cold[nid].max_ap = 9.5f;
+                g->world.cold[nid].ap = 9.5f;
+                g->unit_role[nid] = 0u;
+                g->nila_id = nid;
+            } else {
+                g->nila_id = spawn_unit(g, 24.5f, 51.0f, MK_TEAM_SQUAD, MK_MESH_RANGER,
+                                        44.0f + (float)g->max_hp_bonus, 15.0f + (float)g->dmg_bonus, 11.0f, 9.5f, 255u, 0u);
+            }
             update_entity_tints(g);
             push_sound(g, MW_SND_HEAL);
             show_info(g, "ALLY RECRUITED", "Engineer Nila",
@@ -1335,6 +1387,12 @@ static int trigger_interact(MwGame *g, uint32_t idx) {
             }
             return 1;
         case MW_INT_SKIFF:
+            if (!(g->story.scenes_done_mask & (1u << MW_SCENE_SHARD))) {
+                show_info(g, "SKY-DOCK PIER", "Vault Seal Active",
+                          "The skiff's harbor transponder is locked to Archon Solis's shard in the Archive Vault. "
+                          "Reach the Vault and decide Solis's fate first.");
+                return 1;
+            }
             if (!g->enc_cleared[5]) {
                 show_info(g, "SKY-DOCK PIER", "Ramp Sealed",
                           "Captain Dren holds the launch lock! Defeat Dren and his squad to unlock the extraction skiff.");
@@ -1434,11 +1492,34 @@ static void update_explore(MwGame *g, float dt) {
     }
 
     if (fabsf(vx) > 0.01f || fabsf(vy) > 0.01f) {
-        float step_d;
+        float prev_ox = ox, prev_oy = oy, step_d;
         nx = ox + vx * dt;
         ny = oy + vy * dt;
         if (circle_walkable(w, nx, oy, 0.32f)) ox = nx;
         if (circle_walkable(w, ox, ny, 0.32f)) oy = ny;
+        /* Prevent bypassing Warden Kess via the East Harbor Arch */
+        if (!(g->story.scenes_done_mask & (1u << MW_SCENE_KESS)) &&
+            g->last_zone == MW_ZONE_CISTERN && prev_ox < 24.0f && ox >= 24.0f &&
+            oy >= 12.0f && oy <= 17.0f) {
+            ox = 23.95f;
+            g->walk_goal_active = 0; g->walk_path_len = 0u; g->walk_path_idx = 0u;
+            if (g->bark_cooldown <= 0.0f) {
+                g->bark_cooldown = 2.0f;
+                push_sound(g, MW_SND_UI_TICK);
+                set_log(g, "Harbor arch sealed! Confront Warden Kess across the Salt Cistern first.");
+            }
+        }
+        /* Prevent skipping Archon Solis by cutting straight from Cargo Yards onto Sky-Dock */
+        if (!(g->story.scenes_done_mask & (1u << MW_SCENE_SHARD)) &&
+            prev_oy < 27.0f && oy >= 27.0f && ox >= 69.5f && ox <= 73.5f) {
+            oy = 26.95f;
+            g->walk_goal_active = 0; g->walk_path_len = 0u; g->walk_path_idx = 0u;
+            if (g->bark_cooldown <= 0.0f) {
+                g->bark_cooldown = 2.0f;
+                push_sound(g, MW_SND_UI_TICK);
+                set_log(g, "Sky-Dock ramp locked! Face Archon Solis in the Archive Vault first.");
+            }
+        }
         step_d = sqrtf((ox - w->px[oid]) * (ox - w->px[oid]) + (oy - w->py[oid]) * (oy - w->py[oid]));
         if (g->walk_goal_active && step_d < 0.002f) {
             g->walk_goal_active = 0;
@@ -1467,6 +1548,17 @@ static void update_explore(MwGame *g, float dt) {
             g->crumb_x[g->crumb_head] = ox;
             g->crumb_y[g->crumb_head] = oy;
         }
+    }
+
+    /* Chained Cellmate callout as Oran exits the north holding cell */
+    if (!g->cellmate_called && !(g->story.flags & MW_FLAG_CELL_OPENED) &&
+        ox >= 5.2f && ox <= 9.2f && oy >= 3.0f && oy <= 13.0f) {
+        g->cellmate_called = 1;
+        float cx = (g->cellmate_id != UINT32_MAX) ? w->px[g->cellmate_id] : 3.5f;
+        float cy = (g->cellmate_id != UINT32_MAX) ? w->py[g->cellmate_id] : 10.5f;
+        spawn_popup(g, cx, cy, mk_sample_ground_z(w, cx, cy) + 0.5f, "Hey! Over here!", 0xFFFFD870u);
+        push_sound(g, MW_SND_UI_TICK);
+        set_log(g, "Chained prisoner calls from the cell beside you! Press [A] to speak.");
     }
 
     /* Smoothly trail recruited allies behind Oran */
@@ -1681,6 +1773,9 @@ int mw_game_calc_shot(const MwGame *g, uint32_t att, uint32_t tgt, MwAttackMode 
     if (out->dmg < 3.0f) out->dmg = 3.0f;
 
     float hit = p.hit_chance + hit_d;
+    if (att < g->world.entity_count && g->world.team[att] == MK_TEAM_SQUAD) {
+        hit += 0.04f * (float)mw_story_lore_count(&g->story);
+    }
     if (out->target_braced) { hit -= (p.cover_tier > 0 ? 0.35f : 0.25f); crit = 0.0f; }
     if (out->attacker_pinned) hit -= 0.25f;
     if (out->flanked) crit += 0.12f;
@@ -2467,6 +2562,8 @@ int mw_game_load_file(MwGame *g, const char *path) {
     g->oran_id = b.oran_id; g->tarek_id = b.tarek_id; g->maren_id = b.maren_id; g->nila_id = b.nila_id;
     g->kess_id = b.kess_id; g->bram_id = b.bram_id; g->voss_id = b.voss_id; g->pip_id = b.pip_id;
     g->shard_id = b.shard_id; g->dren_id = b.dren_id;
+    g->cellmate_id = UINT32_MAX; g->nila_npc_id = UINT32_MAX;
+    g->cellmate_called = 1;
     g->info_open = 0; g->ai_turn_running = 0; g->ai_q_head = g->ai_q_tail = 0u;
     g->selected_enemy = UINT32_MAX; g->goal_tx = -1; g->goal_ty = -1;
     g->move_ix = 0.0f; g->move_iy = 0.0f; g->walk_goal_active = 0;
@@ -2505,7 +2602,19 @@ int mw_game_load_file(MwGame *g, const char *path) {
             g->unit_enc[id] = e->enc;
             g->unit_role[id] = e->role;
             g->unit_stance[id] = e->stance;
+            if (e->role == 2u && e->team == MK_TEAM_NEUTRAL) {
+                if (fabsf(e->px - 3.5f) < 1.0f && fabsf(e->py - 10.5f) < 1.0f) g->cellmate_id = id;
+                if (fabsf(e->px - 25.5f) < 1.0f && fabsf(e->py - 51.5f) < 1.0f) g->nila_npc_id = id;
+            }
         }
+    }
+    if (g->cellmate_id == UINT32_MAX && g->world.entity_count < MW_MAX_ENTITIES) {
+        g->cellmate_id = spawn_unit(g, 3.0f, 10.0f, MK_TEAM_NEUTRAL, MK_MESH_RANGER, 30.0f, 0.0f, 1.0f, 0.0f, 255u, 2u);
+        if (g->cellmate_id != UINT32_MAX) g->world.yaw[g->cellmate_id] = 0.0f;
+    }
+    if (g->nila_npc_id == UINT32_MAX && g->nila_id == UINT32_MAX && g->world.entity_count < MW_MAX_ENTITIES) {
+        g->nila_npc_id = spawn_unit(g, 25.0f, 51.0f, MK_TEAM_NEUTRAL, MK_MESH_RANGER, 44.0f, 0.0f, 1.0f, 0.0f, 255u, 2u);
+        if (g->nila_npc_id != UINT32_MAX) g->world.yaw[g->nila_npc_id] = -2.35f;
     }
     g->world.tactical = b.tactical;
     for (uint32_t i = 0u; i < 16u; ++i) {
@@ -2676,22 +2785,28 @@ uint32_t mw_game_build_labels(const MwGame *g, MwLabel *out, uint32_t max_out) {
         else if (i == g->kess_id)  { l->kind = MW_LBL_WARDEN; snprintf(l->text, sizeof(l->text), "%s%s", al_pfx, role_mode ? "KESS · JAILER" : "KESS"); }
         else if (i == g->bram_id)  { l->kind = MW_LBL_WARDEN; snprintf(l->text, sizeof(l->text), "%s%s", al_pfx, role_mode ? "BRAM · FOREMAN" : "BRAM"); }
         else if (i == g->voss_id)  { l->kind = MW_LBL_NPC; snprintf(l->text, sizeof(l->text), "VOSS · TRADER"); }
-        else if (i == g->pip_id)   { l->kind = MW_LBL_NPC; snprintf(l->text, sizeof(l->text), "PIP · DOCKHAND"); }
-        else if (i == g->shard_id) { l->kind = MW_LBL_EXTRACT; snprintf(l->text, sizeof(l->text), "SOLIS · AI CORE"); }
-        else if (i == g->dren_id)  { l->kind = MW_LBL_BOSS; snprintf(l->text, sizeof(l->text), "%s%s", al_pfx, role_mode ? "DREN · CAPTAIN" : "CAPT. DREN"); }
-        else                       { l->kind = MW_LBL_ENEMY; snprintf(l->text, sizeof(l->text), "%sGUARD", al_pfx); }
+        else if (i == g->pip_id)      { l->kind = MW_LBL_NPC; snprintf(l->text, sizeof(l->text), "PIP · DOCKHAND"); }
+        else if (i == g->cellmate_id) { l->kind = MW_LBL_PRISONER; snprintf(l->text, sizeof(l->text), "CELLMATE"); }
+        else if (i == g->nila_npc_id && g->nila_id != g->nila_npc_id) { l->kind = MW_LBL_NILA; snprintf(l->text, sizeof(l->text), "NILA · CAPTIVE"); }
+        else if (i == g->shard_id)    { l->kind = MW_LBL_EXTRACT; snprintf(l->text, sizeof(l->text), "SOLIS · AI CORE"); }
+        else if (i == g->dren_id)     { l->kind = MW_LBL_BOSS; snprintf(l->text, sizeof(l->text), "%s%s", al_pfx, role_mode ? "DREN · CAPTAIN" : "CAPT. DREN"); }
+        else                          { l->kind = MW_LBL_ENEMY; snprintf(l->text, sizeof(l->text), "%sGUARD", al_pfx); }
     }
 
     /* Nearby interactable labels in exploration mode */
     if (g->phase == MW_PHASE_EXPLORE) {
         for (uint32_t i = 0u; i < g->interact_count && cnt < max_out; ++i) {
             const MwInteract *it = &g->interacts[i];
-            float sx, sy, dx, dy;
+            float sx, sy, dx, dy, lz;
+            int on_prop;
             if (it->used || it->auto_trigger || it->kind == MW_INT_SCENE) continue;
+            if (it->kind == MW_INT_CELLMATE || it->kind == MW_INT_NILA ||
+                it->kind == MW_INT_VOSS || it->kind == MW_INT_PIP) continue; /* Character pill already sits above NPC */
             dx = it->wx - ox; dy = it->wy - oy;
             if (dx * dx + dy * dy > 196.0f) continue;
-            if (!project_world_label(&g->world.cam, it->wx, it->wy,
-                                     mk_sample_ground_z(&g->world, it->wx, it->wy) + 1.85f, max_sy, &sx, &sy)) continue;
+            on_prop = (mk_get_tile(&g->world, (int32_t)floorf(it->wx), (int32_t)floorf(it->wy)) & MK_TILE_LOW_COVER) != 0;
+            lz = mk_sample_ground_z(&g->world, it->wx, it->wy) + (on_prop ? 1.62f : 1.85f);
+            if (!project_world_label(&g->world.cam, it->wx, it->wy, lz, max_sy, &sx, &sy)) continue;
             MwLabel *l = &out[cnt++];
             l->sx = sx; l->sy = sy; l->hp_frac = -1.0f;
             l->kind = (it->kind == MW_INT_SKIFF) ? MW_LBL_EXTRACT : MW_LBL_INTERACT;
@@ -2779,12 +2894,16 @@ uint32_t mw_game_build_overlay(MwGame *g, MK_Instance *out, uint32_t max_out) {
                    2.2f + bob, 1.15f, 0xFF55F5FFu, 0xFFE00050u);
         for (uint32_t i = 0u; i < g->interact_count && cnt < max_out; ++i) {
             const MwInteract *it = &g->interacts[i];
+            int on_prop;
+            float zoff, sc;
             if (it->used || it->auto_trigger) continue;
             float dx = it->wx - g->world.px[g->oran_id], dy = it->wy - g->world.py[g->oran_id];
             if (dx * dx + dy * dy > 484.0f) continue;
+            on_prop = (mk_get_tile(&g->world, (int32_t)floorf(it->wx), (int32_t)floorf(it->wy)) & MK_TILE_LOW_COVER) != 0;
+            zoff = on_prop ? (1.16f + bob * 0.35f) : (2.05f + bob * 0.45f);
+            sc = ((int)i == g->nearest_interact) ? 0.88f : 0.56f;
             add_marker(out, &cnt, max_out, it->wx, it->wy, mk_sample_ground_z(&g->world, it->wx, it->wy),
-                       1.25f + bob * 0.6f, ((int)i == g->nearest_interact) ? 0.95f : 0.62f,
-                       it->abgr, 0xFFE10000u + i);
+                       zoff, sc, it->abgr, 0xFFE10000u + i);
         }
         return cnt;
     }

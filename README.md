@@ -2,11 +2,21 @@
 
 **A branching-narrative tactical escape game** built in freestanding C99 on top of [`monokernel-iso`](https://github.com/maeehart/monokernel-iso) (included as the `engine/` git submodule).
 
-*Current milestone: **v0.7.1 — Cinematic Director, LoS Sight Cones, `[A]` Neutral Triggers & Combat Tile-Edge Action Preview***
+*Current milestone: **v0.8.0 — Visible NPCs, Grounded Props, Story Gates, Lore INTEL & Zero-FPS-Drop Procedural Shaders***
 
 > **Original IP notice:** *Maskward* is a completely original sci-fi setting, cast, and script. It explores the broad genre question of whether humanity should yield self-rule to benevolent superintelligent AIs — with zero borrowed characters, factions, locations, terminology, or text.
 
-## Live Phone Screenshots (v0.7.1 · Mali-G57 MC2 · 2388×1080 · 105–120 fps · Performance Game Mode)
+## Live Phone Screenshots (v0.8.0 · Mali-G57 MC2 · 2388×1080 · 118–120 fps · Performance Game Mode)
+
+| Cellmate, Grounded `LOG: NOTICE 411` & Water Caustics (`119 fps`) | Lore Terminal `+4% INTEL!` Reward (`120 fps`) | Cellmate Callout & Sight Cones (`118 fps`) |
+|---|---|---|
+| ![v0.8 Cell view](docs/phone_v08_cell.png) | ![v0.8 Lore modal](docs/phone_v08_lore.png) | ![v0.8 Callout and cones](docs/phone_v08_cones.png) |
+
+| Rust Foundry: Swirling Slag Veins & Captive Nila | Sunken Market: Organic Canal & `LOG: VOTED YES` | Combat `MOVE` Tile-Edge Highlight (v0.7.1) |
+|---|---|---|
+| ![v0.8 Foundry](docs/biome_v08_foundry.png) | ![v0.8 Market](docs/biome_v08_market.png) | ![Move cursor](docs/phone_v071_move.png) |
+
+## Live Phone Screenshots (v0.7.1 Combat & Cinematic Director)
 
 | `BRACE` Square Highlight & Shield Icon (`111 fps`) | `MOVE` Edges, Dashed Path & Arrow (`106 fps`) | `FIRE` Reticle Highlight & Hit% (`105 fps`) |
 |---|---|---|
@@ -66,7 +76,7 @@
 
 ```text
 maskward/
-├── engine/         # git submodule -> maeehart/monokernel-iso (f768177)
+├── engine/         # git submodule -> maeehart/monokernel-iso (1974198)
 ├── game/           # freestanding C99 world gen, story, exploration, combat & Save v2
 │   ├── world_gen.h/.c
 │   ├── story.h/.c
@@ -121,11 +131,22 @@ make apk
 
 - **Combat Tile-Edge Highlight & Action Icons (v0.7.1):** Projected 4-side glowing square + white L-corner brackets + dashed A\* move polyline + vector icon badge (`MOVE` chevron, `LOW`/`FULL COVER` shield, `FIRE` crosshair + hit%, `NO LOS` slash-circle, `[B] BRACE` shield-plus, `BLOCKED`/`NEED AP` `✕`) on `LabelView` Layer 0c, clearing stale goals when hovering blocked tiles.
 
-### Verified Test Results (v0.7.1)
+### What's New in v0.8.0
 
-- **Host C99 unit tests:** `ALL MASKWARD v0.7 TESTS PASSED` (including `mw_game_build_cursor` checks for `BRACE`, `MOVE` polyline, `COVER`, `BLOCKED` wall, and `FIRE`/`NOLOS`).
-- **Headless Mesa `llvmpipe` (`960×540`):** All 6 biomes rendered with **`draws=4 tris=37240 err=0x0`**.
-- **Android hardware (Mali-G57 MC2, `2388×1080`, `PERFORMANCE` Game Mode):** **`327K`** `libmaskward.so`, **`377K`** `maskward-debug.apk`, cold launch **`378 ms`**, **`105–120 fps`** (`111 fps` `BRACE`, `106 fps` `MOVE` polyline, `105 fps` `FIRE` reticle, `114–120 fps` explore), zero GL or runtime errors. Live shots archived in `docs/phone_v071_*.png`.
+- **Visible NPCs (`CELLMATE`, Captive `NILA`):** Spawned visible 3D meshes for the chained Detention Block B cellmate (behind a lowered waist-high rail `x=2..4, y=8` so he's visible from frame 1) and pre-rescue captive Engineer Nila in the Rust Foundry (`NILA · CAPTIVE` converts in place to `MK_TEAM_SQUAD` `NILA · EMP` on rescue — zero duplicate ghost). `MWSV` v2 save compatibility preserved cleanly via automatic entity recovery on load.
+- **All Floating Interactables Grounded:** Added `MK_TILE_LOW_COVER` 3D console pedestals, copper steam valve housing, green med-crates, and gold salvage crates across all 6 biomes (`LOG: NOTICE 411`, `LOG: QUOTA`, `LOG: VOTED YES`, `LOG: CASUALTIES`, `LOG: ORAN FILE`, `LOG: MANIFEST`, `STEAM VALVE`, 3 `MED-CACHE`s, 3 `SALVAGE`/`DEAD-DROP` crates), aligned `BRAM`, `OVERRIDE`, and `ARCHON SHARD` triggers, removed duplicate NPC interactable pills, and lowered marker diamonds cleanly onto prop tops.
+- **Mandatory Story Beats, Tighter Cones & Lore INTEL Rewards:**
+  - `NORTH BREACH` and the East Harbor Arch are gated until **Warden Kess** is confronted; the Cargo Yards South Ramp and `SKIFF RAMP` require facing **Archon Solis** in the Archive Vault.
+  - Cellmate calls out `"Hey! Over here!"` as Oran exits his holding cell (`x >= 5.2`).
+  - Expanded guard sight cones in Foundry / Market / Vault / Yards / Sky-Dock (`6.6–8.4` tiles, `0.55–0.66 rad`).
+  - Each unique Lore Terminal decrypted grants **`+4% INTEL!` hit chance** for the squad (up to `+24%` at 6/6) plus a **`+1 SALVAGE`** milestone bonus at 3/6 logs.
+- **Zero-FPS-Drop Visual Fidelity (`monokernel-iso` `1974198`):** Pure-ALU procedural surface shading in both Mali-G57 (`MALI_FWD_TERRAIN_FS`) and AMD/generic clustered (`AMD_IGPU_TERRAIN_FS`) + forward fallback shaders: domain-warped animated organic **water caustics** and **molten slag ember veins**, **brushed riveted metal decks**, **beveled weathered stone pavers** with grit, **staggered masonry brick courses** with lower grime and top lip, **armor specular coat**, plus deterministic per-tile RGB weathering and **damp dark shoreline rims** in `world_gen.c` — zero extra textures, draw calls, or VRAM bandwidth.
+
+### Verified Test Results (v0.8.0)
+
+- **Host C99 unit tests:** `ALL MASKWARD v0.7 TESTS PASSED` (expanded with checks for `cellmate_id`/`nila_npc_id` alive & in-place Nila conversion, grounded `LOW_COVER` prop tiles, `+4%` INTEL hit bonus, Cellmate callout, and `NORTH BREACH` Kess gate).
+- **Headless Mesa `llvmpipe` (`960×540`):** All 6 biomes rendered with **`draws=4 tris=37708 err=0x0`**.
+- **Android hardware (Mali-G57 MC2, `2388×1080`, `PERFORMANCE` Game Mode):** **`346K`** `libmaskward.so`, **`393K`** `maskward-debug.apk`, cold launch **`348–400 ms`**, **`118–120 fps`** (`119 fps` cell w/ Cellmate & water caustics, `120 fps` Lore modal, `118 fps` callout & cones; `BufferQueueProducer` locked **`119.5 fps`**, `max=9.01 ms`), zero GL or runtime errors. Live shots archived in `docs/phone_v08_*.png` & `docs/biome_v08_*.png`.
 
 ## License
 
