@@ -893,11 +893,14 @@ static void start_cine_opening(MwGame *g) {
     g->opening_cine_done = 1;
     g->cine_mode = MW_CINE_OPENING;
     g->cine_t = 0.0f;
-    g->cine_dur = 4.6f;
+    g->cine_dur = 5.4f;
     g->cine_target_scene = -1;
     g->cine_target_enc = -1;
     g->cine_focus_unit = g->kess_id;
     g->cine_walkout_unit = UINT32_MAX;
+    if (g->kess_id != UINT32_MAX && g->kess_id < g->world.entity_count) {
+        g->world.flags[g->kess_id] |= MK_ENT_HAS_VISION;
+    }
     g->move_ix = 0.0f; g->move_iy = 0.0f;
     g->walk_goal_active = 0; g->walk_path_len = 0u; g->walk_path_idx = 0u;
     reset_camera_to_oran(g);
@@ -1004,6 +1007,9 @@ static void finish_cine(MwGame *g) {
     g->cine_strap_title[0] = '\0'; g->cine_strap_sub[0] = '\0';
 
     if (m == MW_CINE_OPENING) {
+        if (g->kess_id != UINT32_MAX && g->kess_id < g->world.entity_count) {
+            g->world.flags[g->kess_id] &= (uint8_t)~MK_ENT_HAS_VISION;
+        }
         g->phase = MW_PHASE_EXPLORE;
         reset_camera_to_oran(g);
         g->save_dirty = 1;
@@ -1056,29 +1062,32 @@ static void update_cine(MwGame *g, float dt) {
             snprintf(g->cine_strap_sub, sizeof(g->cine_strap_sub), "Escape Verkh Harbor before dawn");
             g->cine_strap_argb = 0xFF5EE8C2u;
         } else if (t < 2.65f) {
-            float k = smoothstep01((t - 0.85f) / 0.90f);
+            float k = smoothstep01((t - 0.85f) / 0.85f);
             tx = 3.5f + (17.5f - 3.5f) * k;
             ty = 5.5f + (10.5f - 5.5f) * k;
-            dist = 15.5f + (16.5f - 15.5f) * k;
+            dist = 15.5f + (16.8f - 15.5f) * k;
             yaw = -1.10f;
             snprintf(g->cine_strap_title, sizeof(g->cine_strap_title), "WARDEN KESS · JAILER");
             snprintf(g->cine_strap_sub, sizeof(g->cine_strap_sub), "Avoid amber sight cones or confront her for the gate code");
             g->cine_strap_argb = 0xFFF2C15Au;
-        } else if (t < 3.75f) {
-            float k = smoothstep01((t - 2.65f) / 0.65f);
+        } else if (t < 4.45f) {
+            float k = smoothstep01((t - 2.65f) / 0.70f);
             tx = 17.5f + (12.5f - 17.5f) * k;
             ty = 10.5f + (21.0f - 10.5f) * k;
-            dist = 16.5f + (17.5f - 16.5f) * k;
+            dist = 16.8f + (17.5f - 16.8f) * k;
             yaw = -1.10f;
             snprintf(g->cine_strap_title, sizeof(g->cine_strap_title), "NORTH BREACH");
             snprintf(g->cine_strap_sub, sizeof(g->cine_strap_sub), "Vaelor sabotage wall — press [A] at the gold ring");
             g->cine_strap_argb = 0xFFFF6858u;
         } else {
-            float k = smoothstep01((t - 3.75f) / 0.85f);
+            float k = smoothstep01((t - 4.45f) / 0.95f);
             tx = 12.5f + (3.5f - 12.5f) * k;
             ty = 21.0f + (5.5f - 21.0f) * k;
             dist = 17.5f + (18.5f - 17.5f) * k;
             yaw = -1.10f;
+            snprintf(g->cine_strap_title, sizeof(g->cine_strap_title), "ORAN · ESCAPE");
+            snprintf(g->cine_strap_sub, sizeof(g->cine_strap_sub), "Slip past sightlines or approach glowing [A] markers");
+            g->cine_strap_argb = 0xFF5EE8C2u;
         }
         g->world.cam.target[0] = tx;
         g->world.cam.target[1] = ty;
@@ -2675,7 +2684,7 @@ uint32_t mw_game_build_labels(const MwGame *g, MwLabel *out, uint32_t max_out) {
         for (uint32_t i = 0u; i < g->interact_count && cnt < max_out; ++i) {
             const MwInteract *it = &g->interacts[i];
             float sx, sy, dx, dy;
-            if (it->used || it->auto_trigger) continue;
+            if (it->used || it->auto_trigger || it->kind == MW_INT_SCENE) continue;
             dx = it->wx - ox; dy = it->wy - oy;
             if (dx * dx + dy * dy > 196.0f) continue;
             if (!project_world_label(&g->world.cam, it->wx, it->wy,
@@ -2955,7 +2964,7 @@ uint32_t mw_game_build_rings(const MwGame *g, MwRingScreen *out, uint32_t max_ou
     float ox = 0.0f, oy = 0.0f;
     if (!g || !out || max_out == 0u) return 0u;
     if (g->phase == MW_PHASE_CINE && g->cine_mode == MW_CINE_OPENING &&
-        g->cine_t >= 2.20f && g->cine_t <= 3.90f) {
+        g->cine_t >= 2.20f && g->cine_t <= 4.55f) {
         opening_show = 1;
     } else if (g->phase != MW_PHASE_EXPLORE) {
         return 0u;

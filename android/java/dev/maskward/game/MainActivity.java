@@ -331,13 +331,14 @@ public class MainActivity extends Activity {
                 String rl = rLabels[i];
                 if (rl != null && !rl.isEmpty()) {
                     float rcx = rCxs[i] * (float) w, rcy = rCys[i] * (float) h;
-                    float rw = badgePaint.measureText(rl) + 16f;
-                    bpill.set(rcx - rw * 0.5f, rcy + 14f, rcx + rw * 0.5f, rcy + 36f);
-                    bgPaint.setColor(Color.argb((int) (al * 195f), 10, 14, 22));
-                    c.drawRoundRect(bpill, 6f, 6f, bgPaint);
-                    badgePaint.setColor(rgb | ((int) (al * 240f) << 24));
                     Paint.FontMetrics rfm = badgePaint.getFontMetrics();
-                    c.drawText(rl, rcx, bpill.top + 3.5f - rfm.ascent, badgePaint);
+                    float rh = (rfm.descent - rfm.ascent) + 12f;
+                    float rw = badgePaint.measureText(rl) + 20f;
+                    bpill.set(rcx - rw * 0.5f, rcy - rh * 0.5f, rcx + rw * 0.5f, rcy + rh * 0.5f);
+                    bgPaint.setColor(Color.argb((int) (al * 208f), 10, 14, 22));
+                    c.drawRoundRect(bpill, 6f, 6f, bgPaint);
+                    badgePaint.setColor(rgb | ((int) (al * 245f) << 24));
+                    c.drawText(rl, rcx, bpill.top + 6f - rfm.ascent, badgePaint);
                 }
             }
 
@@ -505,33 +506,42 @@ public class MainActivity extends Activity {
                 if (cineActive && cineTitle != null && !cineTitle.isEmpty()) {
                     float a = Math.max(0f, Math.min(1f, (cineLetterbox - 0.15f) / 0.85f));
                     int alpha = (int) (a * 245f);
-                    float left = 42f;
+                    float padL = Math.max(36f, rightPad);
+                    float padR = Math.max(36f, rightPad);
+                    float left = padL;
                     float baseBottom = (float) h - barH - 22f;
+                    Paint.FontMetrics tfm = strapTitlePaint.getFontMetrics();
+                    Paint.FontMetrics sfm = strapSubPaint.getFontMetrics();
+                    float titleH = tfm.descent - tfm.ascent;
+                    float subH = (cineSub != null && !cineSub.isEmpty()) ? (sfm.descent - sfm.ascent) : 0f;
+                    float gap = subH > 0f ? 8f : 0f;
+                    float padY = 16f;
                     float tw = strapTitlePaint.measureText(cineTitle);
-                    float sw = cineSub != null ? strapSubPaint.measureText(cineSub) : 0f;
-                    float boxW = Math.max(tw, sw) + 52f;
-                    float boxH = (cineSub != null && !cineSub.isEmpty()) ? 84f : 52f;
-                    pill.set(left, baseBottom - boxH, Math.min((float) w - 180f, left + boxW), baseBottom);
-                    bgPaint.setColor(Color.argb((int) (a * 212f), 8, 12, 20));
-                    c.drawRoundRect(pill, 6f, 6f, bgPaint);
+                    float sw = subH > 0f ? strapSubPaint.measureText(cineSub) : 0f;
+                    String sk = "[A] SKIP";
+                    Paint.FontMetrics kfm = badgePaint.getFontMetrics();
+                    float kw = badgePaint.measureText(sk) + 28f;
+                    float kh = (kfm.descent - kfm.ascent) + 16f;
+                    float maxBoxW = (float) w - left - padR - kw - 24f;
+                    float boxW = Math.min(maxBoxW, Math.max(tw, sw) + 54f);
+                    float boxH = padY * 2f + titleH + gap + subH;
+                    pill.set(left, baseBottom - boxH, left + boxW, baseBottom);
+                    bgPaint.setColor(Color.argb((int) (a * 218f), 8, 12, 20));
+                    c.drawRoundRect(pill, 8f, 8f, bgPaint);
                     flashPaint.setColor((cineCol & 0x00FFFFFF) | (alpha << 24));
                     c.drawRect(pill.left, pill.top, pill.left + 8f, pill.bottom, flashPaint);
-                    Paint.FontMetrics tfm = strapTitlePaint.getFontMetrics();
                     strapTitlePaint.setColor(Color.argb(alpha, 246, 242, 234));
-                    c.drawText(cineTitle, pill.left + 22f, pill.top + 14f - tfm.ascent, strapTitlePaint);
-                    if (cineSub != null && !cineSub.isEmpty()) {
-                        Paint.FontMetrics sfm = strapSubPaint.getFontMetrics();
-                        strapSubPaint.setColor(Color.argb((int) (a * 220f), 194, 210, 224));
-                        c.drawText(cineSub, pill.left + 22f, pill.bottom - 14f - sfm.descent, strapSubPaint);
+                    float titleBase = pill.top + padY - tfm.ascent;
+                    c.drawText(cineTitle, pill.left + 24f, titleBase, strapTitlePaint);
+                    if (subH > 0f) {
+                        strapSubPaint.setColor(Color.argb((int) (a * 224f), 194, 210, 224));
+                        c.drawText(cineSub, pill.left + 24f, titleBase + tfm.descent + gap - sfm.ascent, strapSubPaint);
                     }
-                    String sk = "[A] SKIP";
-                    float kw = badgePaint.measureText(sk) + 22f;
-                    bpill.set((float) w - 36f - kw, baseBottom - 32f, (float) w - 36f, baseBottom);
-                    bgPaint.setColor(Color.argb((int) (a * 175f), 10, 16, 26));
-                    c.drawRoundRect(bpill, 5f, 5f, bgPaint);
+                    bpill.set((float) w - padR - kw, baseBottom - kh, (float) w - padR, baseBottom);
+                    bgPaint.setColor(Color.argb((int) (a * 190f), 10, 16, 26));
+                    c.drawRoundRect(bpill, 6f, 6f, bgPaint);
                     badgePaint.setColor(Color.argb(alpha, 224, 234, 244));
-                    Paint.FontMetrics kfm = badgePaint.getFontMetrics();
-                    c.drawText(sk, bpill.centerX(), bpill.top + 4f - kfm.ascent, badgePaint);
+                    c.drawText(sk, bpill.centerX(), bpill.top + 8f - kfm.ascent, badgePaint);
                 }
             }
             if (active) postInvalidateOnAnimation();

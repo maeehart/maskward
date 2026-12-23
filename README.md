@@ -2,15 +2,17 @@
 
 **A branching-narrative tactical escape game** built in freestanding C99 on top of [`monokernel-iso`](https://github.com/maeehart/monokernel-iso) (included as the `engine/` git submodule).
 
-*Current milestone: **v0.7.0 — Cinematic Director, Close-Only LoS Sight Cones, `[A]` Neutral Triggers & Character Clarity** (offline build/tests verified; phone install pending reconnect)*
+*Current milestone: **v0.7.0 — Cinematic Director, Close-Only LoS Sight Cones, `[A]` Neutral Triggers & Character Clarity***
 
 > **Original IP notice:** *Maskward* is a completely original sci-fi setting, cast, and script. It explores the broad genre question of whether humanity should yield self-rule to benevolent superintelligent AIs — with zero borrowed characters, factions, locations, terminology, or text.
 
-## v0.7.0 Offline Preview (Projected Cones, Trigger Ring & Role Nameplates)
+## Live Phone Screenshots (v0.7.0 · Mali-G57 MC2 · 2388×1080 · 114–120 fps · Performance Game Mode)
 
-![v0.7 Salt Cistern cone and ring preview](docs/v07_preview_cistern.png)
+| Opening Pan: Warden Kess & Sight Cones | Opening Pan: `[A]` North Breach Ring | Live Close-Only Cones & Rings (`114 fps`) |
+|---|---|---|
+| ![Opening pan Kess](docs/phone_v07_open_kess.png) | ![Opening pan Breach](docs/phone_v07_open_breach.png) | ![Explore cones](docs/phone_v07_explore_cones.png) |
 
-## Live Phone Screenshots (v0.6.0 · Mali-G57 MC2 · 2388×1080 · 111–119 fps · Performance Game Mode)
+## Live Phone Screenshots (v0.6.0 Baseline)
 
 | Holding Cell Exit & 6-District Minimap (`119 fps`) | Dry Pier Confrontation & `[A]` Prompt (`113 fps`) | Choice 1/6 Trade-Off Card (`111 fps`) |
 |---|---|---|
@@ -113,11 +115,11 @@ make apk
 - **`[A]` Neutral Triggers vs Hostile Sightlines:** Neutral story thresholds (`NORTH BREACH`, `SOLIS SHARD`, `SKIFF RAMP`) require pressing **`[A]`** inside gold dashed rings; hostile checkpoints & ambushes (`Kess`, `Bram`, `Market`, `Vault Wardens`, `Yard Ambush`, `Capt. Dren`) use crimson rings + sight cones (plus proactive `[A]` outside the ring).
 - **Cinematic Director (`MW_PHASE_CINE`, transient — `MWSV` v2 compatible):** Adds cinema letterbox bars, lower-third speaker intro straps, opening establishing pan (*Cell → Kess & cones → North Breach → Oran*), camera swoops before scenes & combat, timed Breach explosion VFX, and animated loyalty walk-outs (`Tarek` / `Maren` physically walk off-screen). Every beat is skippable via **`[A]`**, **`[B]`**, **`[Y]`**, **`Start`**, or tap.
 
-### Verified Test Results (v0.7.0 Offline)
+### Verified Test Results (v0.7.0)
 
 - **Host C99 unit tests:** `ALL MASKWARD v0.7 TESTS PASSED (cine director, opening pan, LoS close-only cones, ?->! alert cancel, [A] neutral scenes, walk-out staging, Kess clarity, Save v2)`.
-- **Headless Mesa `llvmpipe` (`960×540`):** All 6 biomes (`cistern`, `foundry`, `market`, `vault`, `yards`, `skydock`) rendered with **`draws=4 tris=37240 err=0x0`**, plus offline cone/ring projection preview (`docs/v07_preview_cistern.png`).
-- **Offline Android APK build (NDK r28, arm64-v8a):** **`324K`** `libmaskward.so`, **`369K`** `maskward-debug.apk` (`dev.maskward.game` v0.7.0). Live phone install, `2388×1080` visual check, and fps confirmation are **pending phone reconnect** (v0.6.0 phone baseline was `111–119 fps`, `316 ms` cold launch).
+- **Headless Mesa `llvmpipe` (`960×540`):** All 6 biomes (`cistern`, `foundry`, `market`, `vault`, `yards`, `skydock`) rendered with **`draws=4 tris=37240 err=0x0`**.
+- **Android hardware (Mali-G57 MC2, `2388×1080`, `PERFORMANCE` Game Mode):** **`324K`** `libmaskward.so`, **`369K`** `maskward-debug.apk`, cold launch **`355 ms`** (`364 ms` on restart), **`114–120 fps`** steady live exploring (`120 fps` cell, `114 fps` with 4 live cones + rings, `106 fps` on narration card), zero GL or runtime errors. Live shots archived in `docs/phone_v07_*.png`.
 
 ## License
 
