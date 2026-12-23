@@ -852,6 +852,11 @@ JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeSkipCine(JNIEnv
     if (g_game_ready) mw_game_skip_cine(&g_game);
 }
 
+JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeShowDossier(JNIEnv *env, jclass cls) {
+    (void)env; (void)cls;
+    if (g_game_ready) mw_game_show_dossier(&g_game);
+}
+
 JNIEXPORT jint JNICALL Java_dev_maskward_game_MainActivity_nativeFillCursor(
     JNIEnv *env, jclass cls,
     jfloatArray outQuad, jfloatArray outCenter,

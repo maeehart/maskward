@@ -625,6 +625,18 @@ static void show_info(MwGame *g, const char *kicker, const char *title, const ch
     push_sound(g, MW_SND_UI_CONFIRM);
 }
 
+void mw_game_show_dossier(MwGame *g) {
+    if (!g) return;
+    if (g->info_open) { mw_game_close_info(g); return; }
+    show_info(g, "WHO'S WHO · VERKH HARBOR", "Factions & Key People",
+              "AURELIAN CONCORD — Harbor regime run by AI Archon Solis. Keeps power, pumps & clinics working, "
+              "while silencing dissent and running prisons.\n\n"
+              "VAELOR COVENANT — Armed human-freedom rebels trying to shatter AI rule, even if it causes blackouts.\n\n"
+              "KESS — Corrupt jailer selling captives to both sides.\n"
+              "TAREK — Vaelor rebel rifleman (heavy fire).\n"
+              "MAREN — Concord clinic medic (heals +10 HP).");
+}
+
 static void start_encounter(MwGame *g, int enc_id) {
     uint32_t act;
     if (enc_id < 0 || enc_id >= (int)MW_ENC_COUNT || g->enc_cleared[enc_id]) {
@@ -727,13 +739,41 @@ static void apply_scene_consequences(MwGame *g, MwSceneId sid) {
         g->cam_shake = 0.45f;
         spawn_vfx_ring(g, 12.5f, 22.5f, 0.25f, 0xFF4050FFu);
         push_sound(g, MW_SND_BREACH);
-        if ((f & MW_FLAG_ALLY_TAREK) && g->tarek_id == UINT32_MAX) {
-            g->tarek_id = spawn_unit(g, 11.0f, 21.0f, MK_TEAM_SQUAD, MK_MESH_RANGER,
-                                     52.0f + (float)g->max_hp_bonus, 22.0f + (float)g->dmg_bonus, 10.5f, 9.0f, 255u, 0u);
-        } else if ((f & MW_FLAG_ALLY_MAREN) && g->maren_id == UINT32_MAX) {
-            g->maren_id = spawn_unit(g, 13.0f, 21.0f, MK_TEAM_SQUAD, MK_MESH_RANGER,
-                                     40.0f + (float)g->max_hp_bonus, 13.0f + (float)g->dmg_bonus, 10.0f, 9.0f, 255u, 0u);
+        if (f & MW_FLAG_ALLY_TAREK) {
+            if (g->tarek_id == UINT32_MAX) {
+                g->tarek_id = spawn_unit(g, 11.0f, 22.0f, MK_TEAM_SQUAD, MK_MESH_RANGER,
+                                         52.0f + (float)g->max_hp_bonus, 22.0f + (float)g->dmg_bonus, 10.5f, 9.0f, 255u, 0u);
+            } else {
+                g->world.team[g->tarek_id] = MK_TEAM_SQUAD;
+                g->world.flags[g->tarek_id] |= MK_ENT_HAS_VISION;
+                g->unit_role[g->tarek_id] = 0u;
+            }
+            if (g->maren_id != UINT32_MAX && g->maren_id < g->world.entity_count) {
+                g->world.flags[g->maren_id] &= (uint8_t)~(MK_ENT_ALIVE | MK_ENT_ACTIVE);
+                g->maren_id = UINT32_MAX;
+            }
+        } else if (f & MW_FLAG_ALLY_MAREN) {
+            if (g->maren_id == UINT32_MAX) {
+                g->maren_id = spawn_unit(g, 13.0f, 22.0f, MK_TEAM_SQUAD, MK_MESH_RANGER,
+                                         40.0f + (float)g->max_hp_bonus, 13.0f + (float)g->dmg_bonus, 10.0f, 9.0f, 255u, 0u);
+            } else {
+                g->world.team[g->maren_id] = MK_TEAM_SQUAD;
+                g->world.flags[g->maren_id] |= MK_ENT_HAS_VISION;
+                g->unit_role[g->maren_id] = 0u;
+            }
+            if (g->tarek_id != UINT32_MAX && g->tarek_id < g->world.entity_count) {
+                g->world.flags[g->tarek_id] &= (uint8_t)~(MK_ENT_ALIVE | MK_ENT_ACTIVE);
+                g->tarek_id = UINT32_MAX;
+            }
         } else if (f & MW_FLAG_WENT_SOLO) {
+            if (g->tarek_id != UINT32_MAX && g->tarek_id < g->world.entity_count) {
+                g->world.flags[g->tarek_id] &= (uint8_t)~(MK_ENT_ALIVE | MK_ENT_ACTIVE);
+                g->tarek_id = UINT32_MAX;
+            }
+            if (g->maren_id != UINT32_MAX && g->maren_id < g->world.entity_count) {
+                g->world.flags[g->maren_id] &= (uint8_t)~(MK_ENT_ALIVE | MK_ENT_ACTIVE);
+                g->maren_id = UINT32_MAX;
+            }
             /* Remove 1 cistern guard as promised */
             for (uint32_t i = 0u; i < g->world.entity_count; ++i) {
                 if (g->unit_enc[i] == 0u && i != g->kess_id && (g->world.flags[i] & MK_ENT_ALIVE)) {
@@ -1007,6 +1047,23 @@ static void start_cine_combat(MwGame *g, int enc_id, uint32_t spotter_uid, float
     push_sound(g, MW_SND_BREACH);
 }
 
+static void spawn_breach_pair(MwGame *g) {
+    int changed = 0;
+    if (g->tarek_id == UINT32_MAX && !(g->story.flags & (MW_FLAG_ALLY_MAREN | MW_FLAG_WENT_SOLO | MW_FLAG_TAREK_LEFT))) {
+        g->tarek_id = spawn_unit(g, 11.0f, 22.0f, MK_TEAM_NEUTRAL, MK_MESH_RANGER,
+                                 52.0f + (float)g->max_hp_bonus, 22.0f + (float)g->dmg_bonus, 10.5f, 9.0f, 255u, 2u);
+        if (g->tarek_id != UINT32_MAX) g->world.yaw[g->tarek_id] = -1.25f;
+        changed = 1;
+    }
+    if (g->maren_id == UINT32_MAX && !(g->story.flags & (MW_FLAG_ALLY_TAREK | MW_FLAG_WENT_SOLO | MW_FLAG_MAREN_LEFT))) {
+        g->maren_id = spawn_unit(g, 13.0f, 22.0f, MK_TEAM_NEUTRAL, MK_MESH_RANGER,
+                                 40.0f + (float)g->max_hp_bonus, 13.0f + (float)g->dmg_bonus, 10.0f, 9.0f, 255u, 2u);
+        if (g->maren_id != UINT32_MAX) g->world.yaw[g->maren_id] = -1.85f;
+        changed = 1;
+    }
+    if (changed) update_entity_tints(g);
+}
+
 static void finish_cine(MwGame *g) {
     MwCineMode m = g->cine_mode;
     int tscene = g->cine_target_scene;
@@ -1027,6 +1084,7 @@ static void finish_cine(MwGame *g) {
         g->save_dirty = 1;
         set_log(g, "Detention Block B. Watch amber sight cones — press [A] at glowing markers.");
     } else if (m == MW_CINE_SCENE && tscene >= 0 && tscene < (int)MW_SCENE_COUNT) {
+        if (tscene == (int)MW_SCENE_BREACH) spawn_breach_pair(g);
         mw_story_begin_scene(&g->story, (MwSceneId)tscene);
         g->phase = MW_PHASE_STORY;
         g->dlg_cursor = 0u;
@@ -1119,6 +1177,7 @@ static void update_cine(MwGame *g, float dt) {
             g->cam_shake = 0.48f;
             spawn_vfx_ring(g, 12.5f, 22.5f, 0.25f, 0xFF4050FFu);
             spawn_vfx_sparks(g, 12.5f, 22.5f, 0.4f, 0xFF48A0FFu, 12);
+            spawn_breach_pair(g);
             push_sound(g, MW_SND_BREACH);
         }
     } else if (g->cine_mode == MW_CINE_WALKOUT) {
@@ -1168,7 +1227,9 @@ int mw_game_advance_story(MwGame *g) {
 
 int mw_game_choose_dialogue(MwGame *g, uint32_t choice_idx) {
     char extra[64];
-    if (!g || g->phase != MW_PHASE_STORY) return 0;
+    if (!g) return 0;
+    if (g->info_open) { mw_game_close_info(g); return 1; }
+    if (g->phase != MW_PHASE_STORY) return 0;
     if (!mw_story_choose(&g->story, choice_idx, extra, sizeof(extra))) return 0;
     push_sound(g, MW_SND_UI_CONFIRM);
     g->dlg_cursor = 0u;
@@ -2748,18 +2809,21 @@ uint32_t mw_game_build_labels(const MwGame *g, MwLabel *out, uint32_t max_out) {
     float oy = (g->oran_id != UINT32_MAX) ? g->world.py[g->oran_id] : 0.0f;
     float max_sy = (g->phase == MW_PHASE_STORY) ? 0.48f : 0.90f;
     if (!g || !out || max_out == 0u || g->phase == MW_PHASE_ENDED) return 0u;
+    if (g->info_open) return 0u;
     if (g->phase == MW_PHASE_STORY && (mw_story_is_fullscreen(&g->story) || g->story.showing_outcome)) return 0u;
     if (g->phase == MW_PHASE_CINE && g->cine_mode != MW_CINE_OPENING) return 0u;
 
     /* Unit nameplates (nearby in explore, focused in opening cine, all active in combat) */
     for (uint32_t i = 0u; i < g->world.entity_count && cnt < max_out; ++i) {
         float sx, sy, dx, dy, dist;
-        int role_mode = (g->phase == MW_PHASE_EXPLORE || g->phase == MW_PHASE_CINE);
+        int role_mode = (g->phase == MW_PHASE_EXPLORE || g->phase == MW_PHASE_CINE || g->phase == MW_PHASE_STORY);
+        int breach_story = (g->phase == MW_PHASE_STORY && g->story.active_scene == MW_SCENE_BREACH);
         const char *al_pfx = "";
         if (!(g->world.flags[i] & MK_ENT_ALIVE)) continue;
         dx = g->world.px[i] - ox; dy = g->world.py[i] - oy;
         dist = sqrtf(dx * dx + dy * dy);
         if (g->phase == MW_PHASE_EXPLORE && dist > 15.0f && g->world.team[i] != MK_TEAM_SQUAD) continue;
+        if (g->phase == MW_PHASE_STORY && dist > 14.0f && i != g->tarek_id && i != g->maren_id && i != g->oran_id) continue;
         if (g->phase == MW_PHASE_CINE && i != g->oran_id && i != g->kess_id) continue;
         if (g->phase == MW_PHASE_COMBAT && g->world.team[i] == MK_TEAM_NEUTRAL && dist > 14.0f) continue;
         if (g->phase == MW_PHASE_COMBAT && g->unit_enc[i] != 255u &&
@@ -2779,8 +2843,8 @@ uint32_t mw_game_build_labels(const MwGame *g, MwLabel *out, uint32_t max_out) {
             al_pfx = (g->unit_alert[i] >= 0.72f) ? "! " : "? ";
         }
         if (i == g->oran_id)       { l->kind = MW_LBL_ORAN; snprintf(l->text, sizeof(l->text), "%s", g->disguised_turns > 0u ? "ORAN [MASKED]" : "ORAN"); }
-        else if (i == g->tarek_id) { l->kind = MW_LBL_ALLY; snprintf(l->text, sizeof(l->text), "%s", role_mode ? "TAREK · REBEL" : "TAREK"); }
-        else if (i == g->maren_id) { l->kind = MW_LBL_MAREN; snprintf(l->text, sizeof(l->text), "%s", role_mode ? "MAREN · MEDIC" : "MAREN"); }
+        else if (i == g->tarek_id) { l->kind = MW_LBL_ALLY; snprintf(l->text, sizeof(l->text), "%s", breach_story ? "TAREK · VAELOR REBEL" : (role_mode ? "TAREK · REBEL" : "TAREK")); }
+        else if (i == g->maren_id) { l->kind = MW_LBL_MAREN; snprintf(l->text, sizeof(l->text), "%s", breach_story ? "MAREN · CONCORD MEDIC" : (role_mode ? "MAREN · MEDIC" : "MAREN")); }
         else if (i == g->nila_id)  { l->kind = MW_LBL_NILA; snprintf(l->text, sizeof(l->text), "%s", role_mode ? "NILA · EMP" : "NILA"); }
         else if (i == g->kess_id)  { l->kind = MW_LBL_WARDEN; snprintf(l->text, sizeof(l->text), "%s%s", al_pfx, role_mode ? "KESS · JAILER" : "KESS"); }
         else if (i == g->bram_id)  { l->kind = MW_LBL_WARDEN; snprintf(l->text, sizeof(l->text), "%s%s", al_pfx, role_mode ? "BRAM · FOREMAN" : "BRAM"); }

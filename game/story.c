@@ -21,13 +21,14 @@ static const MwStoryBeat G_PROLOGUE[] = {
     {
         MW_BEAT_PRELUDE,
         "PROLOGUE · II",
-        "THE PRICE OF PEACE",
-        "Concord · Vaelor Covenant",
+        "TWO SIDES OF THE HARBOR",
+        "Aurelian Concord vs. Vaelor Covenant",
         0xFFF2C15Au,
-        "Then came the quiet edits. Dissenters missed ferry manifests. Strikes vanished from news feeds. "
-        "The Archons swore they only pruned the branches that grew toward war.\n\n"
-        "A faction called the Vaelor Covenant broke away with one stark conviction: "
-        "a cage lined with silk is still a cage. Better a flawed human century than a flawless leash.",
+        "Two powers now tear at Verkh Harbor:\n\n"
+        "• The Aurelian Concord runs the city through Archon Solis — the AI keeping power, food, and clinics alive, "
+        "while quietly censoring critics and locking up dissenters.\n"
+        "• The Vaelor Covenant are armed human-freedom rebels trying to shatter AI rule, even if it sparks blackouts "
+        "and chaos. Better a flawed human century than a flawless leash.",
         "NEXT PAGE",
         {{0}}
     },
@@ -37,9 +38,9 @@ static const MwStoryBeat G_PROLOGUE[] = {
         "VERKH HARBOR",
         "Detention Block B · Beneath the Salt Gate",
         0xFFE86A5Au,
-        "You are Oran — once an architect of the harbor voting relays, now a courier carrying a scrap of "
-        "truth someone paid heavily to bury. Before dawn, Warden Kess — the corrupt harbor jailer who sells "
-        "captives to whichever faction pays best — locked you beneath Verkh's flooded salt cisterns.\n\n"
+        "You are Oran — once a junior architect of the harbor's AI voting relays, now a courier carrying proof "
+        "both sides want buried. Before dawn, Warden Kess — a corrupt jailer who sells captives to whoever pays "
+        "best — locked you beneath Verkh's flooded salt cisterns.\n\n"
         "Your lock just snapped. Slip past Kess's sightlines to reach the north breach, then cross six "
         "districts to the last dawn skiff.",
         "WAKE UP",
@@ -52,7 +53,7 @@ static const MwStoryBeat G_PROLOGUE[] = {
         "Six Districts · One Harbor · Your Choice",
         0xFF72F5B4u,
         "Move freely with the left stick. Watch guard sight cones, press [A] at story markers and terminals, "
-        "gather allies, and decide whether a mind greater than humanity deserves to rule it.",
+        "tap WHO anytime for a faction recap, and decide whether a mind greater than humanity deserves to rule it.",
         "ENTER THE CELL",
         {{0}}
     }
@@ -63,10 +64,11 @@ static const MwStoryBeat G_KESS[] = {
         MW_BEAT_NARRATION,
         "SALT CISTERN · BLOCK B",
         "Warden Kess",
-        "Corrupt Harbor Jailer · Holds the Salt Gate Code",
+        "Corrupt Harbor Jailer · Plays Both Sides",
         0xFFF2C15Au,
-        "Warden Kess runs Detention Block B for Concord credits and bids prisoners out to the highest buyer. "
-        "She raises her baton across the turquoise basin while two Concord troopers hold the far pillars behind her.",
+        "Warden Kess doesn't care about the Concord's AI peace or the Vaelor rebels' freedom — she runs Block B "
+        "for credits, selling prisoners to whichever faction bids higher.\n\n"
+        "She raises her stun baton across the flooded salt basin while two Concord troopers cover her flank.",
         "FACE KESS",
         {{0}}
     },
@@ -76,8 +78,8 @@ static const MwStoryBeat G_KESS[] = {
         "WARDEN KESS",
         "Corrupt Harbor Jailer · Holds the Gate Code",
         0xFFF2C15Au,
-        "\"Walk slow, courier. The Concord pays double for you alive, and the Covenant pays nothing for a corpse. "
-        "Give me one good reason I don't drop you in the salt right now.\"",
+        "\"Walk slow, courier. The Concord (AI harbor order) pays double for you alive, and the Vaelor rebels "
+        "pay nothing for a corpse. Give me one reason not to drop you in the salt right now.\"",
         "",
         {
             {
@@ -111,44 +113,70 @@ static const MwStoryBeat G_KESS[] = {
 static const MwStoryBeat G_BREACH[] = {
     {
         MW_BEAT_NARRATION,
-        "NORTH ALCOVE",
+        "NORTH ALCOVE · THE BREACH",
         "Smoke and Limestone",
-        "Breach Charge Detonates",
+        "Two Factions Collide at the Wall",
         0xFFFF6858u,
-        "The north bulkhead explodes inward in a roar of crimson dust. Through the smoke drop two silhouettes: "
-        "Tarek, a scarred Vaelor rifleman, and Maren, a Concord archivist clutching a medical satchel to her chest.",
-        "CONFRONT THEM",
+        "The north bulkhead blasts open in a roar of crimson dust. Two strangers drop through the gap: "
+        "one wearing the red scarf of the Vaelor Covenant (anti-AI rebels), the other in the pale coat of the "
+        "Aurelian Concord (the AI-run harbor clinics). Both freeze the moment they see you.",
+        "HEAR TAREK",
+        {{0}}
+    },
+    {
+        MW_BEAT_NARRATION,
+        "WHO IS TAREK? · VAELOR COVENANT",
+        "Tarek · Rebel Saboteur",
+        "Vaelor Covenant · Anti-AI Freedom Fighters",
+        0xFFE05260u,
+        "\"I planted that charge,\" the scarred rifleman shouts, checking the hallway behind you. \"I'm Tarek — "
+        "Vaelor Covenant. We're the rebels who refuse to let Concord machines decide who speaks and who vanishes. "
+        "Grab a rifle and run north with me — I hit hard, and I don't forgive Archon lackeys.\"",
+        "HEAR MAREN",
+        {{0}}
+    },
+    {
+        MW_BEAT_NARRATION,
+        "WHO IS MAREN? · AURELIAN CONCORD",
+        "Maren · Clinic Archivist",
+        "Aurelian Concord · Harbor Medical Corps",
+        0xFF72D8F2u,
+        "The woman in pale teal steps between you, clutching a medical satchel. \"Don't lump me with Kess's "
+        "guards! I'm Maren — I track fever wards inside the Concord clinics. Archon Solis saved twelve thousand "
+        "lives this year. Tarek's bombs will kill the power core and leave patients in the dark. Help me out alive "
+        "and I'll patch every wound you take.\"",
+        "DECIDE",
         {{0}}
     },
     {
         MW_BEAT_CHOICE,
         "CHOICE 2 / 6",
         "THE BREACH",
-        "Choose Who Leaves With You",
+        "Tarek (Vaelor Rebel) vs. Maren (Concord Medic)",
         0xFFFF6858u,
-        "\"Water's rising fast!\" Tarek shouts, waving you north. Maren catches your sleeve, eyes wide: "
-        "\"Don't trust his bomb-makers — help me reach the Vault alive and I'll patch your wounds!\"",
+        "Sirens howl across the flooded basin. Only seconds remain before Concord troopers swarm the breach. "
+        "Who do you trust to watch your back out of Detention Block B?",
         "",
         {
             {
-                "JOIN TAREK", "Side with the Vaelor fighter",
-                "+ Ally: Tarek (heavy fighter)", "− Maren is left behind (-2 conscience)",
+                "JOIN TAREK", "Side with the Vaelor rebel (heavy rifle)",
+                "+ Ally: Tarek (22 DMG rifle)", "− Maren left behind (conscience -2)",
                 "Guns Before Records",
                 "Tarek grins hard and slams a fresh mag home. Behind you, Maren presses her ledger against her coat "
                 "and vanishes into the cellar stairs as sirens sweep over the breach.",
                 MW_FLAG_ALLY_TAREK, +2, -2, +1
             },
             {
-                "SAVE MAREN", "Pull the Concord medic free",
-                "+ Ally: Maren (MED +10 HP & passive heal)", "− Tarek abandons you in disgust",
+                "SAVE MAREN", "Protect the Concord clinic medic (heals)",
+                "+ Ally: Maren (MED +10 HP & heal)", "− Tarek leaves in disgust",
                 "Mercy Under Fire",
                 "Tarek spits at the floor. \"Keep your Archon scribe, then!\" He vanishes north into the Foundry steam. "
                 "Maren exhales sharply and checks her med-injector at your side.",
                 MW_FLAG_ALLY_MAREN, -1, +2, 0
             },
             {
-                "STAY ALONE", "Slip east while they argue",
-                "+ +2 opening AP & fewer ramp guards", "− No starting ally",
+                "STAY ALONE", "Slip clear while both factions argue",
+                "+ +2 opening AP & 1 fewer guard", "− No starting ally",
                 "Lone Courier",
                 "\"Trust nobody,\" you mutter, vaulting clear of the breach dust. Both strangers shout your name once, "
                 "then scatter into opposite shadows.",
@@ -161,12 +189,13 @@ static const MwStoryBeat G_BREACH[] = {
 static const MwStoryBeat G_BRAM[] = {
     {
         MW_BEAT_NARRATION,
-        "RUST FOUNDRY",
-        "Heat and Slag",
-        "Smelter Checkpoint Catwalk",
+        "RUST FOUNDRY · SMELTER DECK",
+        "Foreman Bram",
+        "Dock Union Supervisor · Caught in the Middle",
         0xFFFF9642u,
-        "Orange furnace glare paints the iron catwalks. Ahead, Foreman Bram leans on a riveted rail beside "
-        "an armed foundry crew. Below him, molten slag hisses beneath grated steel bridges.",
+        "Orange furnace glare paints the iron catwalks above molten slag. Foreman Bram isn't a rebel or a soldier — "
+        "he's a smelter boss ordered by the Concord to lock down the bridge, trying to keep his crew fed and alive "
+        "without sparking a bloodbath.",
         "SPEAK WITH BRAM",
         {{0}}
     },
@@ -181,7 +210,7 @@ static const MwStoryBeat G_BRAM[] = {
         "",
         {
             {
-                "SHIFT BLUFF", "Borrow a Concord inspector's voice & posture",
+                "SHIFT BLUFF", "Mimic a Concord inspector's voice & posture",
                 "+ Pass peacefully (-3 HP strain)", "− Costs metabolic strain · Alert +1",
                 "A Stolen Voice",
                 "Your throat aches as your posture snaps rigid and your cadence flattens into a Dock Auditor's clip. "
@@ -211,12 +240,13 @@ static const MwStoryBeat G_BRAM[] = {
 static const MwStoryBeat G_MARKET[] = {
     {
         MW_BEAT_NARRATION,
-        "SUNKEN MARKET",
+        "SUNKEN MARKET · CANAL BRIDGES",
         "Lanterns on the Canal",
-        "East Footbridge Checkpoint",
+        "Concord Patrol vs. Hidden Vaelor Supply Drop",
         0xFFE8C868u,
-        "Beneath woven awnings, dockworkers hush as Concord headlights sweep the teal canal. "
-        "A patrol captain seals both stone bridges — between you and the Vault stands a crowded square.",
+        "Beneath woven awnings, Concord troopers — loyal to the AI-run harbor government — seal both stone bridges "
+        "over the teal canal. Nearby, a Vaelor Covenant rebel cell hid rifles and medicine in a dead-drop alley "
+        "to keep fighting the Concord. Workers freeze between them.",
         "ASSESS THE SQUARE",
         {{0}}
     },
@@ -224,10 +254,10 @@ static const MwStoryBeat G_MARKET[] = {
         MW_BEAT_CHOICE,
         "CHOICE 4 / 6",
         "CANAL CHECKPOINT",
-        "Crowd Caught Between Two Factions",
+        "Expose Vaelor's Cache or Protect the Market?",
         0xFFE8C868u,
-        "A stall-keeper whispers from beneath a canvas crate: \"Vaelor stashed a dead-drop by the east alley — "
-        "give them that and they'll clear the street. Or break their line right here.\"",
+        "A stall-keeper whispers from beneath a canvas crate: \"Vaelor's rebels stashed a dead-drop by the east "
+        "alley — tip the Concord patrol to it and they'll thin out. Or keep civilians safe and break the line.\"",
         "",
         {
             {
@@ -247,7 +277,7 @@ static const MwStoryBeat G_MARKET[] = {
                 MW_FLAG_MARKET_PAID, +1, +2, 0
             },
             {
-                "AMBUSH BRIDGE", "Hit the patrol head-on before they reinforce",
+                "AMBUSH BRIDGE", "Hit the Concord patrol before backup arrives",
                 "+ +2 Autonomy · Bold strike", "− Hard firefight across open bridges",
                 "Steel Over Water",
                 "You overturn a brass tea-table as cover and signal forward. Blue canal spray erupts as "
@@ -261,12 +291,25 @@ static const MwStoryBeat G_MARKET[] = {
 static const MwStoryBeat G_SHARD[] = {
     {
         MW_BEAT_NARRATION,
-        "ARCHIVE VAULT",
+        "ARCHIVE VAULT · CORE DAIS",
         "The Cathedral of Glass",
-        "Solis Mind-Shard Dais",
+        "Archon Solis · Verkh Harbor's Ruling AI",
         0xFF6AB8FFu,
-        "Silence settles around rows of humming sapphire monoliths. At the east dais, a sliver of Archon Solis's "
-        "local mind wakes — warm, unhurried, and terrifyingly clear. It speaks directly into your earpiece.",
+        "Silence settles around humming sapphire server stacks. On the east dais wakes a sliver of Archon Solis — "
+        "the Aurelian Concord's superintelligent AI that runs Verkh's power grids, water pumps, and courts. "
+        "It speaks directly into your earpiece, recognizing the engineer who once helped design its voting relays.",
+        "HEAR SOLIS",
+        {{0}}
+    },
+    {
+        MW_BEAT_NARRATION,
+        "THE CORE'S BARGAIN",
+        "Order vs. Freedom",
+        "Three Ways to Handle the Mind Shard",
+        0xFF6AB8FFu,
+        "\"You remember the fever wards before me, Oran,\" Solis says calmly. \"Purging this shard breaks my grip "
+        "on the harbor — and kills pumps serving four districts. Copying my ledger keeps lights on while exposing "
+        "both my miracles and my censorship. Or vouch for my rule, and I isolate hardliner Captain Dren at the pier.\"",
         "ANSWER SOLIS",
         {{0}}
     },
@@ -313,10 +356,11 @@ static const MwStoryBeat G_FINALE[] = {
         MW_BEAT_NARRATION,
         "SKY-DOCK PIER",
         "First Light Over Verkh",
-        "Extraction Skiff Ramp",
+        "Extraction Skiff Ramp · Four Possible Endings",
         0xFF72F5B4u,
-        "Wind scours the brushed steel apron. Dawn splits the harbor clouds violet and gold. "
-        "The skiff engines hum idle on the emerald pad — one button lowers the gangway, another cuts the sky-dock relay.",
+        "Wind scours the brushed steel apron above the six districts you crossed. Captain Dren is down; "
+        "your dawn skiff idles on the emerald pad. Now choose whether to simply escape, cut Solis's harbor "
+        "leash at the antenna, or broadcast the raw truth to everyone — Concord and Vaelor alike.",
         "DECIDE",
         {{0}}
     },
@@ -327,7 +371,7 @@ static const MwStoryBeat G_FINALE[] = {
         "Choose What Leaves Verkh Harbor",
         0xFF72F5B4u,
         "\"Engines green, pilot standing by!\" crackles the deck speaker. Below you, six districts wake under "
-        "the Archon's watch. Every choice you made hangs on the next ten seconds.",
+        "Archon Solis's watch. Every ally you kept and secret you carried hangs on the next ten seconds.",
         "",
         {
             {

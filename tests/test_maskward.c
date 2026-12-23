@@ -262,11 +262,38 @@ static void test_story_tension_neutral_A_walkout_and_endings(void) {
     for (int i = 0; i < 40 && g.phase == MW_PHASE_CINE; ++i) mw_game_tick(&g, 0.04f);
     assert(g.cine_breach_fired == 1);
     assert(g.phase == MW_PHASE_STORY && g.story.active_scene == MW_SCENE_BREACH);
-    assert(mw_game_advance_story(&g));
+    /* Both Tarek and Maren are visibly standing in the breach before Choice 2 / 6 */
+    assert(g.tarek_id != UINT32_MAX && g.maren_id != UINT32_MAX);
+    {
+        MwLabel bl[MW_MAX_LABELS];
+        uint32_t bn = mw_game_build_labels(&g, bl, MW_MAX_LABELS);
+        int saw_t = 0, saw_m = 0;
+        for (uint32_t i = 0u; i < bn; ++i) {
+            if (strstr(bl[i].text, "TAREK") && strstr(bl[i].text, "VAELOR")) saw_t = 1;
+            if (strstr(bl[i].text, "MAREN") && strstr(bl[i].text, "CONCORD")) saw_m = 1;
+        }
+        assert(saw_t && saw_m);
+        mw_game_show_dossier(&g);
+        assert(g.info_open == 1 && strstr(g.info_body, "VAELOR COVENANT") && strstr(g.info_body, "MAREN"));
+        mw_game_close_info(&g);
+    }
+    /* Advance through 3 context beats (Breach, Tarek intro, Maren intro) before Choice 2 / 6 */
+    {
+        const MwStoryBeat *b0 = mw_story_current(&g.story);
+        assert(b0 && strstr(b0->prose, "Vaelor Covenant") && strstr(b0->prose, "Aurelian Concord"));
+        assert(mw_game_advance_story(&g));
+        const MwStoryBeat *b1 = mw_story_current(&g.story);
+        assert(b1 && strstr(b1->title, "Tarek") && strstr(b1->prose, "Vaelor Covenant"));
+        assert(mw_game_advance_story(&g));
+        const MwStoryBeat *b2 = mw_story_current(&g.story);
+        assert(b2 && strstr(b2->title, "Maren") && strstr(b2->prose, "Archon Solis"));
+        assert(mw_game_advance_story(&g));
+    }
     assert(mw_game_choose_dialogue(&g, 1)); /* Save Maren */
     assert(mw_game_advance_story(&g));
     assert(g.phase == MW_PHASE_COMBAT && g.active_encounter == 0);
-    assert(g.maren_id != UINT32_MAX && (g.story.flags & MW_FLAG_ALLY_MAREN));
+    assert(g.maren_id != UINT32_MAX && g.world.team[g.maren_id] == MK_TEAM_SQUAD && g.tarek_id == UINT32_MAX);
+    assert(g.story.flags & MW_FLAG_ALLY_MAREN);
 
     /* Test combat cursor highlight: BRACE on self, MOVE open tile, COVER adjacent crate, BLOCKED pillar, FIRE enemy */
     {
@@ -339,6 +366,7 @@ static void test_story_tension_neutral_A_walkout_and_endings(void) {
     mw_game_skip_cine(&g);
     assert(g.phase == MW_PHASE_STORY && g.story.active_scene == MW_SCENE_SHARD);
     assert(mw_game_advance_story(&g));
+    assert(mw_game_advance_story(&g));
     assert(mw_game_choose_dialogue(&g, 0)); /* Purge Shard -> Maren walks out */
     assert(g.story.flags & MW_FLAG_MAREN_LEFT);
     assert(mw_game_advance_story(&g));
@@ -377,6 +405,7 @@ static void test_stewardship_secret_ending(void) {
     mw_story_reset(&s);
     mw_story_begin_scene(&s, MW_SCENE_SHARD);
     assert(mw_story_advance(&s));
+    assert(mw_story_advance(&s));
     assert(mw_story_choose(&s, 2, NULL, 0u)); /* Accept Escort -> autonomy = -3 */
     assert(mw_story_advance(&s));
     mw_story_begin_scene(&s, MW_SCENE_FINALE);
@@ -392,6 +421,6 @@ int main(void) {
     test_free_stick_movement_and_interacts();
     test_story_tension_neutral_A_walkout_and_endings();
     test_stewardship_secret_ending();
-    printf("ALL MASKWARD v0.7 TESTS PASSED (cine director, opening pan, LoS close-only cones, ?->! alert cancel, [A] neutral scenes, walk-out staging, Kess clarity, Save v2)\n");
+    printf("ALL MASKWARD v0.8.1 TESTS PASSED (pre-choice faction/character intros, visible Breach pair, WHO dossier, grounded props, Lore INTEL, Kess/Solis gates)\n");
     return 0;
 }

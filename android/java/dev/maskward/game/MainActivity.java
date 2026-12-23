@@ -88,6 +88,7 @@ public class MainActivity extends Activity {
     private static native void nativeSkipPrelude();
     private static native void nativeSkipCine();
     private static native void nativeToggleHelp();
+    private static native void nativeShowDossier();
     private static native int  nativeGetShowHelp();
     private static native void nativePadMove(int dx, int dy);
     private static native void nativePadConfirm();
@@ -892,8 +893,8 @@ public class MainActivity extends Activity {
         hudText.setVisibility((isPre || isCine) ? View.GONE : View.VISIBLE);
         topBar.setVisibility((isPre || isCine) ? View.GONE : View.VISIBLE);
         preludeOverlay.setVisibility(isPre ? View.VISIBLE : View.GONE);
-        narrCard.setVisibility(isNarr ? View.VISIBLE : View.GONE);
-        dlgCard.setVisibility(isChoice ? View.VISIBLE : View.GONE);
+        narrCard.setVisibility((isNarr && !infoOpen) ? View.VISIBLE : View.GONE);
+        dlgCard.setVisibility((isChoice && !infoOpen) ? View.VISIBLE : View.GONE);
         combatBar.setVisibility(phase == PHASE_COMBAT ? View.VISIBLE : View.GONE);
         helpBtn.setVisibility(phase == PHASE_COMBAT ? View.VISIBLE : View.GONE);
         endCard.setVisibility(phase == PHASE_ENDED ? View.VISIBLE : View.GONE);
@@ -1178,11 +1179,13 @@ public class MainActivity extends Activity {
         helpLp.setMargins(20, 74, 24, 0);
         root.addView(helpBanner, helpLp);
 
-        // Top-right mini pills (SFX, SAV, LD, ?, CAM, RST)
+        // Top-right mini pills (SFX, WHO, SAV, LD, ?, CAM, RST)
         topBar = new LinearLayout(this);
         topBar.setOrientation(LinearLayout.HORIZONTAL);
         sfxBtn = makeChip("SFX", BG_HUD);
         sfxBtn.setOnClickListener(v -> toggleMute());
+        Button whoBtn = makeChip("WHO", Color.argb(215, 22, 62, 86));
+        whoBtn.setOnClickListener(v -> runGlThenSync(MainActivity::nativeShowDossier));
         saveBtn = makeChip("SAV", BG_HUD);
         saveBtn.setOnClickListener(v -> doQuickSave());
         loadBtn = makeChip("LD", BG_HUD);
@@ -1193,7 +1196,7 @@ public class MainActivity extends Activity {
         camBtn.setOnClickListener(v -> glView.queueEvent(MainActivity::nativeRecenter));
         Button rstBtn = makeChip("RST", BG_WARN);
         rstBtn.setOnClickListener(v -> runGlThenSync(MainActivity::nativeReset));
-        View[] chips = { sfxBtn, saveBtn, loadBtn, helpBtn, camBtn, rstBtn };
+        View[] chips = { sfxBtn, whoBtn, saveBtn, loadBtn, helpBtn, camBtn, rstBtn };
         for (int i = 0; i < chips.length; ++i) {
             LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);

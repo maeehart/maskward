@@ -142,11 +142,11 @@ make apk
   - Each unique Lore Terminal decrypted grants **`+4% INTEL!` hit chance** for the squad (up to `+24%` at 6/6) plus a **`+1 SALVAGE`** milestone bonus at 3/6 logs.
 - **Zero-FPS-Drop Visual Fidelity (`monokernel-iso` `1974198`):** Pure-ALU procedural surface shading in both Mali-G57 (`MALI_FWD_TERRAIN_FS`) and AMD/generic clustered (`AMD_IGPU_TERRAIN_FS`) + forward fallback shaders: domain-warped animated organic **water caustics** and **molten slag ember veins**, **brushed riveted metal decks**, **beveled weathered stone pavers** with grit, **staggered masonry brick courses** with lower grime and top lip, **armor specular coat**, plus deterministic per-tile RGB weathering and **damp dark shoreline rims** in `world_gen.c` — zero extra textures, draw calls, or VRAM bandwidth.
 
-### Verified Test Results (v0.8.0)
+### Verified Test Results (v0.8.1)
 
-- **Host C99 unit tests:** `ALL MASKWARD v0.7 TESTS PASSED` (expanded with checks for `cellmate_id`/`nila_npc_id` alive & in-place Nila conversion, grounded `LOW_COVER` prop tiles, `+4%` INTEL hit bonus, Cellmate callout, and `NORTH BREACH` Kess gate).
-- **Headless Mesa `llvmpipe` (`960×540`):** All 6 biomes rendered with **`draws=4 tris=37708 err=0x0`**.
-- **Android hardware (Mali-G57 MC2, `2388×1080`, `PERFORMANCE` Game Mode):** **`346K`** `libmaskward.so`, **`393K`** `maskward-debug.apk`, cold launch **`348–400 ms`**, **`118–120 fps`** (`119 fps` cell w/ Cellmate & water caustics, `120 fps` Lore modal, `118 fps` callout & cones; `BufferQueueProducer` locked **`119.5 fps`**, `max=9.01 ms`), zero GL or runtime errors. Live shots archived in `docs/phone_v08_*.png` & `docs/biome_v08_*.png`.
+- **Host C99 unit tests:** `ALL MASKWARD v0.8.1 TESTS PASSED` (verifies `TAREK · VAELOR REBEL` and `MAREN · CONCORD MEDIC` spawn visibly in the North Breach before Choice 2/6, 3-beat faction/character intros, `WHO` dossier modal, in-place ally promotion, grounded props, Lore INTEL bonus, Cellmate callout, and Kess/Solis gates).
+- **Pre-choice clarity (`game/story.c`, `game/maskward.c`, `MainActivity.java`):** Prologue II explicitly contrasts **Aurelian Concord** (Archon Solis's AI-run harbor government) vs **Vaelor Covenant** (armed human-freedom rebels). Every decision scene now explains the characters and factions before the choice card appears — including 3 dedicated North Breach intro beats (`Smoke & Limestone` → `Tarek` → `Maren`) with both actors visibly standing in the breach and a 2-beat Archon Solis introduction. A compact **`WHO`** top-bar button opens a one-screen faction & character dossier anytime (touch or `[A]`/`[B]` close).
+- **Android hardware (Mali-G57 MC2, `2388×1080`, `PERFORMANCE` Game Mode):** **`352K`** `libmaskward.so`, **`401K`** `maskward-debug.apk`, cold launch **`373 ms`**, **`119–120 fps`**, zero GL or runtime errors. Live shots archived in `docs/phone_v081_*.png`.
 
 ## License
 

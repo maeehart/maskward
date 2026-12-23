@@ -312,7 +312,7 @@ typedef struct MwGame {
     int          info_open;
     char         info_kicker[48];
     char         info_title[64];
-    char         info_body[420];
+    char         info_body[512];
 
     /* Free-stick exploration state */
     float        move_ix, move_iy;
@@ -432,6 +432,7 @@ void     mw_game_skip_cine(MwGame *g);
 int      mw_game_choose_dialogue(MwGame *g, uint32_t choice_idx);
 void     mw_game_dlg_move(MwGame *g, int32_t dir);
 void     mw_game_close_info(MwGame *g);
+void     mw_game_show_dossier(MwGame *g);
 void     mw_game_toggle_help(MwGame *g);
 
 /* Free-roam exploration */
