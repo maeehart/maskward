@@ -74,6 +74,7 @@ public class MainActivity extends Activity {
     private static native int  nativeFillMinimap(float[] x, float[] y, int[] col, int[] kind);
     private static native int  nativeFillCones(int[] counts, float[] x, float[] y, float[] alpha, float[] alert, int[] col);
     private static native int  nativeFillRings(int[] counts, float[] x, float[] y, float[] cx, float[] cy, float[] alpha, int[] kind, float[] alert, String[] labels);
+    private static native int  nativeFillCursor(float[] quad, float[] center, float[] pathX, float[] pathY, int[] meta, String[] label);
     private static native int  nativeDrainSounds(int[] outIds);
     private static native void nativeSetAnalog(float rx, float ry, float lt, float rt);
     private static native void nativeSetExploreMove(float lx, float ly);
@@ -169,10 +170,19 @@ public class MainActivity extends Activity {
         private final int[] rKinds = new int[MAX_R];
         private final float[] rAlerts = new float[MAX_R];
         private final String[] rLabels = new String[MAX_R];
+        private final float[] curQuad = new float[8];
+        private final float[] curCenter = new float[2];
+        private final float[] curPathX = new float[32];
+        private final float[] curPathY = new float[32];
+        private final int[] curMeta = new int[5];
+        private final String[] curLabel = new String[1];
         private final Path geoPath = new Path();
         private final Paint coneFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint coneEdgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint ringDashPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint curEdgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint curPathPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint iconPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint cineBarPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint strapTitlePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint strapSubPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -231,6 +241,18 @@ public class MainActivity extends Activity {
             ringDashPaint.setStyle(Paint.Style.STROKE);
             ringDashPaint.setStrokeWidth(3.0f);
             ringDashPaint.setPathEffect(new DashPathEffect(new float[]{ 14f, 10f }, 0f));
+            curEdgePaint.setStyle(Paint.Style.STROKE);
+            curEdgePaint.setStrokeJoin(Paint.Join.ROUND);
+            curEdgePaint.setStrokeCap(Paint.Cap.ROUND);
+            curPathPaint.setStyle(Paint.Style.STROKE);
+            curPathPaint.setStrokeWidth(4.5f);
+            curPathPaint.setStrokeJoin(Paint.Join.ROUND);
+            curPathPaint.setStrokeCap(Paint.Cap.ROUND);
+            curPathPaint.setPathEffect(new DashPathEffect(new float[]{ 16f, 10f }, 0f));
+            iconPaint.setStyle(Paint.Style.STROKE);
+            iconPaint.setStrokeWidth(2.8f);
+            iconPaint.setStrokeJoin(Paint.Join.ROUND);
+            iconPaint.setStrokeCap(Paint.Cap.ROUND);
             cineBarPaint.setStyle(Paint.Style.FILL);
             cineBarPaint.setColor(Color.argb(248, 4, 7, 12));
             beamPaint.setStyle(Paint.Style.STROKE);
@@ -339,6 +361,136 @@ public class MainActivity extends Activity {
                     c.drawRoundRect(bpill, 6f, 6f, bgPaint);
                     badgePaint.setColor(rgb | ((int) (al * 245f) << 24));
                     c.drawText(rl, rcx, bpill.top + 6f - rfm.ascent, badgePaint);
+                }
+            }
+
+            /* 0c. Combat selected square highlight (4 glowing sides, corner ticks, path line & action icon) */
+            if (nativeFillCursor(curQuad, curCenter, curPathX, curPathY, curMeta, curLabel) != 0) {
+                int actKind = curMeta[0];
+                int covTier = curMeta[1];
+                int rgb = curMeta[3] & 0x00FFFFFF;
+                int pathN = curMeta[4];
+                float pulse = 0.85f + 0.15f * (float) Math.sin(SystemClock.uptimeMillis() * 0.008);
+
+                /* Move polyline from active unit to target tile center */
+                if (pathN >= 2) {
+                    geoPath.reset();
+                    geoPath.moveTo(curPathX[0] * (float) w, curPathY[0] * (float) h);
+                    for (int p = 1; p < pathN; ++p) {
+                        geoPath.lineTo(curPathX[p] * (float) w, curPathY[p] * (float) h);
+                    }
+                    curPathPaint.setColor(rgb | ((int) (195f * pulse) << 24));
+                    c.drawPath(geoPath, curPathPaint);
+                    flashPaint.setColor(rgb | (220 << 24));
+                    c.drawCircle(curPathX[0] * (float) w, curPathY[0] * (float) h, 5.5f, flashPaint);
+                }
+
+                /* Translucent tile fill + glowing 4-side outline */
+                float qx0 = curQuad[0] * (float) w, qy0 = curQuad[1] * (float) h;
+                float qx1 = curQuad[2] * (float) w, qy1 = curQuad[3] * (float) h;
+                float qx2 = curQuad[4] * (float) w, qy2 = curQuad[5] * (float) h;
+                float qx3 = curQuad[6] * (float) w, qy3 = curQuad[7] * (float) h;
+                geoPath.reset();
+                geoPath.moveTo(qx0, qy0);
+                geoPath.lineTo(qx1, qy1);
+                geoPath.lineTo(qx2, qy2);
+                geoPath.lineTo(qx3, qy3);
+                geoPath.close();
+                coneFillPaint.setColor(rgb | ((int) (46f * pulse) << 24));
+                c.drawPath(geoPath, coneFillPaint);
+
+                /* Outer soft glow + crisp bright side highlight */
+                curEdgePaint.setStrokeWidth(7.5f);
+                curEdgePaint.setColor(rgb | ((int) (96f * pulse) << 24));
+                c.drawPath(geoPath, curEdgePaint);
+                curEdgePaint.setStrokeWidth(3.2f);
+                curEdgePaint.setColor(rgb | ((int) (245f * pulse) << 24));
+                c.drawPath(geoPath, curEdgePaint);
+
+                /* Bold corner L-brackets along each tile edge */
+                curEdgePaint.setStrokeWidth(5.5f);
+                curEdgePaint.setColor(0x00FFFFFF | ((int) (235f * pulse) << 24));
+                float[] xs4 = { qx0, qx1, qx2, qx3 };
+                float[] ys4 = { qy0, qy1, qy2, qy3 };
+                for (int i = 0; i < 4; ++i) {
+                    int prev = (i + 3) & 3;
+                    int next = (i + 1) & 3;
+                    c.drawLine(xs4[i], ys4[i], xs4[i] + (xs4[prev] - xs4[i]) * 0.24f, ys4[i] + (ys4[prev] - ys4[i]) * 0.24f, curEdgePaint);
+                    c.drawLine(xs4[i], ys4[i], xs4[i] + (xs4[next] - xs4[i]) * 0.24f, ys4[i] + (ys4[next] - ys4[i]) * 0.24f, curEdgePaint);
+                }
+
+                /* Compact floating action pill with vector icon + AP/hit% caption */
+                String cl = curLabel[0] != null ? curLabel[0] : "";
+                float ccx = curCenter[0] * (float) w;
+                float ccy = curCenter[1] * (float) h - 6f;
+                Paint.FontMetrics cfm = badgePaint.getFontMetrics();
+                float txtH = cfm.descent - cfm.ascent;
+                float ph = txtH + 16f;
+                float iconBox = ph - 8f;
+                float tw = cl.isEmpty() ? 0f : badgePaint.measureText(cl);
+                float pw = 10f + iconBox + (cl.isEmpty() ? 0f : (8f + tw)) + 12f;
+                bpill.set(ccx - pw * 0.5f, ccy - ph * 0.5f, ccx + pw * 0.5f, ccy + ph * 0.5f);
+                bgPaint.setColor(Color.argb(228, 8, 13, 22));
+                c.drawRoundRect(bpill, 8f, 8f, bgPaint);
+                borderPaint.setColor(rgb | (220 << 24));
+                c.drawRoundRect(bpill, 8f, 8f, borderPaint);
+
+                float ix = bpill.left + 10f + iconBox * 0.5f;
+                float iy = bpill.centerY();
+                float r = iconBox * 0.36f;
+                iconPaint.setColor(rgb | (255 << 24));
+                iconPaint.setStyle(Paint.Style.STROKE);
+                if (actKind == 1) {
+                    /* MOVE: forward chevron arrow */
+                    geoPath.reset();
+                    geoPath.moveTo(ix - r * 0.7f, iy - r * 0.75f);
+                    geoPath.lineTo(ix + r * 0.35f, iy);
+                    geoPath.lineTo(ix - r * 0.7f, iy + r * 0.75f);
+                    c.drawPath(geoPath, iconPaint);
+                    c.drawLine(ix - r * 0.05f, iy - r * 0.75f, ix + r * 0.85f, iy, iconPaint);
+                    c.drawLine(ix + r * 0.85f, iy, ix - r * 0.05f, iy + r * 0.75f, iconPaint);
+                } else if (actKind == 2 || actKind == 5) {
+                    /* COVER / BRACE: tactical shield (+ vertical stripe for FULL cover, cross for BRACE) */
+                    geoPath.reset();
+                    geoPath.moveTo(ix, iy - r);
+                    geoPath.lineTo(ix + r * 0.85f, iy - r * 0.55f);
+                    geoPath.lineTo(ix + r * 0.65f, iy + r * 0.30f);
+                    geoPath.lineTo(ix, iy + r);
+                    geoPath.lineTo(ix - r * 0.65f, iy + r * 0.30f);
+                    geoPath.lineTo(ix - r * 0.85f, iy - r * 0.55f);
+                    geoPath.close();
+                    if (actKind == 2 && covTier == 2) {
+                        iconPaint.setStyle(Paint.Style.FILL);
+                        c.drawPath(geoPath, iconPaint);
+                        iconPaint.setStyle(Paint.Style.STROKE);
+                    } else {
+                        c.drawPath(geoPath, iconPaint);
+                        if (actKind == 5) {
+                            c.drawLine(ix, iy - r * 0.42f, ix, iy + r * 0.42f, iconPaint);
+                            c.drawLine(ix - r * 0.42f, iy, ix + r * 0.42f, iy, iconPaint);
+                        }
+                    }
+                } else if (actKind == 3) {
+                    /* FIRE: crosshair reticle */
+                    c.drawCircle(ix, iy, r * 0.72f, iconPaint);
+                    c.drawLine(ix - r * 1.05f, iy, ix - r * 0.35f, iy, iconPaint);
+                    c.drawLine(ix + r * 0.35f, iy, ix + r * 1.05f, iy, iconPaint);
+                    c.drawLine(ix, iy - r * 1.05f, ix, iy - r * 0.35f, iconPaint);
+                    c.drawLine(ix, iy + r * 0.35f, ix, iy + r * 1.05f, iconPaint);
+                    flashPaint.setColor(rgb | (255 << 24));
+                    c.drawCircle(ix, iy, r * 0.22f, flashPaint);
+                } else if (actKind == 4) {
+                    /* NO LOS / OUT OF RANGE: circle with diagonal slash */
+                    c.drawCircle(ix, iy, r * 0.82f, iconPaint);
+                    c.drawLine(ix - r * 0.58f, iy + r * 0.58f, ix + r * 0.58f, iy - r * 0.58f, iconPaint);
+                } else {
+                    /* BLOCKED / OVER AP: bold X */
+                    c.drawLine(ix - r * 0.72f, iy - r * 0.72f, ix + r * 0.72f, iy + r * 0.72f, iconPaint);
+                    c.drawLine(ix + r * 0.72f, iy - r * 0.72f, ix - r * 0.72f, iy + r * 0.72f, iconPaint);
+                }
+                if (!cl.isEmpty()) {
+                    badgePaint.setColor(Color.rgb(244, 248, 252));
+                    c.drawText(cl, bpill.left + 10f + iconBox + 8f + tw * 0.5f, bpill.top + 8f - cfm.ascent, badgePaint);
                 }
             }
 

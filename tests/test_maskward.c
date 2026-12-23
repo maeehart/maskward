@@ -235,6 +235,37 @@ static void test_story_tension_neutral_A_walkout_and_endings(void) {
     assert(g.phase == MW_PHASE_COMBAT && g.active_encounter == 0);
     assert(g.maren_id != UINT32_MAX && (g.story.flags & MW_FLAG_ALLY_MAREN));
 
+    /* Test combat cursor highlight: BRACE on self, MOVE open tile, COVER adjacent crate, BLOCKED pillar, FIRE enemy */
+    {
+        MwCursorScreen cur;
+        g.world.cam.target[0] = g.world.px[g.oran_id];
+        g.world.cam.target[1] = g.world.py[g.oran_id];
+        mk_cam_update(&g.world.cam);
+        g.cursor_active = 1;
+        g.cursor_tx = (int32_t)floorf(g.world.px[g.oran_id]);
+        g.cursor_ty = (int32_t)floorf(g.world.py[g.oran_id]);
+        assert(mw_game_build_cursor(&g, &cur) && cur.action == MW_TILEACT_BRACE);
+
+        g.cursor_tx = 12; g.cursor_ty = 19; /* open tile south of breach */
+        assert(mw_game_build_cursor(&g, &cur) && cur.action == MW_TILEACT_MOVE && cur.path_count >= 2u);
+
+        g.cursor_tx = 12; g.cursor_ty = 15; /* adjacent to crate at (13, 15) */
+        assert(mw_game_build_cursor(&g, &cur) && cur.action == MW_TILEACT_COVER && cur.cover_tier >= 1u);
+
+        g.cursor_tx = 18; g.cursor_ty = 21; /* breach east high wall (in camera view) */
+        assert(mw_game_build_cursor(&g, &cur) && cur.action == MW_TILEACT_BLOCKED);
+
+        /* Put cursor on an alive enemy */
+        for (uint32_t i = 0u; i < g.world.entity_count; ++i) {
+            if ((g.world.flags[i] & MK_ENT_ALIVE) && g.world.team[i] == MK_TEAM_ENEMY) {
+                g.cursor_tx = (int32_t)floorf(g.world.px[i]);
+                g.cursor_ty = (int32_t)floorf(g.world.py[i]);
+                break;
+            }
+        }
+        assert(mw_game_build_cursor(&g, &cur) && (cur.action == MW_TILEACT_FIRE || cur.action == MW_TILEACT_NOLOS));
+    }
+
     /* Test cover/brace/ambush/suppress/shift/guard visibility behind pillar */
     assert(mw_game_activate_brace(&g));
     assert(g.unit_stance[g.oran_id] & MW_ST_BRACE);

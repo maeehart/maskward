@@ -44,6 +44,7 @@ static MwConeScreen    g_cone_snap[MW_MAX_CONES];
 static uint32_t        g_cone_count = 0u;
 static MwRingScreen    g_ring_snap[MW_MAX_RINGS];
 static uint32_t        g_ring_count = 0u;
+static MwCursorScreen  g_cursor_snap;
 
 static char            g_save_path[512] = "";
 static pthread_mutex_t g_snd_mtx = PTHREAD_MUTEX_INITIALIZER;
@@ -102,6 +103,7 @@ JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeDraw(JNIEnv *en
     MwMinimapDot tmp_mm[MW_MAX_MM_DOTS];
     MwConeScreen tmp_cone[MW_MAX_CONES];
     MwRingScreen tmp_ring[MW_MAX_RINGS];
+    MwCursorScreen tmp_cur;
     uint32_t ov_n, lbl_n, pop_n, beam_n, mm_n, cone_n, ring_n;
     (void)env; (void)cls;
     if (g_last_ms > 0.0) {
@@ -156,6 +158,7 @@ JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeDraw(JNIEnv *en
     mm_n   = mw_game_build_minimap(&g_game, tmp_mm, MW_MAX_MM_DOTS);
     cone_n = mw_game_build_cones(&g_game, tmp_cone, MW_MAX_CONES);
     ring_n = mw_game_build_rings(&g_game, tmp_ring, MW_MAX_RINGS);
+    (void)mw_game_build_cursor(&g_game, &tmp_cur);
     pthread_mutex_lock(&g_lbl_mtx);
     g_lbl_count = lbl_n;
     if (lbl_n > 0u) memcpy(g_lbl_snap, tmp_lbl, (size_t)lbl_n * sizeof(MwLabel));
@@ -169,6 +172,7 @@ JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeDraw(JNIEnv *en
     if (cone_n > 0u) memcpy(g_cone_snap, tmp_cone, (size_t)cone_n * sizeof(MwConeScreen));
     g_ring_count = ring_n;
     if (ring_n > 0u) memcpy(g_ring_snap, tmp_ring, (size_t)ring_n * sizeof(MwRingScreen));
+    g_cursor_snap = tmp_cur;
     pthread_mutex_unlock(&g_lbl_mtx);
 }
 
@@ -846,4 +850,40 @@ JNIEXPORT jobjectArray JNICALL Java_dev_maskward_game_MainActivity_nativeGetCine
 JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeSkipCine(JNIEnv *env, jclass cls) {
     (void)env; (void)cls;
     if (g_game_ready) mw_game_skip_cine(&g_game);
+}
+
+JNIEXPORT jint JNICALL Java_dev_maskward_game_MainActivity_nativeFillCursor(
+    JNIEnv *env, jclass cls,
+    jfloatArray outQuad, jfloatArray outCenter,
+    jfloatArray outPathX, jfloatArray outPathY,
+    jintArray outMeta, jobjectArray outLabel
+) {
+    MwCursorScreen snap;
+    (void)cls;
+    pthread_mutex_lock(&g_lbl_mtx);
+    snap = g_cursor_snap;
+    pthread_mutex_unlock(&g_lbl_mtx);
+    if (!snap.active) return 0;
+    {
+        jfloat quad[8] = {
+            snap.qx[0], snap.qy[0], snap.qx[1], snap.qy[1],
+            snap.qx[2], snap.qy[2], snap.qx[3], snap.qy[3]
+        };
+        jfloat cen[2] = { snap.cx, snap.cy };
+        uint32_t pc = snap.path_count <= MW_MAX_PATH_PTS ? snap.path_count : MW_MAX_PATH_PTS;
+        jint meta[5] = { (jint)snap.action, (jint)snap.cover_tier, (jint)snap.affordable, (jint)snap.argb, (jint)pc };
+        (*env)->SetFloatArrayRegion(env, outQuad, 0, 8, quad);
+        (*env)->SetFloatArrayRegion(env, outCenter, 0, 2, cen);
+        if (pc > 0u) {
+            (*env)->SetFloatArrayRegion(env, outPathX, 0, (jsize)pc, snap.px);
+            (*env)->SetFloatArrayRegion(env, outPathY, 0, (jsize)pc, snap.py);
+        }
+        (*env)->SetIntArrayRegion(env, outMeta, 0, 5, meta);
+        {
+            jstring s = (*env)->NewStringUTF(env, snap.label);
+            (*env)->SetObjectArrayElement(env, outLabel, 0, s);
+            (*env)->DeleteLocalRef(env, s);
+        }
+    }
+    return 1;
 }

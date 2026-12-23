@@ -2157,6 +2157,9 @@ static void preview_tile(MwGame *g, int32_t tx, int32_t ty) {
     } else if (mk_get_tile(&g->world, tx, ty) & MK_TILE_WALKABLE) {
         g->selected_enemy = UINT32_MAX;
         g->goal_tx = tx; g->goal_ty = ty;
+    } else {
+        g->selected_enemy = UINT32_MAX;
+        g->goal_tx = -1; g->goal_ty = -1;
     }
 }
 
@@ -2810,31 +2813,9 @@ uint32_t mw_game_build_overlay(MwGame *g, MK_Instance *out, uint32_t max_out) {
                        g->world.pz[act], 2.48f + bob, 1.15f,
                        (act == g->oran_id && g->disguised_turns > 0u) ? 0xFFF8D860u : 0xFF3AD8FFu, 0xFFFF0001u);
         }
-        if (g->cursor_active) {
-            float cx = (float)g->cursor_tx + 0.5f, cy = (float)g->cursor_ty + 0.5f;
-            float cz = mk_sample_ground_z(&g->world, cx, cy);
-            int cov = eval_tile_cover_tier(&g->world, g->cursor_tx, g->cursor_ty);
-            add_marker(out, &cnt, max_out, cx, cy, cz, 0.90f + bob, 0.95f,
-                       g->selected_enemy != UINT32_MAX ? 0xFF5566FFu : (cov > 0 ? 0xFFFFDC70u : 0xFFFAFAFFu),
-                       0xFFFF0090u);
-        }
         if (g->selected_enemy != UINT32_MAX && (g->world.flags[g->selected_enemy] & MK_ENT_ALIVE)) {
             add_marker(out, &cnt, max_out, g->world.px[g->selected_enemy], g->world.py[g->selected_enemy],
                        g->world.pz[g->selected_enemy], 2.35f + bob, 1.25f, 0xFF4444FFu, 0xFFFF0002u);
-        } else if (act != UINT32_MAX && g->goal_tx >= 0 && g->goal_ty >= 0) {
-            int32_t path[128];
-            float cost = 0.0f;
-            uint32_t steps = mk_find_path(&g->world, (int32_t)g->world.px[act], (int32_t)g->world.py[act],
-                                          g->goal_tx, g->goal_ty, path, 64u, &cost);
-            int afford = (cost <= g->world.cold[act].ap + 1e-4f);
-            for (uint32_t i = 0u; i < steps && cnt < max_out; ++i) {
-                float tx = (float)path[i * 2u] + 0.5f, ty = (float)path[i * 2u + 1u] + 0.5f;
-                int last = (i + 1u == steps);
-                add_marker(out, &cnt, max_out, tx, ty, mk_sample_ground_z(&g->world, tx, ty),
-                           last ? 0.52f : 0.34f, last ? 0.90f : 0.56f,
-                           last ? (afford ? 0xFF60F560u : 0xFF3C58FFu) : (afford ? 0xFFFFE638u : 0xFF3888FFu),
-                           0xFFFF0100u + i);
-            }
         }
     }
     return cnt;
@@ -3018,6 +2999,137 @@ uint32_t mw_game_build_rings(const MwGame *g, MwRingScreen *out, uint32_t max_ou
         ++cnt;
     }
     return cnt;
+}
+
+int mw_game_build_cursor(MwGame *g, MwCursorScreen *out) {
+    uint32_t act, en;
+    int32_t tx, ty, ax, ay;
+    float base_z, inset = 0.03f, ap;
+    uint8_t tflags;
+    if (!out) return 0;
+    memset(out, 0, sizeof(*out));
+    if (!g || g->phase != MW_PHASE_COMBAT || mw_game_is_animating(g) || !g->cursor_active) return 0;
+    act = mk_tactical_active_unit(&g->world);
+    if (act == UINT32_MAX || !(g->world.flags[act] & MK_ENT_ALIVE) || g->world.team[act] != MK_TEAM_SQUAD) return 0;
+
+    tx = g->cursor_tx; ty = g->cursor_ty;
+    if (tx < 0 || ty < 0 || (uint32_t)tx >= MW_MAP_W || (uint32_t)ty >= MW_MAP_H) return 0;
+    ax = (int32_t)floorf(g->world.px[act]);
+    ay = (int32_t)floorf(g->world.py[act]);
+    ap = g->world.cold[act].ap;
+    tflags = mk_get_tile(&g->world, tx, ty);
+    base_z = (tflags & MK_TILE_HIGH_COVER) ? 0.08f
+                                           : (mk_sample_ground_z(&g->world, (float)tx + 0.5f, (float)ty + 0.5f) + 0.08f);
+
+    if (!project_world_point_raw(&g->world.cam, (float)tx + 0.5f, (float)ty + 0.5f, base_z, &out->cx, &out->cy)) return 0;
+    if (!project_world_point_raw(&g->world.cam, (float)tx + inset,        (float)ty + inset,        base_z, &out->qx[0], &out->qy[0]) ||
+        !project_world_point_raw(&g->world.cam, (float)tx + 1.0f - inset, (float)ty + inset,        base_z, &out->qx[1], &out->qy[1]) ||
+        !project_world_point_raw(&g->world.cam, (float)tx + 1.0f - inset, (float)ty + 1.0f - inset, base_z, &out->qx[2], &out->qy[2]) ||
+        !project_world_point_raw(&g->world.cam, (float)tx + inset,        (float)ty + 1.0f - inset, base_z, &out->qx[3], &out->qy[3])) {
+        return 0;
+    }
+
+    out->active = 1;
+    out->cover_tier = (uint8_t)eval_tile_cover_tier(&g->world, tx, ty);
+    en = find_enemy_at(g, tx, ty);
+    if (en != UINT32_MAX) {
+        MwShotInfo si;
+        if (mw_game_calc_shot(g, act, en, g->atk_mode, &si) && si.has_los && si.in_range) {
+            out->action = MW_TILEACT_FIRE;
+            out->affordable = (ap >= si.ap_cost) ? 1u : 0u;
+            out->argb = out->affordable ? 0xFFFF5252u : 0xFFFF9840u;
+            snprintf(out->label, sizeof(out->label), out->affordable ? "%.0f%% · %.0fAP" : "%.0f%% NO AP",
+                     si.hit_chance * 100.0f, si.ap_cost);
+        } else {
+            out->action = MW_TILEACT_NOLOS;
+            out->affordable = 0u;
+            out->argb = 0xFFFF8848u;
+            snprintf(out->label, sizeof(out->label), si.has_los ? "OUT RNG" : "NO LOS");
+        }
+        return 1;
+    }
+
+    if (tx == ax && ty == ay) {
+        out->action = MW_TILEACT_BRACE;
+        if (g->unit_stance[act] & MW_ST_BRACE) {
+            out->affordable = 0u;
+            out->argb = 0xFF70D8FFu;
+            snprintf(out->label, sizeof(out->label), "BRACED");
+        } else {
+            out->affordable = (ap >= MW_BRACE_AP_COST) ? 1u : 0u;
+            out->argb = out->affordable ? 0xFF70D8FFu : 0xFFFF9840u;
+            snprintf(out->label, sizeof(out->label), out->affordable ? "[B] BRACE 2AP" : "NO AP");
+        }
+        return 1;
+    }
+
+    if (!(tflags & MK_TILE_WALKABLE)) {
+        out->action = MW_TILEACT_BLOCKED;
+        out->affordable = 0u;
+        out->argb = 0xFFFF6848u;
+        snprintf(out->label, sizeof(out->label), "BLOCKED");
+        return 1;
+    }
+
+    /* Check ally occupancy */
+    for (uint32_t i = 0u; i < g->world.entity_count; ++i) {
+        if (i != act && (g->world.flags[i] & MK_ENT_ALIVE) && g->world.team[i] == MK_TEAM_SQUAD &&
+            (int32_t)floorf(g->world.px[i]) == tx && (int32_t)floorf(g->world.py[i]) == ty) {
+            out->action = MW_TILEACT_BLOCKED;
+            out->affordable = 0u;
+            out->argb = 0xFFFF6848u;
+            snprintf(out->label, sizeof(out->label), "OCCUPIED");
+            return 1;
+        }
+    }
+
+    {
+        int32_t path[128];
+        float cost = 0.0f;
+        uint32_t steps = mk_find_path(&g->world, ax, ay, tx, ty, path, 64u, &cost);
+        if (steps == 0u) {
+            out->action = MW_TILEACT_BLOCKED;
+            out->affordable = 0u;
+            out->argb = 0xFFFF6848u;
+            snprintf(out->label, sizeof(out->label), "NO PATH");
+            return 1;
+        }
+        /* Build projected move polyline starting at active unit */
+        {
+            uint32_t pc = 0u;
+            float sx, sy;
+            if (project_world_point_raw(&g->world.cam, g->world.px[act], g->world.py[act],
+                                        g->world.pz[act] + 0.10f, &sx, &sy)) {
+                out->px[pc] = sx; out->py[pc] = sy; pc++;
+            }
+            for (uint32_t i = 0u; i < steps && pc < MW_MAX_PATH_PTS; ++i) {
+                float wx = (float)path[i * 2u] + 0.5f;
+                float wy = (float)path[i * 2u + 1u] + 0.5f;
+                float wz = mk_sample_ground_z(&g->world, wx, wy) + 0.10f;
+                if (project_world_point_raw(&g->world.cam, wx, wy, wz, &sx, &sy)) {
+                    out->px[pc] = sx; out->py[pc] = sy; pc++;
+                }
+            }
+            out->path_count = pc;
+        }
+        if (cost > ap + 1e-4f) {
+            out->action = MW_TILEACT_BLOCKED;
+            out->affordable = 0u;
+            out->argb = 0xFFFF8240u;
+            snprintf(out->label, sizeof(out->label), "NEED %.1fAP", cost);
+        } else if (out->cover_tier > 0u) {
+            out->action = MW_TILEACT_COVER;
+            out->affordable = 1u;
+            out->argb = 0xFFFFDC68u;
+            snprintf(out->label, sizeof(out->label), out->cover_tier == 2u ? "FULL %.1fAP" : "LOW %.1fAP", cost);
+        } else {
+            out->action = MW_TILEACT_MOVE;
+            out->affordable = 1u;
+            out->argb = 0xFF56F090u;
+            snprintf(out->label, sizeof(out->label), "MOVE %.1fAP", cost);
+        }
+    }
+    return 1;
 }
 
 const char *mw_game_outcome_title(MwOutcome o) {

@@ -2,11 +2,15 @@
 
 **A branching-narrative tactical escape game** built in freestanding C99 on top of [`monokernel-iso`](https://github.com/maeehart/monokernel-iso) (included as the `engine/` git submodule).
 
-*Current milestone: **v0.7.0 — Cinematic Director, Close-Only LoS Sight Cones, `[A]` Neutral Triggers & Character Clarity***
+*Current milestone: **v0.7.1 — Cinematic Director, LoS Sight Cones, `[A]` Neutral Triggers & Combat Tile-Edge Action Preview***
 
 > **Original IP notice:** *Maskward* is a completely original sci-fi setting, cast, and script. It explores the broad genre question of whether humanity should yield self-rule to benevolent superintelligent AIs — with zero borrowed characters, factions, locations, terminology, or text.
 
-## Live Phone Screenshots (v0.7.0 · Mali-G57 MC2 · 2388×1080 · 114–120 fps · Performance Game Mode)
+## Live Phone Screenshots (v0.7.1 · Mali-G57 MC2 · 2388×1080 · 105–120 fps · Performance Game Mode)
+
+| `BRACE` Square Highlight & Shield Icon (`111 fps`) | `MOVE` Edges, Dashed Path & Arrow (`106 fps`) | `FIRE` Reticle Highlight & Hit% (`105 fps`) |
+|---|---|---|
+| ![Brace cursor](docs/phone_v071_brace.png) | ![Move cursor](docs/phone_v071_move.png) | ![Fire cursor](docs/phone_v071_fire.png) |
 
 | Opening Pan: Warden Kess & Sight Cones | Opening Pan: `[A]` North Breach Ring | Live Close-Only Cones & Rings (`114 fps`) |
 |---|---|---|
@@ -115,11 +119,13 @@ make apk
 - **`[A]` Neutral Triggers vs Hostile Sightlines:** Neutral story thresholds (`NORTH BREACH`, `SOLIS SHARD`, `SKIFF RAMP`) require pressing **`[A]`** inside gold dashed rings; hostile checkpoints & ambushes (`Kess`, `Bram`, `Market`, `Vault Wardens`, `Yard Ambush`, `Capt. Dren`) use crimson rings + sight cones (plus proactive `[A]` outside the ring).
 - **Cinematic Director (`MW_PHASE_CINE`, transient — `MWSV` v2 compatible):** Adds cinema letterbox bars, lower-third speaker intro straps, opening establishing pan (*Cell → Kess & cones → North Breach → Oran*), camera swoops before scenes & combat, timed Breach explosion VFX, and animated loyalty walk-outs (`Tarek` / `Maren` physically walk off-screen). Every beat is skippable via **`[A]`**, **`[B]`**, **`[Y]`**, **`Start`**, or tap.
 
-### Verified Test Results (v0.7.0)
+- **Combat Tile-Edge Highlight & Action Icons (v0.7.1):** Projected 4-side glowing square + white L-corner brackets + dashed A\* move polyline + vector icon badge (`MOVE` chevron, `LOW`/`FULL COVER` shield, `FIRE` crosshair + hit%, `NO LOS` slash-circle, `[B] BRACE` shield-plus, `BLOCKED`/`NEED AP` `✕`) on `LabelView` Layer 0c, clearing stale goals when hovering blocked tiles.
 
-- **Host C99 unit tests:** `ALL MASKWARD v0.7 TESTS PASSED (cine director, opening pan, LoS close-only cones, ?->! alert cancel, [A] neutral scenes, walk-out staging, Kess clarity, Save v2)`.
-- **Headless Mesa `llvmpipe` (`960×540`):** All 6 biomes (`cistern`, `foundry`, `market`, `vault`, `yards`, `skydock`) rendered with **`draws=4 tris=37240 err=0x0`**.
-- **Android hardware (Mali-G57 MC2, `2388×1080`, `PERFORMANCE` Game Mode):** **`324K`** `libmaskward.so`, **`369K`** `maskward-debug.apk`, cold launch **`355 ms`** (`364 ms` on restart), **`114–120 fps`** steady live exploring (`120 fps` cell, `114 fps` with 4 live cones + rings, `106 fps` on narration card), zero GL or runtime errors. Live shots archived in `docs/phone_v07_*.png`.
+### Verified Test Results (v0.7.1)
+
+- **Host C99 unit tests:** `ALL MASKWARD v0.7 TESTS PASSED` (including `mw_game_build_cursor` checks for `BRACE`, `MOVE` polyline, `COVER`, `BLOCKED` wall, and `FIRE`/`NOLOS`).
+- **Headless Mesa `llvmpipe` (`960×540`):** All 6 biomes rendered with **`draws=4 tris=37240 err=0x0`**.
+- **Android hardware (Mali-G57 MC2, `2388×1080`, `PERFORMANCE` Game Mode):** **`327K`** `libmaskward.so`, **`377K`** `maskward-debug.apk`, cold launch **`378 ms`**, **`105–120 fps`** (`111 fps` `BRACE`, `106 fps` `MOVE` polyline, `105 fps` `FIRE` reticle, `114–120 fps` explore), zero GL or runtime errors. Live shots archived in `docs/phone_v071_*.png`.
 
 ## License
 

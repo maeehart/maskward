@@ -239,6 +239,31 @@ typedef struct MwRingScreen {
     char     label[28];
 } MwRingScreen;
 
+#define MW_MAX_PATH_PTS 32u
+
+typedef enum MwTileAction {
+    MW_TILEACT_NONE    = 0,
+    MW_TILEACT_MOVE    = 1,
+    MW_TILEACT_COVER   = 2,
+    MW_TILEACT_FIRE    = 3,
+    MW_TILEACT_NOLOS   = 4,
+    MW_TILEACT_BRACE   = 5,
+    MW_TILEACT_BLOCKED = 6
+} MwTileAction;
+
+typedef struct MwCursorScreen {
+    int      active;
+    uint8_t  action;       /* MwTileAction */
+    uint8_t  cover_tier;   /* 0=none, 1=low, 2=full */
+    uint8_t  affordable;   /* 1 if AP covers move/shot/brace */
+    float    cx, cy;       /* Projected center of tile [0..1] */
+    float    qx[4], qy[4]; /* Projected 4 ground corners */
+    uint32_t path_count;
+    float    px[MW_MAX_PATH_PTS], py[MW_MAX_PATH_PTS];
+    uint32_t argb;
+    char     label[28];
+} MwCursorScreen;
+
 typedef struct MwGame {
     MK_World     world;
     uint8_t     *arena;
@@ -448,6 +473,7 @@ uint32_t mw_game_build_beams(const MwGame *g, MwBeamScreen *out, uint32_t max_ou
 uint32_t mw_game_build_minimap(const MwGame *g, MwMinimapDot *out, uint32_t max_out);
 uint32_t mw_game_build_cones(const MwGame *g, MwConeScreen *out, uint32_t max_out);
 uint32_t mw_game_build_rings(const MwGame *g, MwRingScreen *out, uint32_t max_out);
+int      mw_game_build_cursor(MwGame *g, MwCursorScreen *out);
 int      mw_game_is_extraction_tile(const MwGame *g, int32_t tx, int32_t ty);
 int      mw_game_is_basin_tile(const MwGame *g, int32_t tx, int32_t ty);
 
