@@ -1171,8 +1171,9 @@ public class MainActivity extends Activity {
         helpBanner.setLineSpacing(2.0f, 1.12f);
         helpBanner.setPadding(18, 8, 18, 8);
         helpBanner.setText(
-                "COMBAT: Clear the local squad to continue exploring. Crates/walls/pillars grant cover (FULL / LOW COV).\n" +
-                "LB = Attack Mode (SNAP 3AP · AIMED 5AP CRIT · SUPP 4AP pins)  ·  X = AMBUSH  ·  B on unit = BRACE  ·  Y = End Turn");
+                "COMBAT: Clear active enemies; announced reserves join later. Crates/walls/pillars grant cover.\n" +
+                "ENEMIES: SCOUT flanks · RIFLEMAN seeks range/high ground · SUPPRESSOR pins AP · LEADER focuses wounded.\n" +
+                "LB = Attack Mode (SNAP 3AP · AIMED 5AP · SUPP 4AP) · X = AMBUSH · B on unit = BRACE · Y = End Turn");
         final FrameLayout.LayoutParams helpLp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP | Gravity.START);

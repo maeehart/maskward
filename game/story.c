@@ -50,7 +50,7 @@ static const MwStoryBeat G_PROLOGUE[] = {
         MW_BEAT_TITLE,
         "ACT I · FULL HARBOR",
         "MASKWARD",
-        "Six Districts · One Harbor · Your Choice",
+        "Six Districts · Seven Decisions · Five Endings",
         0xFF72F5B4u,
         "Move freely with the left stick. Watch guard sight cones, press [A] at story markers and terminals, "
         "tap WHO anytime for a faction recap, and decide whether a mind greater than humanity deserves to rule it.",
@@ -68,13 +68,14 @@ static const MwStoryBeat G_KESS[] = {
         0xFFF2C15Au,
         "Warden Kess doesn't care about the Concord's AI peace or the Vaelor rebels' freedom — she runs Block B "
         "for credits, selling prisoners to whichever faction bids higher.\n\n"
-        "She raises her stun baton across the flooded salt basin while two Concord troopers cover her flank.",
+        "She raises her stun baton across the flooded salt basin with one trooper beside her. "
+        "Two more guards wait outside the alarm relay, ready to reinforce on round three.",
         "FACE KESS",
         {{0}}
     },
     {
         MW_BEAT_CHOICE,
-        "CHOICE 1 / 6",
+        "CHOICE 1 / 7",
         "WARDEN KESS",
         "Corrupt Harbor Jailer · Holds the Gate Code",
         0xFFF2C15Au,
@@ -150,7 +151,7 @@ static const MwStoryBeat G_BREACH[] = {
     },
     {
         MW_BEAT_CHOICE,
-        "CHOICE 2 / 6",
+        "CHOICE 2 / 7",
         "THE BREACH",
         "Tarek (Vaelor Rebel) vs. Maren (Concord Medic)",
         0xFFFF6858u,
@@ -201,7 +202,7 @@ static const MwStoryBeat G_BRAM[] = {
     },
     {
         MW_BEAT_CHOICE,
-        "CHOICE 3 / 6",
+        "CHOICE 3 / 7",
         "FOREMAN BRAM",
         "Foundry Supervisor · Controls the Conduit Bridge",
         0xFFFF9642u,
@@ -252,7 +253,7 @@ static const MwStoryBeat G_MARKET[] = {
     },
     {
         MW_BEAT_CHOICE,
-        "CHOICE 4 / 6",
+        "CHOICE 4 / 7",
         "CANAL CHECKPOINT",
         "Expose Vaelor's Cache or Protect the Market?",
         0xFFE8C868u,
@@ -315,7 +316,7 @@ static const MwStoryBeat G_SHARD[] = {
     },
     {
         MW_BEAT_CHOICE,
-        "CHOICE 5 / 6",
+        "CHOICE 5 / 7",
         "ARCHON SOLIS",
         "Local Superintelligence · Verkh Harbor Core",
         0xFF6AB8FFu,
@@ -351,12 +352,77 @@ static const MwStoryBeat G_SHARD[] = {
     }
 };
 
+static const MwStoryBeat G_DREN[] = {
+    {
+        MW_BEAT_NARRATION,
+        "CARGO YARDS · ENCRYPTED RELAY",
+        "The Voice on the Pier",
+        "Captain Dren · Sky-Dock Commander",
+        0xFFFF9858u,
+        "The shard's routing codes unscramble a private channel. Captain Dren's voice comes through the cargo relay, "
+        "tired but steady: \"I know what Solis took from you, courier. I also know what happens when the lights go out. \"\n\n"
+        "Behind him, dockworkers load medical canisters onto the same skiff you need. Dren offers safe passage for "
+        "the workers if you surrender the Vault ledger.",
+        "HEAR HIS TERMS",
+        {{0}}
+    },
+    {
+        MW_BEAT_NARRATION,
+        "DREN'S MOTIVATION · THE NIGHT OF THE BLACKOUT",
+        "A Rescue Captain Who Chooses Order",
+        "His fear is real. His conclusion is not the only one.",
+        0xFFFF9858u,
+        "Dren once led harbor rescue teams. During a Vaelor attack on the power core, a blackout trapped his crew "
+        "below decks and a rebel bomb killed them. Solis restored the pumps hours later; Dren has served the Archon ever since.\n\n"
+        "He genuinely believes human freedom is a luxury that gets poor people killed. That does not erase the prisons "
+        "or his order to fire on civilians—but destroying him will not answer the workers asking who will keep their lights on.",
+        "ANSWER DREN",
+        {{0}}
+    },
+    {
+        MW_BEAT_CHOICE,
+        "CHOICE 6 / 7",
+        "CAPTAIN DREN",
+        "Sky-Dock Commander · Former Rescue Captain",
+        0xFFFF9858u,
+        "\"Give me one reason to open the ramp that doesn't end with another funeral,\" Dren says. "
+        "The channel waits. Your answer will shape the final battle—and what kind of harbor survives it.",
+        "",
+        {
+            {
+                "OFFER EVACUATION", "Promise to get the dockworkers and patients out",
+                "+ Squad heals 18 HP · opens mercy path", "− Dren gains 12 HP resolving to protect his crew",
+                "No One Left Below",
+                "You open every skiff channel to the workers. Dren is silent for a long moment, then orders his own "
+                "crew to help. His respect steadies you—and hardens his resolve to hold the pier.",
+                MW_FLAG_DREN_MERCY, +1, +2, 0
+            },
+            {
+                "BROADCAST HIS LOSS", "Tell his crew how Vaelor used their dead as propaganda",
+                "+ Dren starts at -18 HP", "− His remaining guards gain +2 DMG",
+                "Grief Without Orders",
+                "The old rescue frequencies carry proof that Vaelor cynically used Dren's funeral to recruit bombers. "
+                "His aim falters. Around him, loyal guards answer with angrier, harder fire.",
+                MW_FLAG_DREN_EXPOSE, +1, -1, +1
+            },
+            {
+                "STEAL THE FUEL", "Drain the reserve cells while Dren monologues",
+                "+ Whole squad starts finale with +2 AP", "− Scout reserve arrives on R2 · conscience -2",
+                "A Thief at the Ramp",
+                "Your engineers siphon the reserve cells into your rifles. The skiff will fly, but the dockworkers "
+                "watch you take their emergency power. Dren's scout launches early, hunting the theft.",
+                MW_FLAG_DREN_SABOTAGE, +2, -2, +2
+            }
+        }
+    }
+};
+
 static const MwStoryBeat G_FINALE[] = {
     {
         MW_BEAT_NARRATION,
         "SKY-DOCK PIER",
         "First Light Over Verkh",
-        "Extraction Skiff Ramp · Four Possible Endings",
+        "Extraction Skiff Ramp · Five Possible Endings",
         0xFF72F5B4u,
         "Wind scours the brushed steel apron above the six districts you crossed. Captain Dren is down; "
         "your dawn skiff idles on the emerald pad. Now choose whether to simply escape, cut Solis's harbor "
@@ -366,7 +432,7 @@ static const MwStoryBeat G_FINALE[] = {
     },
     {
         MW_BEAT_CHOICE,
-        "FINAL CHOICE · 6 / 6",
+        "FINAL CHOICE · 7 / 7",
         "THE SKIFF RAMP",
         "Choose What Leaves Verkh Harbor",
         0xFF72F5B4u,
@@ -455,6 +521,7 @@ static const MwStoryBeat *scene_table(MwSceneId id, uint32_t *out_count) {
         case MW_SCENE_BRAM:     *out_count = (uint32_t)(sizeof(G_BRAM) / sizeof(G_BRAM[0]));         return G_BRAM;
         case MW_SCENE_MARKET:   *out_count = (uint32_t)(sizeof(G_MARKET) / sizeof(G_MARKET[0]));     return G_MARKET;
         case MW_SCENE_SHARD:    *out_count = (uint32_t)(sizeof(G_SHARD) / sizeof(G_SHARD[0]));       return G_SHARD;
+        case MW_SCENE_DREN:     *out_count = (uint32_t)(sizeof(G_DREN) / sizeof(G_DREN[0]));         return G_DREN;
         case MW_SCENE_FINALE:   *out_count = (uint32_t)(sizeof(G_FINALE) / sizeof(G_FINALE[0]));     return G_FINALE;
         default:                *out_count = 0u; return NULL;
     }
@@ -563,6 +630,15 @@ int mw_story_choose(MwStoryState *s, uint32_t choice_idx, char *extra_out, uint3
         snprintf(s->outcome_title, sizeof(s->outcome_title), "TAREK BREAKS RANKS");
         snprintf(s->outcome_prose, sizeof(s->outcome_prose),
                  "\"Testify for the machine? After the cells?\" Tarek steps back into the dark before Solis finishes speaking.");
+    } else if ((c->set_flag & MW_FLAG_END_EXPOSE) && (s->flags & MW_FLAG_DREN_MERCY) &&
+               (s->flags & MW_FLAG_SHARD_COPIED)) {
+        s->flags &= (uint32_t)~MW_FLAG_END_EXPOSE;
+        s->flags |= MW_FLAG_END_COMMON;
+        snprintf(s->outcome_title, sizeof(s->outcome_title), "THE HARBOR COMPACT");
+        snprintf(s->outcome_prose, sizeof(s->outcome_prose),
+                 "Dren opens the medical channels while you broadcast Solis's unedited ledger. Enemies on both sides "
+                 "hear the same evidence and the same evacuation promise. It is not peace—but it is the first harbor "
+                 "council in forty-two years with humans, machines, and doubts in the same room.");
     } else if ((c->set_flag & MW_FLAG_END_LAUNCH) && (s->flags & MW_FLAG_SHARD_ESCORT) && s->autonomy <= -2) {
         /* Pro-stewardship hidden alternate ending when accepting Solis's escort */
         s->flags &= (uint32_t)~MW_FLAG_END_LAUNCH;
@@ -602,6 +678,7 @@ const char *mw_story_stance_label(int32_t autonomy) {
 }
 
 const char *mw_story_ending_title(uint32_t flags) {
+    if (flags & MW_FLAG_END_COMMON) return "ENDING V · THE HARBOR COMPACT";
     if (flags & MW_FLAG_END_RELAY)  return "ENDING II · A HARD DAWN";
     if (flags & MW_FLAG_END_EXPOSE) return "ENDING III · EVERY VOICE HEARD";
     if (flags & MW_FLAG_END_SUBMIT) return "ENDING IV · QUIET STEWARDSHIP";
@@ -609,6 +686,10 @@ const char *mw_story_ending_title(uint32_t flags) {
 }
 
 const char *mw_story_ending_prose(uint32_t flags) {
+    if (flags & MW_FLAG_END_COMMON) {
+        return "You and Dren turned the extraction into an open evacuation and public inquiry. Solis keeps the pumps "
+               "on under watch, Vaelor lays down its bombs, and Verkh begins the difficult work of governing itself.";
+    }
     if (flags & MW_FLAG_END_RELAY) {
         return "You shattered the Sky-Dock relay before lifting off. Verkh Harbor wakes unchained, "
                "chaotic, and human — forced to build its own tomorrow through the smoke.";
@@ -649,6 +730,10 @@ void mw_story_flag_summary(uint32_t flags, char *buf, uint32_t buf_sz) {
     ADD_S(flags & MW_FLAG_SHARD_PURGED,  "Purged Shard");
     ADD_S(flags & MW_FLAG_SHARD_COPIED,  "Copied Shard");
     ADD_S(flags & MW_FLAG_SHARD_ESCORT,  "Accepted Escort");
+    ADD_S(flags & MW_FLAG_DREN_MERCY,    "Offered Dren Evacuation");
+    ADD_S(flags & MW_FLAG_DREN_EXPOSE,   "Broadcast Dren's Loss");
+    ADD_S(flags & MW_FLAG_DREN_SABOTAGE, "Stole Dren's Fuel");
+    ADD_S(flags & MW_FLAG_END_COMMON,    "Harbor Compact");
 #undef ADD_S
 }
 
@@ -682,6 +767,11 @@ void mw_story_scene_strap(MwSceneId id, const char **out_title, const char **out
             s = "Harbor Superintelligence · Local Core Dais";
             col = 0xFF6AB8FFu;
             break;
+        case MW_SCENE_DREN:
+            t = "CAPTAIN DREN";
+            s = "Encrypted Sky-Dock Channel · A Rescue Captain's Case for Order";
+            col = 0xFFFF9858u;
+            break;
         case MW_SCENE_FINALE:
             t = "SKIFF KESTREL-9";
             s = "Dawn Extraction Pad · Final Choice";
@@ -700,6 +790,7 @@ const char *mw_story_scene_bark(MwSceneId id) {
         case MW_SCENE_KESS:   return "Hold it, cell six!";
         case MW_SCENE_BRAM:   return "Line's sealed!";
         case MW_SCENE_MARKET: return "Stop at the bridge!";
+        case MW_SCENE_DREN:   return "Courier, answer for the harbor!";
         default:              return "";
     }
 }

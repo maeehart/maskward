@@ -40,7 +40,7 @@ extern "C" {
 typedef enum MwPhase {
     MW_PHASE_STORY   = 0, /* Prologue, title card, or in-world cinematic scene/choice */
     MW_PHASE_COMBAT  = 1, /* Turn-based tactical encounter */
-    MW_PHASE_ENDED   = 2, /* Epilogue card with one of 4 endings */
+    MW_PHASE_ENDED   = 2, /* Epilogue card with one of 5 endings */
     MW_PHASE_EXPLORE = 3, /* Free analog-stick movement across the 84x56 harbor */
     MW_PHASE_CINE    = 4  /* In-world camera swoop, letterbox & speaker strap beat */
 } MwPhase;
@@ -158,15 +158,27 @@ typedef struct MwVfx {
     uint32_t abgr;
 } MwVfx;
 
+typedef enum MwUnitRole {
+    MW_ROLE_TROOPER    = 0, /* Advance, take cover, snap fire */
+    MW_ROLE_LEADER     = 1, /* Focus weakened targets, aimed fire */
+    MW_ROLE_NPC        = 2,
+    MW_ROLE_SHARD      = 3,
+    MW_ROLE_RIFLEMAN   = 4, /* Hold long range and high ground */
+    MW_ROLE_SCOUT      = 5, /* Flank aggressively */
+    MW_ROLE_SUPPRESSOR = 6  /* Pin dangerous targets, keep mid-range */
+} MwUnitRole;
+
 typedef enum MwAiOp {
     MW_AI_STEP_WAIT  = 0,
     MW_AI_MOVE_TILE  = 1,
     MW_AI_FIRE       = 2,
-    MW_AI_END_ENEMY  = 3
+    MW_AI_END_ENEMY  = 3,
+    MW_AI_BRACE      = 4
 } MwAiOp;
 
 typedef struct MwAiStep {
     uint8_t  op;
+    uint8_t  attack_mode;
     uint32_t unit_id;
     uint32_t target_id;
     int32_t  tx, ty;
@@ -292,7 +304,8 @@ typedef struct MwGame {
     uint8_t      unit_enc[MW_MAX_ENTITIES];
     uint8_t      unit_stance[MW_MAX_ENTITIES];
     float        unit_flash[MW_MAX_ENTITIES];
-    uint8_t      unit_role[MW_MAX_ENTITIES]; /* 0=std, 1=boss, 2=npc, 3=shard */
+    uint8_t      unit_role[MW_MAX_ENTITIES]; /* MwUnitRole */
+    uint8_t      unit_reserve[MW_MAX_ENTITIES]; /* 0=initial, otherwise activation round */
     MwAttackMode atk_mode;
 
     /* Multi-zone campaign progress */
@@ -390,7 +403,7 @@ typedef struct MwGame {
     int          follow_cam_dirty;
     float        cam_goal[3];
 
-    /* v0.7 Cinematic Director & Guard Vision/Alert (transient, excluded from MWSV v2) */
+    /* v0.7 Cinematic Director & Guard Vision/Alert (transient, excluded from MWSV v3) */
     MwCineMode   cine_mode;
     float        cine_t;
     float        cine_dur;
@@ -463,7 +476,7 @@ int      mw_game_is_animating(const MwGame *g);
 /* Audio */
 int      mw_game_pop_sound(MwGame *g);
 
-/* Versioned Save / Load (MWSV v2) */
+/* Versioned Save / Load (MWSV v3, includes staged reserves) */
 int      mw_game_save_file(const MwGame *g, const char *path);
 int      mw_game_load_file(MwGame *g, const char *path);
 int      mw_game_has_save_file(const char *path);

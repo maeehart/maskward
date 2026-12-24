@@ -23,11 +23,13 @@ static const uint32_t TINT_TROOPER    = MW_RGBA(138, 186, 224);
 static const uint32_t TINT_DORMANT    = MW_RGBA(112, 146, 182);
 
 #define MW_SAVE_MAGIC   0x5653574Du /* "MWSV" */
-#define MW_SAVE_VERSION 2u
+#define MW_SAVE_VERSION 3u
 
 static float clampf(float v, float lo, float hi) {
     return v < lo ? lo : (v > hi ? hi : v);
 }
+
+static void heal_squad(MwGame *g, float amount);
 
 static uint32_t abgr_to_argb(uint32_t abgr) {
     uint32_t r = abgr & 0xFFu;
@@ -275,7 +277,7 @@ static void step_world(MwGame *g, float dt) {
         inst->wx         = w->px[i];
         inst->wy         = w->py[i];
         inst->wz         = w->pz[i];
-        inst->scale      = (g->unit_role[i] == 1u) ? 1.16f : 1.0f;
+        inst->scale      = (i == g->dren_id) ? 1.16f : 1.0f;
         inst->yaw_u16    = (uint16_t)(q & 0xFFFF);
         inst->mesh_id    = w->mesh_id[i];
         inst->flags_team = (uint16_t)((uint16_t)fl | ((uint16_t)w->team[i] << 8));
@@ -286,7 +288,7 @@ static void step_world(MwGame *g, float dt) {
     /* Subtle live bob when exploring and boss scale for Captain Dren */
     for (uint32_t k = 0u; k < w->instance_count; ++k) {
         uint32_t id = w->instances[k].entity_id;
-        if (id < w->entity_count && g->unit_role[id] == 1u) {
+        if (id < w->entity_count && id == g->dren_id) {
             w->instances[k].scale = 1.16f;
         }
         if (moving && id < w->entity_count && w->team[id] == MK_TEAM_SQUAD) {
@@ -315,9 +317,16 @@ static uint32_t spawn_unit(MwGame *g, float gx, float gy, uint8_t team, uint16_t
         w->cold[id].ap           = ap;
         g->unit_enc[id]          = enc;
         g->unit_role[id]         = role;
+        g->unit_reserve[id]      = 0u;
         g->unit_stance[id]       = 0u;
     }
     return id;
+}
+
+static void set_unit_reserve(MwGame *g, uint32_t id, uint8_t round_index) {
+    if (id == UINT32_MAX || id >= MW_MAX_ENTITIES) return;
+    g->unit_reserve[id] = round_index;
+    g->world.flags[id] &= (uint8_t)~(MK_ENT_ACTIVE | MK_ENT_VISIBLE);
 }
 
 static void add_interact(MwGame *g, MwInteractKind kind, uint8_t auto_trig, uint8_t param,
@@ -372,6 +381,7 @@ static void populate_interacts(MwGame *g) {
     add_interact(g, MW_INT_MEDCACHE, 1, 0, 65.5f, 22.5f, 2.0f, 0xFF68F088u, "MED-CACHE");
     add_interact(g, MW_INT_ENCOUNTER,1, 4, 66.5f, 14.5f, 4.0f, 0xFF5898D9u, "YARD AMBUSH");
     add_interact(g, MW_INT_SALVAGE,  1, 0, 77.5f,  5.5f, 2.0f, 0xFF48D8FFu, "SALVAGE CELL");
+    add_interact(g, MW_INT_SCENE,    0, MW_SCENE_DREN, 76.5f, 24.5f, 3.4f, 0xFFFF9858u, "DREN RADIO");
 
     /* Zone 6: Sky-Dock Pier */
     add_interact(g, MW_INT_ENCOUNTER,1, 5, 68.5f, 43.5f, 4.2f, 0xFF4E7EF2u, "CAPT. DREN");
@@ -395,48 +405,65 @@ static void populate_cast(MwGame *g) {
     g->pip_id   = spawn_unit(g, 36.0f,  6.0f, MK_TEAM_NEUTRAL, MK_MESH_RANGER, 30.0f, 0.0f, 1.0f, 0.0f, 255u, 2u);
     g->shard_id = spawn_unit(g, 55.5f, 43.0f, MK_TEAM_NEUTRAL, MK_MESH_MARKER, 99.0f, 0.0f, 1.0f, 0.0f, 255u, 3u);
 
-    /* Encounter 0: Salt Cistern (starts dormant neutral until Breach Choice!) */
-    g->kess_id = spawn_unit(g, 17.0f, 10.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 38.0f, 12.0f, 10.0f, 8.0f, 0u, 0u);
+    /* Encounter 0: two initial combatants; two reserves arrive on round 3. */
+    g->kess_id = spawn_unit(g, 17.0f, 10.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 34.0f, 10.0f, 10.0f, 8.0f, 0u, MW_ROLE_LEADER);
     if (g->kess_id != UINT32_MAX) g->world.yaw[g->kess_id] = MK_PI_F;
     {
-        uint32_t g0 = spawn_unit(g, 19.0f,  7.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 28.0f, 11.0f, 10.0f, 8.0f, 0u, 0u);
-        uint32_t g1 = spawn_unit(g, 20.0f, 11.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 28.0f, 11.0f, 10.0f, 8.0f, 0u, 0u);
-        uint32_t g2 = spawn_unit(g, 19.0f, 15.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 30.0f, 11.0f, 10.5f, 8.0f, 0u, 0u);
+        uint32_t g0 = spawn_unit(g, 19.0f,  7.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 24.0f,  9.0f, 10.0f, 8.0f, 0u, MW_ROLE_TROOPER);
+        uint32_t g1 = spawn_unit(g, 20.0f, 11.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 24.0f,  9.0f, 10.0f, 8.0f, 0u, MW_ROLE_SCOUT);
+        uint32_t g2 = spawn_unit(g, 19.0f, 15.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 26.0f, 10.0f, 10.5f, 8.0f, 0u, MW_ROLE_RIFLEMAN);
+        set_unit_reserve(g, g1, 3u);
+        set_unit_reserve(g, g2, 3u);
         if (g0 != UINT32_MAX) g->world.yaw[g0] = MK_PI_F;
         if (g1 != UINT32_MAX) g->world.yaw[g1] = MK_PI_F;
         if (g2 != UINT32_MAX) g->world.yaw[g2] = MK_PI_F;
     }
 
-    /* Encounter 1: Rust Foundry Smelter */
-    g->bram_id = spawn_unit(g, 16.0f, 38.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 42.0f, 13.0f, 10.5f, 8.0f, 1u, 0u);
+    /* Later fights also stage their fourth combatant instead of alpha-striking. */
+    g->bram_id = spawn_unit(g, 16.0f, 38.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 42.0f, 13.0f, 10.5f, 8.0f, 1u, MW_ROLE_LEADER);
     if (g->bram_id != UINT32_MAX) g->world.yaw[g->bram_id] = -MK_PI_F * 0.5f;
-    (void)spawn_unit(g, 14.0f, 43.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 30.0f, 12.0f, 10.5f, 8.0f, 1u, 0u);
-    (void)spawn_unit(g, 24.0f, 45.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 30.0f, 12.0f, 10.5f, 8.0f, 1u, 0u);
-    (void)spawn_unit(g,  6.0f, 46.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 28.0f, 11.0f, 10.0f, 8.0f, 1u, 0u);
+    (void)spawn_unit(g, 14.0f, 43.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 30.0f, 12.0f, 10.5f, 8.0f, 1u, MW_ROLE_RIFLEMAN);
+    (void)spawn_unit(g, 24.0f, 45.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 30.0f, 12.0f, 10.5f, 8.0f, 1u, MW_ROLE_SUPPRESSOR);
+    {
+        uint32_t u = spawn_unit(g,  6.0f, 46.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 28.0f, 11.0f, 10.0f, 8.0f, 1u, MW_ROLE_SCOUT);
+        set_unit_reserve(g, u, 3u);
+    }
 
     /* Encounter 2: Sunken Market Canal Bridge */
-    (void)spawn_unit(g, 47.0f, 10.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 32.0f, 12.0f, 11.0f, 8.0f, 2u, 0u);
-    (void)spawn_unit(g, 47.0f, 18.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 32.0f, 12.0f, 11.0f, 8.0f, 2u, 0u);
-    (void)spawn_unit(g, 51.0f, 12.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 30.0f, 12.0f, 11.0f, 8.0f, 2u, 0u);
-    (void)spawn_unit(g, 52.0f, 17.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 30.0f, 13.0f, 11.0f, 8.0f, 2u, 0u);
+    (void)spawn_unit(g, 47.0f, 10.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 32.0f, 12.0f, 11.0f, 8.0f, 2u, MW_ROLE_SCOUT);
+    (void)spawn_unit(g, 47.0f, 18.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 32.0f, 12.0f, 11.0f, 8.0f, 2u, MW_ROLE_RIFLEMAN);
+    (void)spawn_unit(g, 51.0f, 12.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 30.0f, 12.0f, 11.0f, 8.0f, 2u, MW_ROLE_SUPPRESSOR);
+    {
+        uint32_t u = spawn_unit(g, 52.0f, 17.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 30.0f, 13.0f, 11.0f, 8.0f, 2u, MW_ROLE_TROOPER);
+        set_unit_reserve(g, u, 3u);
+    }
 
     /* Encounter 3: Archive Vault Wardens */
-    (void)spawn_unit(g, 45.0f, 38.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 34.0f, 13.0f, 11.0f, 8.0f, 3u, 0u);
-    (void)spawn_unit(g, 49.0f, 41.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 34.0f, 13.0f, 11.5f, 8.0f, 3u, 0u);
-    (void)spawn_unit(g, 43.0f, 45.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 32.0f, 12.0f, 11.0f, 8.0f, 3u, 0u);
-    (void)spawn_unit(g, 50.0f, 47.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 34.0f, 13.0f, 11.5f, 8.0f, 3u, 0u);
+    (void)spawn_unit(g, 45.0f, 38.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 34.0f, 13.0f, 11.0f, 8.0f, 3u, MW_ROLE_RIFLEMAN);
+    (void)spawn_unit(g, 49.0f, 41.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 34.0f, 13.0f, 11.5f, 8.0f, 3u, MW_ROLE_SUPPRESSOR);
+    (void)spawn_unit(g, 43.0f, 45.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 32.0f, 12.0f, 11.0f, 8.0f, 3u, MW_ROLE_SCOUT);
+    {
+        uint32_t u = spawn_unit(g, 50.0f, 47.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 34.0f, 13.0f, 11.5f, 8.0f, 3u, MW_ROLE_TROOPER);
+        set_unit_reserve(g, u, 3u);
+    }
 
     /* Encounter 4: Cargo Yard Gauntlet (with crane deck sniper!) */
-    (void)spawn_unit(g, 70.0f, 14.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 34.0f, 13.0f, 11.5f, 8.0f, 4u, 0u);
-    (void)spawn_unit(g, 73.0f, 19.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 32.0f, 13.0f, 11.5f, 8.0f, 4u, 0u);
-    (void)spawn_unit(g, 74.0f,  9.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 32.0f, 13.0f, 11.5f, 8.0f, 4u, 0u);
-    (void)spawn_unit(g, 78.0f, 14.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 38.0f, 16.0f, 14.5f, 8.0f, 4u, 0u);
+    (void)spawn_unit(g, 70.0f, 14.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 34.0f, 13.0f, 11.5f, 8.0f, 4u, MW_ROLE_TROOPER);
+    (void)spawn_unit(g, 73.0f, 19.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 32.0f, 13.0f, 11.5f, 8.0f, 4u, MW_ROLE_SCOUT);
+    (void)spawn_unit(g, 74.0f,  9.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 32.0f, 13.0f, 11.5f, 8.0f, 4u, MW_ROLE_SUPPRESSOR);
+    {
+        uint32_t u = spawn_unit(g, 78.0f, 14.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 38.0f, 16.0f, 14.5f, 8.0f, 4u, MW_ROLE_RIFLEMAN);
+        set_unit_reserve(g, u, 3u);
+    }
 
     /* Encounter 5: Sky-Dock Pier Finale (Captain Dren BOSS!) */
-    g->dren_id = spawn_unit(g, 73.0f, 43.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 72.0f, 17.0f, 12.5f, 10.0f, 5u, 1u);
-    (void)spawn_unit(g, 71.0f, 38.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 36.0f, 13.0f, 11.5f, 8.0f, 5u, 0u);
-    (void)spawn_unit(g, 71.0f, 48.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 36.0f, 13.0f, 11.5f, 8.0f, 5u, 0u);
-    (void)spawn_unit(g, 75.0f, 41.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 34.0f, 14.0f, 12.0f, 8.0f, 5u, 0u);
+    g->dren_id = spawn_unit(g, 73.0f, 43.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 72.0f, 17.0f, 12.5f, 10.0f, 5u, MW_ROLE_LEADER);
+    (void)spawn_unit(g, 71.0f, 38.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 36.0f, 13.0f, 11.5f, 8.0f, 5u, MW_ROLE_RIFLEMAN);
+    (void)spawn_unit(g, 71.0f, 48.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 36.0f, 13.0f, 11.5f, 8.0f, 5u, MW_ROLE_SUPPRESSOR);
+    {
+        uint32_t u = spawn_unit(g, 75.0f, 41.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 34.0f, 14.0f, 12.0f, 8.0f, 5u, MW_ROLE_SCOUT);
+        set_unit_reserve(g, u, 3u);
+    }
 
     /* Face dormant encounter guards toward incoming player lanes and record base yaw */
     for (uint32_t i = 0u; i < g->world.entity_count && i < MW_MAX_ENTITIES; ++i) {
@@ -461,6 +488,68 @@ static uint32_t count_alive_squad(const MwGame *g) {
         if ((g->world.flags[i] & MK_ENT_ALIVE) && g->world.team[i] == MK_TEAM_SQUAD) ++c;
     }
     return c;
+}
+
+static uint32_t count_pending_reserves(const MwGame *g, int enc_id) {
+    uint32_t n = 0u;
+    for (uint32_t i = 0u; i < g->world.entity_count && i < MW_MAX_ENTITIES; ++i) {
+        if ((g->world.flags[i] & MK_ENT_ALIVE) && g->unit_enc[i] == (uint8_t)enc_id &&
+            g->unit_reserve[i] > 0u && g->world.team[i] != MK_TEAM_ENEMY) ++n;
+    }
+    return n;
+}
+
+static int reinforcement_tile_occupied(const MwGame *g, uint32_t self, int32_t tx, int32_t ty) {
+    for (uint32_t i = 0u; i < g->world.entity_count; ++i) {
+        if (i != self && (g->world.flags[i] & MK_ENT_ALIVE) &&
+            (int32_t)floorf(g->world.px[i]) == tx && (int32_t)floorf(g->world.py[i]) == ty) return 1;
+    }
+    return 0;
+}
+
+static int place_reinforcement(MwGame *g, uint32_t uid) {
+    int32_t sx = (int32_t)floorf(g->world.px[uid]), sy = (int32_t)floorf(g->world.py[uid]);
+    if (!reinforcement_tile_occupied(g, uid, sx, sy)) return 1;
+    for (int32_t radius = 1; radius <= 4; ++radius) {
+        for (int32_t dy = -radius; dy <= radius; ++dy) {
+            for (int32_t dx = -radius; dx <= radius; ++dx) {
+                int32_t tx = sx + dx, ty = sy + dy;
+                if ((dx != radius && dx != -radius && dy != radius && dy != -radius) ||
+                    !(mk_get_tile(&g->world, tx, ty) & MK_TILE_WALKABLE) ||
+                    reinforcement_tile_occupied(g, uid, tx, ty)) continue;
+                g->world.px[uid] = (float)tx + 0.5f;
+                g->world.py[uid] = (float)ty + 0.5f;
+                g->world.pz[uid] = mk_sample_ground_z(&g->world, g->world.px[uid], g->world.py[uid]);
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
+static uint32_t activate_due_reinforcements(MwGame *g, uint32_t round_index) {
+    uint32_t n = 0u;
+    if (g->active_encounter < 0) return 0u;
+    for (uint32_t i = 0u; i < g->world.entity_count && i < MW_MAX_ENTITIES; ++i) {
+        if (!(g->world.flags[i] & MK_ENT_ALIVE) || g->unit_enc[i] != (uint8_t)g->active_encounter ||
+            g->unit_reserve[i] == 0u || g->unit_reserve[i] > round_index) continue;
+        if (!place_reinforcement(g, i)) continue; /* Crowded arrival tile: try again next round. */
+        g->unit_reserve[i] = 0u;
+        g->world.team[i] = MK_TEAM_ENEMY;
+        g->world.flags[i] |= MK_ENT_ACTIVE | MK_ENT_VISIBLE;
+        g->world.cold[i].ap = g->world.cold[i].max_ap;
+        spawn_popup(g, g->world.px[i], g->world.py[i], g->world.pz[i], "REINFORCEMENT", 0xFFFF7048u);
+        ++n;
+    }
+    if (n > 0u) {
+        char msg[160];
+        snprintf(msg, sizeof(msg), "REINFORCEMENTS: %u guard%s joined the fight on round %u!", n, n == 1u ? "" : "s", round_index);
+        set_log(g, msg);
+        g->reinf_spawned = (int)round_index;
+        push_sound(g, MW_SND_BREACH);
+        update_entity_tints(g);
+    }
+    return n;
 }
 
 static void reset_camera_to_oran(MwGame *g) {
@@ -514,6 +603,7 @@ static void reset_world_and_campaign(MwGame *g, uint32_t seed) {
     memset(g->unit_flash, 0, sizeof(g->unit_flash));
     memset(g->unit_enc, 255, sizeof(g->unit_enc));
     memset(g->unit_role, 0, sizeof(g->unit_role));
+    memset(g->unit_reserve, 0, sizeof(g->unit_reserve));
     memset(g->vfx, 0, sizeof(g->vfx));
     memset(g->popups, 0, sizeof(g->popups));
     g->ai_q_head = g->ai_q_tail = 0u;
@@ -634,7 +724,10 @@ void mw_game_show_dossier(MwGame *g) {
               "VAELOR COVENANT — Armed human-freedom rebels trying to shatter AI rule, even if it causes blackouts.\n\n"
               "KESS — Corrupt jailer selling captives to both sides.\n"
               "TAREK — Vaelor rebel rifleman (heavy fire).\n"
-              "MAREN — Concord clinic medic (heals +10 HP).");
+              "MAREN — Concord clinic medic (heals +10 HP).\n\n"
+              "ENEMY ROLES — Scouts flank; Riflemen seek range/high ground; Suppressors pin AP; "
+              "Leaders focus wounded targets. Nameplates show their role. Guards spend AP to move, fire and brace.\n"
+              "DREN — Sky-Dock captain who lost his rescue crew to rebel bombing. Hear his radio in Cargo Yards.");
 }
 
 static void start_encounter(MwGame *g, int enc_id) {
@@ -644,16 +737,20 @@ static void start_encounter(MwGame *g, int enc_id) {
         g->active_encounter = -1;
         return;
     }
-    /* Flip this encounter's dormant guards to hostile MK_TEAM_ENEMY */
-    uint32_t spawned = 0u;
-    for (uint32_t i = 0u; i < g->world.entity_count; ++i) {
-        if (g->unit_enc[i] == (uint8_t)enc_id && (g->world.flags[i] & MK_ENT_ALIVE)) {
+    /* Activate only the initial fireteam. Reserves stay hidden until their round. */
+    uint32_t spawned = 0u, pending = 0u;
+    for (uint32_t i = 0u; i < g->world.entity_count && i < MW_MAX_ENTITIES; ++i) {
+        if (g->unit_enc[i] != (uint8_t)enc_id || !(g->world.flags[i] & MK_ENT_ALIVE)) continue;
+        if (g->unit_reserve[i] > 0u) {
+            g->world.flags[i] &= (uint8_t)~(MK_ENT_ACTIVE | MK_ENT_VISIBLE);
+            ++pending;
+        } else {
             g->world.team[i] = MK_TEAM_ENEMY;
             g->world.flags[i] |= (MK_ENT_ACTIVE | MK_ENT_VISIBLE);
             ++spawned;
         }
     }
-    if (spawned == 0u) {
+    if (spawned + pending == 0u) {
         g->enc_cleared[enc_id] = 1u;
         g->enc_cleared_count++;
         g->phase = MW_PHASE_EXPLORE;
@@ -716,10 +813,21 @@ static void start_encounter(MwGame *g, int enc_id) {
     step_world(g, 0.016f);
     g->save_dirty = 1;
     push_sound(g, MW_SND_BREACH);
-    if (enc_id == 5) {
-        set_log(g, "BOSS: Captain Dren blocks the Sky-Dock! Defeat him to reach the skiff.");
+    if ((g->story.flags & MW_FLAG_DREN_SABOTAGE) && enc_id == 5) {
+        for (uint32_t i = 0u; i < g->world.entity_count; ++i) {
+            if ((g->world.flags[i] & MK_ENT_ALIVE) && g->world.team[i] == MK_TEAM_SQUAD) {
+                g->world.cold[i].ap += 2.0f;
+            }
+        }
+    }
+    if (enc_id == 0) {
+        set_log(g, "BREAKOUT: Kess + 1 guard now; 2 reserves on R3. Move to cover, then fire!");
+    } else if (enc_id == 5) {
+        set_log(g, "DREN: aimed leader, rifleman & suppressor. Their scout arrives on R3.");
     } else {
-        set_log(g, "COMBAT! LB=Attack Mode · X=AMBUSH · B on unit=BRACE · Y=End Turn.");
+        char msg[160];
+        snprintf(msg, sizeof(msg), "CONTACT: %u initial + %u reserve(s). Guards flank and take cover—use BRACE!", spawned, pending);
+        set_log(g, msg);
     }
 }
 
@@ -868,6 +976,26 @@ static void apply_scene_consequences(MwGame *g, MwSceneId sid) {
             return;
         }
         g->phase = MW_PHASE_EXPLORE;
+    } else if (sid == MW_SCENE_DREN) {
+        if ((f & MW_FLAG_DREN_MERCY) && g->dren_id != UINT32_MAX) {
+            heal_squad(g, 18.0f);
+            g->world.cold[g->dren_id].max_hp += 12.0f;
+            g->world.hp[g->dren_id] += 12.0f;
+        } else if (f & MW_FLAG_DREN_EXPOSE) {
+            if (g->dren_id != UINT32_MAX) {
+                g->world.hp[g->dren_id] = fmaxf(20.0f, g->world.hp[g->dren_id] - 18.0f);
+            }
+            for (uint32_t i = 0u; i < g->world.entity_count; ++i) {
+                if (g->unit_enc[i] == 5u && i != g->dren_id && (g->world.flags[i] & MK_ENT_ALIVE)) {
+                    g->world.cold[i].damage += 2.0f;
+                }
+            }
+        } else if (f & MW_FLAG_DREN_SABOTAGE) {
+            for (uint32_t i = 0u; i < g->world.entity_count && i < MW_MAX_ENTITIES; ++i) {
+                if (g->unit_enc[i] == 5u && g->unit_reserve[i] > 0u) g->unit_reserve[i] = 2u;
+            }
+        }
+        set_log(g, "Dren's radio call is over. The Sky-Dock launch lock is now exposed.");
     } else if (sid == MW_SCENE_FINALE) {
         g->outcome = MW_OUTCOME_EXTRACTED;
         g->phase = MW_PHASE_ENDED;
@@ -897,7 +1025,8 @@ static int guard_vision_spec(const MwGame *g, uint32_t uid, float *out_range, fl
     if (!(g->world.flags[uid] & MK_ENT_ALIVE)) return 0;
     if (g->world.team[uid] != MK_TEAM_NEUTRAL) return 0;
     enc = g->unit_enc[uid];
-    if (enc >= MW_ENC_COUNT || g->enc_cleared[enc]) return 0;
+    if (enc >= MW_ENC_COUNT || g->enc_cleared[enc] || g->unit_reserve[uid] > 0u) return 0;
+    if (enc == 5u && !(g->story.scenes_done_mask & (1u << MW_SCENE_DREN))) return 0;
     if (uid == g->kess_id) {
         *out_range = 7.2f; *out_half_fov = 0.56f; return 1;
     }
@@ -1311,6 +1440,12 @@ static int trigger_interact(MwGame *g, uint32_t idx) {
             return 1;
         }
         case MW_INT_SCENE:
+            if (it->param == MW_SCENE_DREN && !(g->story.scenes_done_mask & (1u << MW_SCENE_SHARD))) {
+                show_info(g, "ENCRYPTED RADIO · CARGO YARDS", "Solis Is Jamming Dren's Channel",
+                          "Decide the Archon Shard's fate in the Archive Vault first. Its routing codes will unscramble "
+                          "Captain Dren's private channel and reveal why he refuses to abandon the pier.");
+                return 1;
+            }
             if (it->param == MW_SCENE_BREACH && !(g->story.scenes_done_mask & (1u << MW_SCENE_KESS))) {
                 show_info(g, "SECURITY LOCK · NORTH BREACH", "Kess Holds the Override",
                           "Warden Kess's patrol locks the North Breach alarm relay. Cross the Salt Cistern and confront "
@@ -1321,6 +1456,12 @@ static int trigger_interact(MwGame *g, uint32_t idx) {
             start_cine_scene(g, (MwSceneId)it->param, find_speaker_for_scene(g, (MwSceneId)it->param), it->wx, it->wy);
             return 1;
         case MW_INT_ENCOUNTER:
+            if (it->param == 5u && !(g->story.scenes_done_mask & (1u << MW_SCENE_DREN))) {
+                show_info(g, "SKY-DOCK LOCK", "Answer Dren's Radio First",
+                          "Dren's private channel is coming through the Cargo Yards relay. Follow the objective to "
+                          "the DREN RADIO marker and hear his terms before assaulting the pier.");
+                return 1;
+            }
             it->used = 1u;
             start_cine_combat(g, (int)it->param, UINT32_MAX, it->wx, it->wy);
             return 1;
@@ -1490,6 +1631,8 @@ void mw_game_get_objective(const MwGame *g, float *out_wx, float *out_wy, char *
         tx = 17.5f; ty = 10.5f; txt = "Clear the Salt Cistern Breakout";
     } else if (!(g->story.scenes_done_mask & (1u << MW_SCENE_SHARD))) {
         tx = 55.5f; ty = 43.5f; txt = "Reach Archon Solis's Shard in the Archive Vault";
+    } else if (!(g->story.scenes_done_mask & (1u << MW_SCENE_DREN))) {
+        tx = 76.5f; ty = 24.5f; txt = "Answer Captain Dren on the Cargo Yards radio";
     } else if (!g->enc_cleared[5]) {
         tx = 70.0f; ty = 43.0f; txt = "Defeat Captain Dren on the Sky-Dock Pier";
     }
@@ -1738,6 +1881,18 @@ static void update_explore(MwGame *g, float dt) {
                 push_sound(g, MW_SND_UI_TICK);
             }
         }
+        /* The finale cannot be skipped before Dren's motivation and terms are known. */
+        if (it->kind == MW_INT_ENCOUNTER && it->param == 5u &&
+            !(g->story.scenes_done_mask & (1u << MW_SCENE_DREN))) {
+            if (d <= it->radius && !g->interact_barked[i]) {
+                g->interact_barked[i] = 1u;
+                show_info(g, "SKY-DOCK LOCK", "Answer Dren's Radio First",
+                          "Follow the objective back to the Cargo Yards DREN RADIO marker. Dren will explain his "
+                          "terms and you can choose how to weaken—or provision—the final battle.");
+                return;
+            }
+            continue;
+        }
         /* Hostile auto-trigger rings feed tension meter instead of hard-cutting */
         if (it->auto_trigger && !it->used &&
             (it->kind == MW_INT_SCENE || it->kind == MW_INT_ENCOUNTER) && d <= it->radius) {
@@ -1786,7 +1941,7 @@ static void update_explore(MwGame *g, float dt) {
     }
 }
 
-/* ---- Tactical combat helpers (all v0.5 mechanics + Nila EMP) ---- */
+/* ---- Tactical combat helpers (cover, squad abilities, role AI & staged reserves) ---- */
 const char *mw_game_atk_mode_label(MwAttackMode m) {
     switch (m) {
         case MW_ATK_AIMED:    return "AIMED";
@@ -1855,7 +2010,8 @@ static void check_end_conditions(MwGame *g) {
         set_log(g, "CAPTURED — Press Play Again or load your last save.");
         return;
     }
-    if (count_alive_enemies(g) == 0u && g->active_encounter >= 0 && g->active_encounter < (int)MW_ENC_COUNT) {
+    if (count_alive_enemies(g) == 0u && g->active_encounter >= 0 && g->active_encounter < (int)MW_ENC_COUNT &&
+        count_pending_reserves(g, g->active_encounter) == 0u) {
         int enc = g->active_encounter;
         g->enc_cleared[enc] = 1u;
         g->enc_cleared_count++;
@@ -2085,57 +2241,162 @@ int mw_game_is_animating(const MwGame *g) {
     return (g->ai_turn_running || g->ai_q_head != g->ai_q_tail) ? 1 : 0;
 }
 
-static void ai_push(MwGame *g, uint8_t op, uint32_t unit, uint32_t tgt, int32_t tx, int32_t ty, float delay) {
+static const char *ai_role_name(uint8_t role) {
+    switch (role) {
+        case MW_ROLE_LEADER:     return "LEADER";
+        case MW_ROLE_RIFLEMAN:   return "RIFLEMAN";
+        case MW_ROLE_SCOUT:      return "SCOUT";
+        case MW_ROLE_SUPPRESSOR: return "SUPPRESSOR";
+        default:                 return "GUARD";
+    }
+}
+
+static void ai_push(MwGame *g, uint8_t op, uint32_t unit, uint32_t tgt,
+                    int32_t tx, int32_t ty, float delay, uint8_t attack_mode) {
     uint32_t next = (g->ai_q_head + 1u) % MW_MAX_AI_Q;
+    MwAiStep *st;
     if (next == g->ai_q_tail) return;
-    g->ai_q[g->ai_q_head].op = op;
-    g->ai_q[g->ai_q_head].unit_id = unit;
-    g->ai_q[g->ai_q_head].target_id = tgt;
-    g->ai_q[g->ai_q_head].tx = tx;
-    g->ai_q[g->ai_q_head].ty = ty;
-    g->ai_q[g->ai_q_head].delay = delay;
+    st = &g->ai_q[g->ai_q_head];
+    memset(st, 0, sizeof(*st));
+    st->op = op;
+    st->attack_mode = attack_mode;
+    st->unit_id = unit;
+    st->target_id = tgt;
+    st->tx = tx;
+    st->ty = ty;
+    st->delay = delay;
     g->ai_q_head = next;
+    g->ai_acts_count++;
+}
+
+static uint32_t ai_select_target(MwGame *g, uint32_t unit) {
+    uint32_t best = UINT32_MAX;
+    float best_score = 99999.0f;
+    for (uint32_t s = 0u; s < g->world.entity_count; ++s) {
+        float dx, dy, d, score;
+        if (!(g->world.flags[s] & MK_ENT_ALIVE) || g->world.team[s] != MK_TEAM_SQUAD) continue;
+        dx = g->world.px[s] - g->world.px[unit];
+        dy = g->world.py[s] - g->world.py[unit];
+        d = sqrtf(dx * dx + dy * dy);
+        if (s == g->oran_id && g->disguised_turns > 0u && d > 4.5f) {
+            g->ai_fooled_count++;
+            continue;
+        }
+        score = d;
+        if (g->unit_role[unit] == MW_ROLE_LEADER && g->world.cold[s].max_hp > 0.0f) {
+            score += 9.0f * (g->world.hp[s] / g->world.cold[s].max_hp); /* Finish wounded targets. */
+        } else if (g->unit_role[unit] == MW_ROLE_SUPPRESSOR) {
+            score -= fminf(g->world.cold[s].ap, 10.0f) * 0.35f; /* Pin the most dangerous action economy. */
+        }
+        if (score < best_score) { best_score = score; best = s; }
+    }
+    return best;
+}
+
+static int ai_tile_occupied(const MwGame *g, uint32_t self, int32_t tx, int32_t ty) {
+    for (uint32_t i = 0u; i < g->world.entity_count; ++i) {
+        if (i != self && (g->world.flags[i] & MK_ENT_ALIVE) &&
+            (int32_t)floorf(g->world.px[i]) == tx && (int32_t)floorf(g->world.py[i]) == ty) return 1;
+    }
+    return 0;
+}
+
+static float ai_score_position(MwGame *g, uint32_t unit, uint32_t target, int32_t tx, int32_t ty,
+                               float path_cost, MwAttackMode mode, MwShotInfo *out_shot) {
+    float ox = g->world.px[unit], oy = g->world.py[unit], oz = g->world.pz[unit];
+    float dx = g->world.px[target] - ((float)tx + 0.5f);
+    float dy = g->world.py[target] - ((float)ty + 0.5f);
+    float d = sqrtf(dx * dx + dy * dy);
+    float preferred = 6.5f, score;
+    int cover = eval_tile_cover_tier(&g->world, tx, ty);
+    MwShotInfo si;
+    memset(&si, 0, sizeof(si));
+    if (g->unit_role[unit] == MW_ROLE_RIFLEMAN) preferred = 9.0f;
+    else if (g->unit_role[unit] == MW_ROLE_SUPPRESSOR) preferred = 7.0f;
+    else if (g->unit_role[unit] == MW_ROLE_SCOUT) preferred = 4.5f;
+
+    /* Shot rules are evaluated at the candidate tile, then the real unit is restored. */
+    g->world.px[unit] = (float)tx + 0.5f;
+    g->world.py[unit] = (float)ty + 0.5f;
+    g->world.pz[unit] = mk_sample_ground_z(&g->world, g->world.px[unit], g->world.py[unit]);
+    (void)mw_game_calc_shot(g, unit, target, mode, &si);
+    g->world.px[unit] = ox; g->world.py[unit] = oy; g->world.pz[unit] = oz;
+    if (out_shot) *out_shot = si;
+
+    score = -0.30f * path_cost - fabsf(d - preferred) * 1.15f + (float)cover * 10.0f;
+    if (si.has_los && si.in_range) {
+        score += 48.0f + si.hit_chance * 32.0f + fminf(si.dmg, 30.0f) * 0.35f;
+        score += (float)si.high_ground * 5.0f + (float)si.flanked * 8.0f;
+        if (g->unit_role[unit] == MW_ROLE_SCOUT && si.flanked) score += 14.0f;
+        if (g->unit_role[unit] == MW_ROLE_RIFLEMAN && si.high_ground) score += 9.0f;
+        if (g->unit_role[unit] == MW_ROLE_SUPPRESSOR && (g->unit_stance[target] & MW_ST_SUPPRESS)) score -= 18.0f;
+    } else {
+        score -= 28.0f + d * 1.8f;
+        if (si.has_los) score += 8.0f;
+    }
+    return score;
 }
 
 static void queue_enemy_turns(MwGame *g) {
     g->ai_q_head = g->ai_q_tail = 0u;
-    for (uint32_t i = 0u; i < g->world.entity_count; ++i) {
-        uint32_t best_sq = UINT32_MAX;
-        float best_d = 9999.0f;
-        int32_t path[128];
-        float cost = 0.0f;
-        uint32_t steps;
+    for (uint32_t i = 0u; i < g->world.entity_count && i < MW_MAX_ENTITIES; ++i) {
+        uint32_t target, best_steps = 0u;
+        int32_t sx, sy, best_x, best_y, best_path[64];
+        float ap, move_budget, best_cost = 0.0f, best_score = -99999.0f;
+        MwAttackMode mode;
+        MwShotInfo best_shot;
+        int best_cover, will_fire = 0;
         if (!(g->world.flags[i] & MK_ENT_ALIVE) || g->world.team[i] != MK_TEAM_ENEMY) continue;
-        /* Respect Oran's disguise beyond close range */
-        for (uint32_t s = 0u; s < g->world.entity_count; ++s) {
-            float dx, dy, d;
-            if (!(g->world.flags[s] & MK_ENT_ALIVE) || g->world.team[s] != MK_TEAM_SQUAD) continue;
-            dx = g->world.px[s] - g->world.px[i];
-            dy = g->world.py[s] - g->world.py[i];
-            d = sqrtf(dx * dx + dy * dy);
-            if (s == g->oran_id && g->disguised_turns > 0u && d > 4.5f) {
-                g->ai_fooled_count++;
-                continue;
-            }
-            if (d < best_d) { best_d = d; best_sq = s; }
-        }
-        if (best_sq == UINT32_MAX) continue;
+        target = ai_select_target(g, i);
+        if (target == UINT32_MAX) continue;
         if (g->unit_stance[i] & MW_ST_SUPPRESS) {
             g->world.cold[i].ap = fmaxf(0.0f, g->world.cold[i].ap - 3.0f);
         }
-        /* Step up to 2 tiles closer if out of LoS or long range */
-        {
-            MwShotInfo si;
-            if (!mw_game_calc_shot(g, i, best_sq, MW_ATK_SNAP, &si) || !si.has_los || !si.in_range) {
-                steps = mk_find_path(&g->world, (int32_t)g->world.px[i], (int32_t)g->world.py[i],
-                                     (int32_t)g->world.px[best_sq], (int32_t)g->world.py[best_sq], path, 64u, &cost);
-                for (uint32_t k = 0u; k < steps && k < 2u; ++k) {
-                    ai_push(g, MW_AI_MOVE_TILE, i, best_sq, path[k * 2u], path[k * 2u + 1u], 0.16f);
+        g->unit_stance[i] &= (uint8_t)~MW_ST_BRACE; /* Last round's brace covered the player turn. */
+        ap = g->world.cold[i].ap;
+        mode = MW_ATK_SNAP;
+        if (g->unit_role[i] == MW_ROLE_SUPPRESSOR && ap >= 4.0f &&
+            !(g->unit_stance[target] & MW_ST_SUPPRESS)) mode = MW_ATK_SUPPRESS;
+        else if ((g->unit_role[i] == MW_ROLE_RIFLEMAN || g->unit_role[i] == MW_ROLE_LEADER) && ap >= 5.0f) {
+            mode = MW_ATK_AIMED;
+        }
+        move_budget = fmaxf(0.0f, ap - (mode == MW_ATK_AIMED ? 5.0f : (mode == MW_ATK_SUPPRESS ? 4.0f : 3.0f)));
+        sx = (int32_t)floorf(g->world.px[i]); sy = (int32_t)floorf(g->world.py[i]);
+        best_x = sx; best_y = sy;
+        memset(&best_shot, 0, sizeof(best_shot));
+
+        /* Deterministic local utility search: every role can reposition even with a clear shot. */
+        for (int32_t dy = -2; dy <= 2; ++dy) {
+            for (int32_t dx = -2; dx <= 2; ++dx) {
+                int32_t tx = sx + dx, ty = sy + dy;
+                int32_t path[64];
+                uint32_t steps = 0u;
+                float cost = 0.0f, score;
+                MwShotInfo si;
+                if (!(mk_get_tile(&g->world, tx, ty) & MK_TILE_WALKABLE) || ai_tile_occupied(g, i, tx, ty)) continue;
+                if (tx != sx || ty != sy) {
+                    steps = mk_find_path(&g->world, sx, sy, tx, ty, path, 32u, &cost);
+                    if (steps == 0u || cost > move_budget + 0.001f) continue;
+                }
+                score = ai_score_position(g, i, target, tx, ty, cost, mode, &si);
+                if (score > best_score) {
+                    best_score = score; best_x = tx; best_y = ty; best_steps = steps; best_cost = cost; best_shot = si;
+                    if (steps > 0u) memcpy(best_path, path, (size_t)steps * 2u * sizeof(int32_t));
                 }
             }
         }
-        ai_push(g, MW_AI_FIRE, i, best_sq, 0, 0, 0.28f);
-        ai_push(g, MW_AI_END_ENEMY, i, 0u, 0, 0, 0.12f);
+        for (uint32_t k = 0u; k < best_steps; ++k) {
+            ai_push(g, MW_AI_MOVE_TILE, i, target, best_path[k * 2u], best_path[k * 2u + 1u], 0.14f, mode);
+        }
+        if (best_shot.has_los && best_shot.in_range && ap >= best_cost + best_shot.ap_cost) {
+            will_fire = 1;
+            ai_push(g, MW_AI_FIRE, i, target, 0, 0, 0.25f, (uint8_t)mode);
+        }
+        best_cover = eval_tile_cover_tier(&g->world, best_x, best_y);
+        if (best_cover > 0 && ap >= best_cost + (will_fire ? best_shot.ap_cost : 0.0f) + MW_BRACE_AP_COST) {
+            ai_push(g, MW_AI_BRACE, i, target, 0, 0, 0.12f, (uint8_t)mode);
+        }
+        ai_push(g, MW_AI_END_ENEMY, i, target, 0, 0, 0.10f, (uint8_t)mode);
     }
     g->ai_turn_running = (g->ai_q_head != g->ai_q_tail) ? 1 : 0;
     g->ai_timer = 0.08f;
@@ -2164,7 +2425,10 @@ static void finish_enemy_round(MwGame *g) {
     if (g->phase != MW_PHASE_COMBAT) return;
     if (g->disguised_turns > 0u) g->disguised_turns--;
     for (uint32_t i = 0u; i < g->world.entity_count; ++i) {
-        if (g->world.team[i] == MK_TEAM_ENEMY) g->unit_stance[i] &= (uint8_t)~MW_ST_SUPPRESS;
+        if (g->world.team[i] == MK_TEAM_ENEMY) {
+            g->unit_stance[i] &= (uint8_t)~MW_ST_SUPPRESS;
+            g->world.cold[i].ap = g->world.cold[i].max_ap;
+        }
         if (g->world.team[i] == MK_TEAM_SQUAD) {
             g->unit_stance[i] &= (uint8_t)~(MW_ST_BRACE | MW_ST_SUPPRESS);
             g->world.cold[i].ap = g->world.cold[i].max_ap;
@@ -2200,6 +2464,7 @@ static void finish_enemy_round(MwGame *g) {
     }
     g->world.tactical.round_index++;
     g->world.tactical.turn_cursor = 0u;
+    (void)activate_due_reinforcements(g, g->world.tactical.round_index);
     g->save_dirty = 1;
     check_end_conditions(g);
     act = mk_tactical_active_unit(&g->world);
@@ -2225,31 +2490,44 @@ static void tick_ai_queue(MwGame *g, float dt) {
 
     if (st.unit_id >= g->world.entity_count || !(g->world.flags[st.unit_id] & MK_ENT_ALIVE)) return;
     if (st.op == MW_AI_MOVE_TILE) {
-        if ((mk_get_tile(&g->world, st.tx, st.ty) & MK_TILE_WALKABLE)) {
-            int occ = 0;
-            for (uint32_t k = 0u; k < g->world.entity_count; ++k) {
-                if (k != st.unit_id && (g->world.flags[k] & MK_ENT_ALIVE) &&
-                    (int32_t)g->world.px[k] == st.tx && (int32_t)g->world.py[k] == st.ty) {
-                    occ = 1; break;
-                }
-            }
-            if (!occ) {
-                float ox = g->world.px[st.unit_id], oy = g->world.py[st.unit_id];
-                g->world.px[st.unit_id] = (float)st.tx + 0.5f;
-                g->world.py[st.unit_id] = (float)st.ty + 0.5f;
-                g->world.pz[st.unit_id] = mk_sample_ground_z(&g->world, (float)st.tx + 0.5f, (float)st.ty + 0.5f);
-                g->world.yaw[st.unit_id] = atan2f(g->world.py[st.unit_id] - oy, g->world.px[st.unit_id] - ox);
-                push_sound(g, MW_SND_MOVE);
-                check_player_ambushes(g, st.unit_id);
-            }
+        uint8_t tile = mk_get_tile(&g->world, st.tx, st.ty);
+        int32_t ox_tile = (int32_t)floorf(g->world.px[st.unit_id]);
+        int32_t oy_tile = (int32_t)floorf(g->world.py[st.unit_id]);
+        float step_cost = (ox_tile != st.tx && oy_tile != st.ty) ? 1.41421356f : 1.0f;
+        if (tile & MK_TILE_DIFFICULT) step_cost *= 2.0f;
+        if ((tile & MK_TILE_WALKABLE) &&
+            ox_tile >= st.tx - 1 && ox_tile <= st.tx + 1 && oy_tile >= st.ty - 1 && oy_tile <= st.ty + 1 &&
+            (ox_tile != st.tx || oy_tile != st.ty) && !ai_tile_occupied(g, st.unit_id, st.tx, st.ty) &&
+            g->world.cold[st.unit_id].ap + 0.001f >= step_cost) {
+            float ox = g->world.px[st.unit_id], oy = g->world.py[st.unit_id];
+            g->world.cold[st.unit_id].ap = fmaxf(0.0f, g->world.cold[st.unit_id].ap - step_cost);
+            g->world.px[st.unit_id] = (float)st.tx + 0.5f;
+            g->world.py[st.unit_id] = (float)st.ty + 0.5f;
+            g->world.pz[st.unit_id] = mk_sample_ground_z(&g->world, (float)st.tx + 0.5f, (float)st.ty + 0.5f);
+            g->world.yaw[st.unit_id] = atan2f(g->world.py[st.unit_id] - oy, g->world.px[st.unit_id] - ox);
+            push_sound(g, MW_SND_MOVE);
+            check_player_ambushes(g, st.unit_id);
         }
     } else if (st.op == MW_AI_FIRE) {
-        char buf[128];
-        if (st.target_id < g->world.entity_count && (g->world.flags[st.target_id] & MK_ENT_ALIVE)) {
-            if (execute_shot(g, st.unit_id, st.target_id, MW_ATK_SNAP, 0, buf, sizeof(buf))) {
-                set_log(g, buf);
+        char buf[128], tagged[160];
+        MwAttackMode mode = (MwAttackMode)st.attack_mode;
+        MwShotInfo si;
+        if (st.target_id < g->world.entity_count && (g->world.flags[st.target_id] & MK_ENT_ALIVE) &&
+            mw_game_calc_shot(g, st.unit_id, st.target_id, mode, &si) && si.has_los && si.in_range &&
+            g->world.cold[st.unit_id].ap + 0.001f >= si.ap_cost) {
+            g->world.cold[st.unit_id].ap = fmaxf(0.0f, g->world.cold[st.unit_id].ap - si.ap_cost);
+            if (execute_shot(g, st.unit_id, st.target_id, mode, 0, buf, sizeof(buf))) {
+                snprintf(tagged, sizeof(tagged), "%s · %s", ai_role_name(g->unit_role[st.unit_id]), buf);
+                set_log(g, tagged);
                 check_end_conditions(g);
             }
+        }
+    } else if (st.op == MW_AI_BRACE) {
+        if (g->world.cold[st.unit_id].ap >= MW_BRACE_AP_COST && !(g->unit_stance[st.unit_id] & MW_ST_BRACE)) {
+            g->world.cold[st.unit_id].ap -= MW_BRACE_AP_COST;
+            g->unit_stance[st.unit_id] |= MW_ST_BRACE;
+            spawn_popup(g, g->world.px[st.unit_id], g->world.py[st.unit_id], g->world.pz[st.unit_id],
+                        "GUARD BRACED", 0xFF70D8FFu);
         }
     }
 }
@@ -2492,10 +2770,10 @@ void mw_game_recenter_cam(MwGame *g) {
     push_sound(g, MW_SND_UI_TICK);
 }
 
-/* ---- Versioned Save / Load (MWSV v2 + FNV-1a checksum) ---- */
+/* ---- Versioned Save / Load (MWSV v3 + FNV-1a checksum) ---- */
 typedef struct MwSaveEnt {
     float px, py, pz, yaw, hp, max_hp, dmg, range, max_ap, ap;
-    uint8_t team, flags, enc, role, stance, pad;
+    uint8_t team, flags, enc, role, stance, reserve;
     uint16_t mesh;
 } MwSaveEnt;
 
@@ -2568,7 +2846,7 @@ int mw_game_save_file(const MwGame *g, const char *path) {
         e->dmg = g->world.cold[i].damage; e->range = g->world.cold[i].weapon_range;
         e->max_ap = g->world.cold[i].max_ap; e->ap = g->world.cold[i].ap;
         e->team = g->world.team[i]; e->flags = g->world.flags[i];
-        e->enc = g->unit_enc[i]; e->role = g->unit_role[i];
+        e->enc = g->unit_enc[i]; e->role = g->unit_role[i]; e->reserve = g->unit_reserve[i];
         e->stance = g->unit_stance[i]; e->mesh = g->world.mesh_id[i];
     }
     snprintf(b.event_log, sizeof(b.event_log), "%s", g->event_log);
@@ -2662,6 +2940,7 @@ int mw_game_load_file(MwGame *g, const char *path) {
             g->world.cold[id].ap = e->ap;
             g->unit_enc[id] = e->enc;
             g->unit_role[id] = e->role;
+            g->unit_reserve[id] = e->reserve;
             g->unit_stance[id] = e->stance;
             if (e->role == 2u && e->team == MK_TEAM_NEUTRAL) {
                 if (fabsf(e->px - 3.5f) < 1.0f && fabsf(e->py - 10.5f) < 1.0f) g->cellmate_id = id;
@@ -2819,7 +3098,7 @@ uint32_t mw_game_build_labels(const MwGame *g, MwLabel *out, uint32_t max_out) {
         int role_mode = (g->phase == MW_PHASE_EXPLORE || g->phase == MW_PHASE_CINE || g->phase == MW_PHASE_STORY);
         int breach_story = (g->phase == MW_PHASE_STORY && g->story.active_scene == MW_SCENE_BREACH);
         const char *al_pfx = "";
-        if (!(g->world.flags[i] & MK_ENT_ALIVE)) continue;
+        if (!(g->world.flags[i] & MK_ENT_ALIVE) || g->unit_reserve[i] > 0u) continue;
         dx = g->world.px[i] - ox; dy = g->world.py[i] - oy;
         dist = sqrtf(dx * dx + dy * dy);
         if (g->phase == MW_PHASE_EXPLORE && dist > 15.0f && g->world.team[i] != MK_TEAM_SQUAD) continue;
@@ -2854,7 +3133,7 @@ uint32_t mw_game_build_labels(const MwGame *g, MwLabel *out, uint32_t max_out) {
         else if (i == g->nila_npc_id && g->nila_id != g->nila_npc_id) { l->kind = MW_LBL_NILA; snprintf(l->text, sizeof(l->text), "NILA · CAPTIVE"); }
         else if (i == g->shard_id)    { l->kind = MW_LBL_EXTRACT; snprintf(l->text, sizeof(l->text), "SOLIS · AI CORE"); }
         else if (i == g->dren_id)     { l->kind = MW_LBL_BOSS; snprintf(l->text, sizeof(l->text), "%s%s", al_pfx, role_mode ? "DREN · CAPTAIN" : "CAPT. DREN"); }
-        else                          { l->kind = MW_LBL_ENEMY; snprintf(l->text, sizeof(l->text), "%sGUARD", al_pfx); }
+        else                          { l->kind = MW_LBL_ENEMY; snprintf(l->text, sizeof(l->text), "%s%s", al_pfx, ai_role_name(g->unit_role[i])); }
     }
 
     /* Nearby interactable labels in exploration mode */
@@ -3022,7 +3301,7 @@ uint32_t mw_game_build_minimap(const MwGame *g, MwMinimapDot *out, uint32_t max_
     }
     /* Enemies */
     for (uint32_t i = 0u; i < g->world.entity_count && cnt < max_out; ++i) {
-        if (!(g->world.flags[i] & MK_ENT_ALIVE)) continue;
+        if (!(g->world.flags[i] & MK_ENT_ALIVE) || g->unit_reserve[i] > 0u) continue;
         if (g->world.team[i] == MK_TEAM_ENEMY || (g->world.team[i] == MK_TEAM_NEUTRAL && g->unit_enc[i] < MW_ENC_COUNT)) {
             uint32_t c = (g->world.team[i] == MK_TEAM_ENEMY) ? 0xFFFF5050u : 0xFFA86868u;
             out[cnt++] = (MwMinimapDot){ g->world.px[i] / (float)MW_MAP_W, g->world.py[i] / (float)MW_MAP_H, c, 2u };

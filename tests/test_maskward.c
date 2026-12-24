@@ -20,10 +20,13 @@ static void assert_path(MwGame *g, int32_t x0, int32_t y0, int32_t x1, int32_t y
 }
 
 static void clear_active_enc(MwGame *g) {
-    for (uint32_t i = 0u; i < g->world.entity_count; ++i) {
-        if ((g->world.flags[i] & MK_ENT_ALIVE) && g->world.team[i] == MK_TEAM_ENEMY) {
+    int enc = g->active_encounter;
+    for (uint32_t i = 0u; i < g->world.entity_count && i < MW_MAX_ENTITIES; ++i) {
+        if ((g->world.flags[i] & MK_ENT_ALIVE) &&
+            (g->world.team[i] == MK_TEAM_ENEMY || (enc >= 0 && g->unit_enc[i] == (uint8_t)enc))) {
             g->world.hp[i] = 0.0f;
             g->world.flags[i] &= (uint8_t)~(MK_ENT_ALIVE | MK_ENT_ACTIVE);
+            g->unit_reserve[i] = 0u;
         }
     }
     assert(mw_game_end_turn(g) || g->phase == MW_PHASE_EXPLORE);
@@ -207,7 +210,7 @@ static void test_free_stick_movement_and_interacts(void) {
     assert(g.voss_tier == 1u && g.dmg_bonus == 5u && g.salvage == 0u);
     mw_game_close_info(&g);
 
-    /* Save in EXPLORE mode & reload into fresh instance (MWSV v2 intact!) */
+    /* Save in EXPLORE mode & reload into fresh instance (MWSV v3 intact!) */
     const char *sp = "build/maskward_v08_save.bin";
     assert(mw_game_save_file(&g, sp));
     assert(mw_game_has_save_file(sp));
@@ -377,6 +380,38 @@ static void test_story_tension_neutral_A_walkout_and_endings(void) {
     mw_game_skip_cine(&g);
     assert(g.maren_id == UINT32_MAX && g.phase == MW_PHASE_EXPLORE);
 
+    /* Cargo Yards radio introduces Dren's motive and changes the finale before it can start. */
+    g.world.px[g.oran_id] = 76.5f; g.world.py[g.oran_id] = 24.5f;
+    mw_game_tick(&g, 0.02f);
+    assert(mw_game_interact(&g));
+    assert(g.phase == MW_PHASE_CINE);
+    mw_game_skip_cine(&g);
+    assert(g.phase == MW_PHASE_STORY && g.story.active_scene == MW_SCENE_DREN);
+    assert(strstr(mw_story_current(&g.story)->prose, "dockworkers") != NULL);
+    assert(mw_game_advance_story(&g));
+    assert(strstr(mw_story_current(&g.story)->prose, "rescue teams") != NULL);
+    assert(mw_game_advance_story(&g));
+    {
+        float old_hp = g.world.hp[g.dren_id];
+        float old_guard_dmg = 0.0f;
+        for (uint32_t i = 0u; i < g.world.entity_count; ++i) {
+            if (g.unit_enc[i] == 5u && i != g.dren_id && (g.world.flags[i] & MK_ENT_ALIVE)) {
+                old_guard_dmg = g.world.cold[i].damage;
+                break;
+            }
+        }
+        assert(mw_game_choose_dialogue(&g, 1)); /* Broadcast his loss. */
+        assert(mw_game_advance_story(&g));
+        assert(g.phase == MW_PHASE_EXPLORE && (g.story.flags & MW_FLAG_DREN_EXPOSE));
+        assert(g.world.hp[g.dren_id] == old_hp - 18.0f);
+        for (uint32_t i = 0u; i < g.world.entity_count; ++i) {
+            if (g.unit_enc[i] == 5u && i != g.dren_id && (g.world.flags[i] & MK_ENT_ALIVE)) {
+                assert(g.world.cold[i].damage == old_guard_dmg + 2.0f);
+                break;
+            }
+        }
+    }
+
     /* Hostile Sky-Dock trigger -> alert fill -> MW_CINE_COMBAT -> Captain Dren -> Skiff Finale */
     g.world.px[g.oran_id] = 68.5f; g.world.py[g.oran_id] = 43.5f;
     for (int i = 0; i < 25 && g.phase == MW_PHASE_EXPLORE; ++i) mw_game_tick(&g, 0.04f);
@@ -415,12 +450,144 @@ static void test_stewardship_secret_ending(void) {
     assert(strstr(mw_story_ending_title(s.flags), "STEWARDSHIP") != NULL);
 }
 
+static void begin_cistern_fight(MwGame *g) {
+    skip_to_explore(g);
+    g->story.scenes_done_mask |= 1u << MW_SCENE_KESS;
+    g->world.px[g->oran_id] = 12.5f; g->world.py[g->oran_id] = 21.0f;
+    mw_game_tick(g, 0.02f);
+    assert(mw_game_interact(g));
+    assert(g->phase == MW_PHASE_CINE);
+    mw_game_skip_cine(g);
+    assert(g->phase == MW_PHASE_STORY && g->story.active_scene == MW_SCENE_BREACH);
+    assert(mw_game_advance_story(g));
+    assert(mw_game_advance_story(g));
+    assert(mw_game_advance_story(g));
+    assert(mw_game_choose_dialogue(g, 1)); /* Maren */
+    assert(mw_game_advance_story(g));
+    assert(g->phase == MW_PHASE_COMBAT && g->active_encounter == 0);
+}
+
+static void test_staged_opening_and_role_ai(void) {
+    MwGame g;
+    uint32_t uid = UINT32_MAX, initial = 0u, reserves = 0u;
+    int saw_move = 0, saw_suppress = 0, saw_ap_spent = 0;
+    float old_x, old_y;
+    assert(mw_game_init(&g, 16.0f / 9.0f, 404u));
+    begin_cistern_fight(&g);
+
+    for (uint32_t i = 0u; i < g.world.entity_count && i < MW_MAX_ENTITIES; ++i) {
+        if (g.unit_enc[i] != 0u || !(g.world.flags[i] & MK_ENT_ALIVE)) continue;
+        if (g.world.team[i] == MK_TEAM_ENEMY) {
+            ++initial;
+            if (i != g.kess_id) uid = i;
+        } else if (g.unit_reserve[i] == 3u) {
+            ++reserves;
+            assert(!(g.world.flags[i] & MK_ENT_ACTIVE));
+        }
+    }
+    assert(initial == 2u && reserves == 2u && uid != UINT32_MAX);
+    assert(g.unit_role[g.kess_id] == MW_ROLE_LEADER);
+    assert(g.unit_role[uid] == MW_ROLE_TROOPER);
+
+    /* MWSV v3 preserves hidden reserves and their activation round. */
+    {
+        const char *sp = "build/maskward_v09_combat_save.bin";
+        MwGame loaded;
+        assert(mw_game_save_file(&g, sp));
+        assert(mw_game_init(&loaded, 16.0f / 9.0f, 999u));
+        assert(mw_game_load_file(&loaded, sp));
+        remove(sp);
+        initial = reserves = 0u;
+        for (uint32_t i = 0u; i < loaded.world.entity_count && i < MW_MAX_ENTITIES; ++i) {
+            if (loaded.unit_enc[i] != 0u || !(loaded.world.flags[i] & MK_ENT_ALIVE)) continue;
+            if (loaded.world.team[i] == MK_TEAM_ENEMY) ++initial;
+            if (loaded.unit_reserve[i] == 3u) ++reserves;
+        }
+        assert(loaded.phase == MW_PHASE_COMBAT && initial == 2u && reserves == 2u);
+        mw_game_destroy(&loaded);
+    }
+
+    /* Isolated suppressor has a clear shot but should still reposition toward cover. */
+    g.world.hp[g.kess_id] = 0.0f;
+    g.world.flags[g.kess_id] &= (uint8_t)~(MK_ENT_ALIVE | MK_ENT_ACTIVE);
+    g.world.flags[g.maren_id] &= (uint8_t)~(MK_ENT_ALIVE | MK_ENT_ACTIVE);
+    g.world.px[g.oran_id] = 35.5f; g.world.py[g.oran_id] = 7.5f;
+    g.world.pz[g.oran_id] = mk_sample_ground_z(&g.world, 35.5f, 7.5f);
+    g.world.px[uid] = 35.5f; g.world.py[uid] = 12.5f;
+    g.world.pz[uid] = mk_sample_ground_z(&g.world, 35.5f, 12.5f);
+    g.unit_role[uid] = MW_ROLE_SUPPRESSOR;
+    g.world.cold[uid].ap = g.world.cold[uid].max_ap = 8.0f;
+    g.world.cold[g.oran_id].ap = 10.0f;
+    old_x = g.world.px[uid]; old_y = g.world.py[uid];
+    assert(mw_game_end_turn(&g));
+    for (uint32_t q = g.ai_q_tail; q != g.ai_q_head; q = (q + 1u) % MW_MAX_AI_Q) {
+        const MwAiStep *st = &g.ai_q[q];
+        if (st->unit_id != uid) continue;
+        if (st->op == MW_AI_MOVE_TILE) saw_move = 1;
+        if (st->op == MW_AI_FIRE && st->attack_mode == MW_ATK_SUPPRESS) saw_suppress = 1;
+    }
+    assert(saw_move && saw_suppress);
+    for (int i = 0; i < 400 && mw_game_is_animating(&g); ++i) {
+        mw_game_tick(&g, 0.05f);
+        if (g.world.cold[uid].ap < 7.99f) saw_ap_spent = 1;
+    }
+    assert(!mw_game_is_animating(&g) && saw_ap_spent);
+    assert(fabsf(g.world.px[uid] - old_x) > 0.1f || fabsf(g.world.py[uid] - old_y) > 0.1f);
+    assert(g.phase == MW_PHASE_COMBAT && g.world.tactical.round_index == 2u);
+
+    /* Dropping the initial fireteam cannot end the encounter before reserves arrive. */
+    for (uint32_t i = 0u; i < g.world.entity_count && i < MW_MAX_ENTITIES; ++i) {
+        if (g.unit_enc[i] == 0u && g.unit_reserve[i] == 3u && (g.world.flags[i] & MK_ENT_ALIVE)) {
+            g.world.px[g.oran_id] = g.world.px[i]; /* Force a crowded arrival-tile check. */
+            g.world.py[g.oran_id] = g.world.py[i];
+            break;
+        }
+    }
+    g.world.hp[uid] = 0.0f;
+    g.world.flags[uid] &= (uint8_t)~(MK_ENT_ALIVE | MK_ENT_ACTIVE);
+    assert(mw_game_end_turn(&g));
+    wait_ai(&g);
+    initial = reserves = 0u;
+    for (uint32_t i = 0u; i < g.world.entity_count && i < MW_MAX_ENTITIES; ++i) {
+        if (g.unit_enc[i] != 0u || !(g.world.flags[i] & MK_ENT_ALIVE)) continue;
+        if (g.world.team[i] == MK_TEAM_ENEMY) ++initial;
+        if (g.unit_reserve[i] > 0u) ++reserves;
+    }
+    assert(g.phase == MW_PHASE_COMBAT && g.world.tactical.round_index == 3u);
+    assert(initial == 2u && reserves == 0u && !g.enc_cleared[0]);
+    for (uint32_t i = 0u; i < g.world.entity_count; ++i) {
+        if (!(g.world.flags[i] & MK_ENT_ALIVE) || g.world.team[i] != MK_TEAM_ENEMY) continue;
+        assert((int32_t)floorf(g.world.px[i]) != (int32_t)floorf(g.world.px[g.oran_id]) ||
+               (int32_t)floorf(g.world.py[i]) != (int32_t)floorf(g.world.py[g.oran_id]));
+    }
+    clear_active_enc(&g);
+    assert(g.phase == MW_PHASE_EXPLORE && g.enc_cleared[0]);
+    mw_game_destroy(&g);
+}
+
+static void test_harbor_compact_ending(void) {
+    MwStoryState s;
+    mw_story_reset(&s);
+    s.flags = MW_FLAG_SHARD_COPIED | MW_FLAG_DREN_MERCY;
+    mw_story_begin_scene(&s, MW_SCENE_DREN);
+    assert(mw_story_advance(&s));
+    assert(strstr(mw_story_current(&s)->title, "Rescue Captain") != NULL);
+    mw_story_begin_scene(&s, MW_SCENE_FINALE);
+    assert(mw_story_advance(&s));
+    assert(mw_story_choose(&s, 2, NULL, 0u)); /* Broadcast with mercy + copied ledger. */
+    assert((s.flags & MW_FLAG_END_COMMON) && !(s.flags & MW_FLAG_END_EXPOSE));
+    assert(strstr(mw_story_ending_title(s.flags), "HARBOR COMPACT") != NULL);
+    assert(strstr(mw_story_ending_prose(s.flags), "Dren") != NULL);
+}
+
 int main(void) {
     test_world_scale_and_connectivity();
     test_opening_cine_and_close_only_cones();
     test_free_stick_movement_and_interacts();
     test_story_tension_neutral_A_walkout_and_endings();
     test_stewardship_secret_ending();
-    printf("ALL MASKWARD v0.8.1 TESTS PASSED (pre-choice faction/character intros, visible Breach pair, WHO dossier, grounded props, Lore INTEL, Kess/Solis gates)\n");
+    test_staged_opening_and_role_ai();
+    test_harbor_compact_ending();
+    printf("ALL MASKWARD v0.9.0 TESTS PASSED (staged opening, role AI + AP, reserves/save v3, Dren arc, 5 endings)\n");
     return 0;
 }

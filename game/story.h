@@ -35,7 +35,11 @@ enum {
     MW_FLAG_END_LAUNCH     = 1u << 22,
     MW_FLAG_END_RELAY      = 1u << 23,
     MW_FLAG_END_EXPOSE     = 1u << 24,
-    MW_FLAG_END_SUBMIT     = 1u << 25
+    MW_FLAG_END_SUBMIT     = 1u << 25,
+    MW_FLAG_DREN_MERCY     = 1u << 26,
+    MW_FLAG_DREN_EXPOSE    = 1u << 27,
+    MW_FLAG_DREN_SABOTAGE  = 1u << 28,
+    MW_FLAG_END_COMMON     = 1u << 29
 };
 
 typedef enum MwSceneId {
@@ -45,8 +49,9 @@ typedef enum MwSceneId {
     MW_SCENE_BRAM     = 3, /* Rust Foundry smelter checkpoint */
     MW_SCENE_MARKET   = 4, /* Sunken Market canal sweep */
     MW_SCENE_SHARD    = 5, /* Archive Vault: Archon Solis's Mind Shard */
-    MW_SCENE_FINALE   = 6, /* Sky-Dock skiff ramp: 4 endings */
-    MW_SCENE_COUNT    = 7
+    MW_SCENE_DREN     = 6, /* Cargo Yards radio: the human cost of order */
+    MW_SCENE_FINALE   = 7, /* Sky-Dock skiff ramp: 5 endings */
+    MW_SCENE_COUNT    = 8
 } MwSceneId;
 
 typedef enum MwBeatKind {

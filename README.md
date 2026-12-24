@@ -2,9 +2,15 @@
 
 **A branching-narrative tactical escape game** built in freestanding C99 on top of [`monokernel-iso`](https://github.com/maeehart/monokernel-iso) (included as the `engine/` git submodule).
 
-*Current milestone: **v0.8.0 — Visible NPCs, Grounded Props, Story Gates, Lore INTEL & Zero-FPS-Drop Procedural Shaders***
+*Current milestone: **v0.9.0 — Staged Early Battles, Role-Based NPC Tactics, Dren's Story Arc & Five Endings***
 
 > **Original IP notice:** *Maskward* is a completely original sci-fi setting, cast, and script. It explores the broad genre question of whether humanity should yield self-rule to benevolent superintelligent AIs — with zero borrowed characters, factions, locations, terminology, or text.
+
+## Live Phone Verification (v0.9.0 · Mali-G57 MC2 · 2388×1080 · 119 fps)
+
+| Prologue launch | Opening exploration: only the initial fireteam is visible; reserves are hidden |
+|---|---|
+| ![v0.9 launch](docs/phone_v09_launch.png) | ![v0.9 exploration](docs/phone_v09_explore.png) |
 
 ## Live Phone Screenshots (v0.8.0 · Mali-G57 MC2 · 2388×1080 · 118–120 fps · Performance Game Mode)
 
@@ -48,7 +54,7 @@
 |---|---|---|
 | ![Oran close-up](docs/phone_hp_oran_closeup.png) | ![Guard close-up](docs/phone_hp_guard_closeup.png) | ![Firing VFX](docs/phone_hp_firing.png) |
 
-## What's New in v0.6.0
+## Campaign Foundation in v0.6.0 (superseded by v0.9.0 below)
 
 - **12.25× Larger Seamless Harbor (`game/world_gen.h/.c`):** Expanded from `24 × 16` (`384` tiles) to a single seamless **`84 × 56` (`4,704` tiles)** map connecting **6 visually distinct districts** via 4-tile-wide doorways, elevation ramps (`0.00 → 0.36 → 0.72`), and **53 static atmospheric lights** (leaving `11` slots for live muzzle/tracer glow up to `MK_MAX_LIGHTS = 64`):
   1. **Salt Cistern:** Holding cells (widened 4-tile exit), flooded turquoise basin, amber lanterns, crimson breach alcove.
@@ -77,10 +83,10 @@
 ```text
 maskward/
 ├── engine/         # git submodule -> maeehart/monokernel-iso (1974198)
-├── game/           # freestanding C99 world gen, story, exploration, combat & Save v2
+├── game/           # freestanding C99 world gen, story, exploration, combat & Save v3
 │   ├── world_gen.h/.c
 │   ├── story.h/.c
-│   └── maskward.h/.c
+│   └── maskward.h/.c       # combat, role AI, staged reserves & Save v3
 ├── tests/          # deterministic logic tests + headless EGL/llvmpipe 6-biome renders
 │   ├── test_maskward.c
 │   └── render_shots.c
@@ -121,6 +127,21 @@ make all test shots
 # 2. Zero-Gradle Android arm64-v8a APK (requires Android SDK 34 + NDK r28 + JDK 17)
 make apk
 ```
+
+### What's New in v0.9.0
+
+- **Fairer opening and staged encounters:** The Salt Cistern now begins with **Kess + one trooper**, not four simultaneous enemies. Two hidden reserves arrive on **round 3** with an explicit warning. Later four-enemy encounters use the same staged pattern, preventing opening-round alpha strikes while preserving the campaign's total challenge.
+- **Role-based NPC battle strategy:** Enemy nameplates now identify **Scouts** (flank), **Riflemen** (range/high ground), **Suppressors** (pin high-AP targets), and **Leaders** (focus wounded targets). A deterministic local utility search evaluates movement, cover, flanking, elevation, hit chance, damage, and role-specific range preferences—even when the guard already has a clear shot.
+- **Consistent action economy:** NPC movement, attacks, and bracing now spend the same AP rules as the player. Guards can move → fire → brace in one turn, refresh AP each round, and no longer behave as stationary turrets. Suppression still imposes its AP penalty.
+- **Dren's motivation and an expanded finale:** A new mandatory **Cargo Yards radio scene** explains Dren as a former rescue captain whose crew died in a rebel-caused blackout. Evacuation, exposure, or fuel sabotage changes squad healing, Dren/guard HP and damage, opening AP, and reserve timing. Combining **mercy + a copied Solis ledger + the final broadcast** unlocks the fifth ending, ***The Harbor Compact***.
+- **Save v3:** `MWSV` version 3 stores each unit's reserve activation round and role. Older v2 saves are rejected rather than risking incompatible combat state.
+
+### Verified Test Results (v0.9.0)
+
+- Strict C99 `-Wall -Wextra -Werror -Wpedantic` build and all deterministic tests pass: **2 initial opening enemies**, 2 reserves on round 3, no premature victory while reserves are pending, suppressor movement and AP spending, role/attack selection, reserve save/load, Dren's stat consequences, the complete campaign, and the new compromise ending.
+- Test output: `ALL MASKWARD v0.9.0 TESTS PASSED (staged opening, role AI + AP, reserves/save v3, Dren arc, 5 endings)`.
+- **Headless GLES3:** all six district renders completed with `err=0x0` and 4 draw calls each.
+- **Android hardware:** ARM64 APK builds at **413 KiB** (`libmaskward.so` 364 KiB), installs as version **0.9.0 (versionCode 11)**, and launches/plays the opening on the Moto G Power at **119–119.5 fps** with no crash or GL errors. Verified screenshots are linked above.
 
 ### What's New in v0.7.0
 
