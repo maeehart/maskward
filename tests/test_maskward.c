@@ -923,6 +923,71 @@ static void test_v014_biomechanical_movement_and_aim(void) {
     mw_game_destroy(&g);
 }
 
+static void test_v015_directional_cover_and_labels(void) {
+    MwGame g;
+    MwShotInfo s;
+    MK_ShotPreview p;
+    MwCursorScreen cur;
+    uint32_t a, t;
+    int found_kess_mask = 0;
+
+    assert(mw_game_init(&g, 16.0f / 9.0f, 1515u));
+    begin_cistern_fight(&g);
+    a = g.oran_id;
+    t = g.kess_id;
+    for (uint32_t i = 0u; i < g.world.entity_count; ++i) {
+        if (i != a && i != t) g.world.flags[i] &= (uint8_t)~(MK_ENT_ACTIVE | MK_ENT_ALIVE);
+    }
+    for (uint32_t y = 37u; y <= 43u; ++y) {
+        for (uint32_t x = 38u; x <= 42u; ++x) mk_set_tile(&g.world, x, y, MK_TILE_WALKABLE);
+    }
+    g.world.px[a] = 39.5f; g.world.py[a] = 40.5f;
+    g.world.px[t] = 41.5f; g.world.py[t] = 40.5f;
+    g.world.pz[a] = mk_sample_ground_z(&g.world, 39.5f, 40.5f);
+    g.world.pz[t] = mk_sample_ground_z(&g.world, 41.5f, 40.5f);
+    g.world.cold[a].weapon_range = 20.0f;
+    g.world.cold[a].ap = 10.0f;
+    mk_set_tile(&g.world, 40u, 40u, MK_TILE_HIGH_COVER);
+
+    /* A single full-cover tile can be leaned around; the caption exposes how. */
+    assert(mk_cover_direction_mask(&g.world, 41, 40) == MK_COVER_WEST);
+    assert(mw_game_calc_shot(&g, a, t, MW_ATK_SNAP, &s));
+    assert(s.has_los && s.lean_dir != 0 && fabsf(s.muzzle_y - 40.5f) > 0.50f);
+    assert(s.cover_tier == 2 && s.cover_dir == 1);
+    g.cursor_active = 1;
+    g.cursor_tx = 41; g.cursor_ty = 40;
+    g.world.cam.target[0] = 41.0f; g.world.cam.target[1] = 40.0f;
+    mk_cam_update(&g.world.cam);
+    assert(mw_game_build_cursor(&g, &cur) && cur.action == MW_TILEACT_FIRE);
+    assert(strstr(cur.label, "LEAN") != NULL && strstr(cur.label, "FULL W") != NULL);
+    assert(cur.sight_count == 1u && cur.sight[0].lean != 0u && cur.sight[0].dir == 2u);
+
+    /* A long wall still blocks every direct and lean route. */
+    mk_set_tile(&g.world, 40u, 39u, MK_TILE_HIGH_COVER);
+    mk_set_tile(&g.world, 40u, 41u, MK_TILE_HIGH_COVER);
+    assert(!mk_calc_shot_preview(&g.world, a, t, &p) && !p.has_los);
+
+    /* Attacking from the south flanks the western wall and reports that direction. */
+    g.world.px[a] = 41.5f; g.world.py[a] = 37.5f;
+    g.world.pz[a] = mk_sample_ground_z(&g.world, 41.5f, 37.5f);
+    assert(mw_game_calc_shot(&g, a, t, MW_ATK_SNAP, &s));
+    assert(s.has_los && s.lean_dir == 0 && s.cover_tier == 0 && s.flanked == 1 && s.cover_dir == -1);
+    assert(mw_game_build_cursor(&g, &cur) && strstr(cur.label, "FLANK S") != NULL);
+
+    /* Nameplates carry the adjacent cover mask for FULL N/E/S/W badges. */
+    {
+        MwLabel labels[MW_MAX_LABELS];
+        uint32_t n = mw_game_build_labels(&g, labels, MW_MAX_LABELS);
+        for (uint32_t i = 0u; i < n; ++i) {
+            if (strncmp(labels[i].text, "KESS", 4u) == 0 && (labels[i].cover_mask & MK_COVER_WEST)) {
+                found_kess_mask = 1;
+            }
+        }
+    }
+    assert(found_kess_mask);
+    mw_game_destroy(&g);
+}
+
 int main(void) {
     test_world_scale_and_connectivity();
     test_opening_cine_and_close_only_cones();
@@ -934,6 +999,7 @@ int main(void) {
     test_v012_anim_and_props();
     test_v013_coherence_key_and_smooth_combat();
     test_v014_biomechanical_movement_and_aim();
-    printf("ALL MASKWARD v0.14.0 TESTS PASSED (zero-slip biomechanical IK, live torso aim tracking, tactical kneel crouch, rich action clips)\n");
+    test_v015_directional_cover_and_labels();
+    printf("ALL MASKWARD v0.15.0 TESTS PASSED (detail palettes, directional cover/lean/flanks, biomechanical IK, independent aim, save/load)\n");
     return 0;
 }

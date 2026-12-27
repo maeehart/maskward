@@ -74,7 +74,7 @@ JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeInit(JNIEnv *en
     g_last_ms = now_ms();
     g_fps_acc = 0.0;
     g_fps_n = 0;
-    LOGI("Initialized v0.14.0: %s | map=%ux%u | ready=%d", g_caps.renderer_str, MW_MAP_W, MW_MAP_H, g_game_ready);
+    LOGI("Initialized v0.15.0: %s | map=%ux%u | ready=%d", g_caps.renderer_str, MW_MAP_W, MW_MAP_H, g_game_ready);
 }
 
 JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeResize(JNIEnv *env, jclass cls, jint w, jint h) {
@@ -204,7 +204,7 @@ JNIEXPORT jint JNICALL Java_dev_maskward_game_MainActivity_nativeFillLabels(
         for (uint32_t i = 0u; i < n; ++i) {
             xs[i] = snap[i].sx; ys[i] = snap[i].sy; hps[i] = snap[i].hp_frac;
             kinds[i] = (jint)snap[i].kind; acts[i] = (jint)snap[i].is_active;
-            covs[i] = (jint)snap[i].cover_tier; sts[i] = (jint)snap[i].stance;
+            covs[i] = (jint)(snap[i].cover_tier | (snap[i].cover_mask << 2)); sts[i] = (jint)snap[i].stance;
             jstring s = (*env)->NewStringUTF(env, snap[i].text);
             (*env)->SetObjectArrayElement(env, outText, (jsize)i, s);
             (*env)->DeleteLocalRef(env, s);
@@ -913,7 +913,9 @@ JNIEXPORT jint JNICALL Java_dev_maskward_game_MainActivity_nativeFillCursor(
                 smeta[i] = (jint)((snap.sight[i].clear ? 1 : 0) |
                                   (snap.sight[i].flank ? 2 : 0) |
                                   (((int)snap.sight[i].cov_tier & 3) << 2) |
-                                  (snap.sight[i].primary ? 16 : 0));
+                                  (snap.sight[i].primary ? 16 : 0) |
+                                  (((int)snap.sight[i].dir & 7) << 5) |
+                                  (((int)snap.sight[i].lean & 3) << 8));
             }
             (*env)->SetFloatArrayRegion(env, outSightPts, 0, (jsize)(sc * 4u), spts);
             (*env)->SetIntArrayRegion(env, outSightMeta, 0, (jsize)sc, smeta);

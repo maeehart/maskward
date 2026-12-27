@@ -101,6 +101,45 @@ static int eval_tile_cover_tier(const MK_World *w, int32_t tx, int32_t ty) {
     return best;
 }
 
+static const char *mw_dir_short(int dir) {
+    switch (dir) {
+        case 0: return "E";
+        case 1: return "W";
+        case 2: return "N";
+        case 3: return "S";
+        default: return "?";
+    }
+}
+
+static int mw_cardinal_delta(float dx, float dy) {
+    if (fabsf(dx) >= fabsf(dy)) return (dx >= 0.0f) ? 0 : 1;
+    return (dy >= 0.0f) ? 2 : 3;
+}
+
+static void mw_append_text(char *out, size_t cap, const char *text) {
+    size_t used = strlen(out), add = strlen(text);
+    if (used + add >= cap) return;
+    memcpy(out + used, text, add + 1u);
+}
+
+static void mw_cover_mask_label(uint8_t mask, char *out, size_t cap) {
+    if (!out || cap == 0u) return;
+    out[0] = '\0';
+    if (mask & MK_COVER_NORTH) mw_append_text(out, cap, "N");
+    if (mask & MK_COVER_EAST) {
+        if (out[0]) mw_append_text(out, cap, "+");
+        mw_append_text(out, cap, "E");
+    }
+    if (mask & MK_COVER_SOUTH) {
+        if (out[0]) mw_append_text(out, cap, "+");
+        mw_append_text(out, cap, "S");
+    }
+    if (mask & MK_COVER_WEST) {
+        if (out[0]) mw_append_text(out, cap, "+");
+        mw_append_text(out, cap, "W");
+    }
+}
+
 static void add_marker(
     MK_Instance *out, uint32_t *cnt, uint32_t max_out,
     float wx, float wy, float wz, float z_off, float scale,
@@ -2242,6 +2281,10 @@ int mw_game_calc_shot(const MwGame *g, uint32_t att, uint32_t tgt, MwAttackMode 
     out->in_range = p.in_range;
     out->flanked = p.flanked;
     out->cover_tier = p.cover_tier;
+    out->cover_dir = p.cover_dir;
+    out->lean_dir = p.lean_dir;
+    out->muzzle_x = p.muzzle_x;
+    out->muzzle_y = p.muzzle_y;
     out->high_ground = p.high_ground;
     out->target_braced = (tgt < MW_MAX_ENTITIES && (g->unit_stance[tgt] & MW_ST_BRACE)) ? 1 : 0;
     out->attacker_pinned = (att < MW_MAX_ENTITIES && (g->unit_stance[att] & MW_ST_SUPPRESS)) ? 1 : 0;
@@ -2317,13 +2360,14 @@ static void check_end_conditions(MwGame *g) {
 
 static int execute_shot(MwGame *g, uint32_t att, uint32_t tgt, MwAttackMode mode, int is_ambush, char *log_out, size_t log_sz) {
     MwShotInfo si;
-    float roll, dmg;
+    float roll, dmg, shot_yaw;
     int hit, is_crit = 0;
     uint32_t beam_col;
     if (!mw_game_calc_shot(g, att, tgt, mode, &si) || !si.valid || !si.has_los || !si.in_range) return 0;
 
-    g->world.yaw[att] = atan2f(g->world.py[tgt] - g->world.py[att], g->world.px[tgt] - g->world.px[att]);
-    mk_anim_set_aim(&g->world, att, g->world.yaw[att]);
+    shot_yaw = atan2f(g->world.py[tgt] - si.muzzle_y, g->world.px[tgt] - si.muzzle_x);
+    g->world.yaw[att] = shot_yaw;
+    mk_anim_set_aim(&g->world, att, shot_yaw);
     mk_anim_trigger(&g->world, att,
                     (mode == MW_ATK_SUPPRESS) ? MK_ANIM_FIRE_BURST : MK_ANIM_FIRE_SNAP,
                     (mode == MW_ATK_SUPPRESS) ? 0.44f : 0.30f);
@@ -2331,13 +2375,13 @@ static int execute_shot(MwGame *g, uint32_t att, uint32_t tgt, MwAttackMode mode
              : (mode == MW_ATK_SUPPRESS ? 0xFF44FF88u
              : (mode == MW_ATK_AIMED ? 0xFF88FFFFu : 0xFF44B8FFu));
 
-    spawn_vfx_muzzle(g, g->world.px[att], g->world.py[att], g->world.pz[att], g->world.yaw[att], beam_col);
-    spawn_vfx_tracer(g, g->world.px[att], g->world.py[att], g->world.pz[att],
+    spawn_vfx_muzzle(g, si.muzzle_x, si.muzzle_y, g->world.pz[att], shot_yaw, beam_col);
+    spawn_vfx_tracer(g, si.muzzle_x, si.muzzle_y, g->world.pz[att],
                      g->world.px[tgt], g->world.py[tgt], g->world.pz[tgt], beam_col, 0.0f);
     if (mode == MW_ATK_SUPPRESS) {
-        spawn_vfx_tracer(g, g->world.px[att], g->world.py[att], g->world.pz[att],
+        spawn_vfx_tracer(g, si.muzzle_x, si.muzzle_y, g->world.pz[att],
                          g->world.px[tgt] + 0.14f, g->world.py[tgt] - 0.10f, g->world.pz[tgt], beam_col, 0.06f);
-        spawn_vfx_tracer(g, g->world.px[att], g->world.py[att], g->world.pz[att],
+        spawn_vfx_tracer(g, si.muzzle_x, si.muzzle_y, g->world.pz[att],
                          g->world.px[tgt] - 0.12f, g->world.py[tgt] + 0.12f, g->world.pz[tgt], beam_col, 0.12f);
     }
 
@@ -3561,6 +3605,8 @@ uint32_t mw_game_build_labels(const MwGame *g, MwLabel *out, uint32_t max_out) {
         l->is_active = (i == act || (g->phase == MW_PHASE_EXPLORE && i < MW_MAX_ENTITIES && g->unit_alert[i] > 0.08f)) ? 1u : 0u;
         l->cover_tier = (g->phase == MW_PHASE_COMBAT && g->world.team[i] != MK_TEAM_NEUTRAL)
                       ? (uint8_t)eval_tile_cover_tier(&g->world, (int32_t)g->world.px[i], (int32_t)g->world.py[i]) : 0u;
+        l->cover_mask = (g->phase == MW_PHASE_COMBAT && g->world.team[i] != MK_TEAM_NEUTRAL)
+                      ? mk_cover_direction_mask(&g->world, (int32_t)g->world.px[i], (int32_t)g->world.py[i]) : 0u;
         l->stance = (i < MW_MAX_ENTITIES) ? g->unit_stance[i] : 0u;
         if (role_mode && i < MW_MAX_ENTITIES && g->unit_alert[i] > 0.08f) {
             al_pfx = (g->unit_alert[i] >= 0.72f) ? "! " : "? ";
@@ -3598,7 +3644,7 @@ uint32_t mw_game_build_labels(const MwGame *g, MwLabel *out, uint32_t max_out) {
             l->sx = sx; l->sy = sy; l->hp_frac = -1.0f;
             l->kind = (it->kind == MW_INT_SKIFF) ? MW_LBL_EXTRACT : MW_LBL_INTERACT;
             l->is_active = ((int)i == g->nearest_interact) ? 1u : 0u;
-            l->cover_tier = 0u; l->stance = 0u;
+            l->cover_tier = 0u; l->cover_mask = 0u; l->stance = 0u;
             snprintf(l->text, sizeof(l->text), "%s", it->label);
         }
     }
@@ -4098,41 +4144,32 @@ static void find_los_stop(const MK_World *w, float x0, float y0, float z0,
 }
 
 static void eval_directional_cover(const MK_World *w, float ax, float ay, float tx, float ty,
-                                   uint8_t *out_cov, uint8_t *out_flank) {
-    static const int OX[4] = { 1, -1, 0, 0 };
-    static const int OY[4] = { 0,  0, 1, -1 };
-    int32_t itx = (int32_t)floorf(tx), ity = (int32_t)floorf(ty);
-    float dx = ax - tx, dy = ay - ty, dist = sqrtf(dx * dx + dy * dy);
-    int any = 0, best = 0;
-    for (int d = 0; d < 4; ++d) {
-        uint8_t t = mk_get_tile(w, itx + OX[d], ity + OY[d]);
-        int tier = (t & MK_TILE_HIGH_COVER) ? 2 : ((t & MK_TILE_LOW_COVER) ? 1 : 0);
-        if (tier > 0) {
-            any = 1;
-            if (dist > 1e-4f && ((dx * (float)OX[d] + dy * (float)OY[d]) / dist) > 0.35f && tier > best) {
-                best = tier;
-            }
-        }
-    }
-    *out_cov = (uint8_t)best;
-    *out_flank = (any && best == 0) ? 1u : 0u;
+                                   uint8_t *out_cov, uint8_t *out_flank, int *out_dir) {
+    int dir = -1;
+    int tier = mk_cover_tier_toward(w, tx, ty, ax, ay, &dir);
+    *out_cov = (uint8_t)tier;
+    *out_flank = (tier == 0 && mk_cover_direction_mask(w, (int32_t)floorf(tx), (int32_t)floorf(ty)) != 0u) ? 1u : 0u;
+    *out_dir = dir;
 }
 
 static void push_sight_line(const MwGame *g, MwCursorScreen *out,
                             float fx, float fy, float fz, uint32_t en, float range, uint8_t primary) {
     float ex, ey, ez, dx, dy, dist;
-    float hx, hy, hz;
+    float hx, hy, hz, mx, my;
+    int los, lean = 0, cover_dir = -1;
     uint8_t clear, cov = 0u, flank = 0u;
     MwSightLine *sl;
     if (out->sight_count >= MW_MAX_SIGHT_LINES || en >= g->world.entity_count) return;
     ex = g->world.px[en]; ey = g->world.py[en]; ez = g->world.pz[en];
     dx = ex - fx; dy = ey - fy;
     dist = sqrtf(dx * dx + dy * dy);
-    clear = (dist <= range + 0.05f && mk_has_los_3d(&g->world, fx, fy, fz, ex, ey, ez)) ? 1u : 0u;
+    los = mk_shot_los(&g->world, fx, fy, fz, ex, ey, ez, &mx, &my, &lean);
+    clear = (dist <= range + 0.05f && los) ? 1u : 0u;
     if (clear) {
         hx = ex; hy = ey; hz = ez;
-        eval_directional_cover(&g->world, fx, fy, ex, ey, &cov, &flank);
-    } else if (mk_has_los_3d(&g->world, fx, fy, fz, ex, ey, ez)) {
+        eval_directional_cover(&g->world, mx, my, ex, ey, &cov, &flank, &cover_dir);
+        fx = mx; fy = my; /* Draw the tracer from the same lean origin used by the shot. */
+    } else if (los) {
         /* Clear LoS but out of range: stop segment at weapon range */
         float frac = (dist > 1e-4f) ? (range / dist) : 1.0f;
         hx = fx + dx * frac; hy = fy + dy * frac; hz = fz + (ez - fz) * frac;
@@ -4147,6 +4184,8 @@ static void push_sight_line(const MwGame *g, MwCursorScreen *out,
     sl->clear = clear;
     sl->flank = flank;
     sl->cov_tier = cov;
+    sl->dir = (uint8_t)(cover_dir + 1);
+    sl->lean = (uint8_t)(lean > 0 ? 2 : (lean < 0 ? 1 : 0));
     sl->primary = primary;
     out->sight_count++;
 }
@@ -4195,14 +4234,31 @@ int mw_game_build_cursor(MwGame *g, MwCursorScreen *out) {
                 snprintf(out->label, sizeof(out->label), "%.0f%% · NO AP", si.hit_chance * 100.0f);
             } else if (si.target_braced) {
                 snprintf(out->label, sizeof(out->label), "%.0f%% · BRACED", si.hit_chance * 100.0f);
-            } else if (si.flanked) {
-                snprintf(out->label, sizeof(out->label), "%.0f%% · FLANK!", si.hit_chance * 100.0f);
-            } else if (si.cover_tier == 2) {
-                snprintf(out->label, sizeof(out->label), "%.0f%% · -45%% FULL", si.hit_chance * 100.0f);
-            } else if (si.cover_tier == 1) {
-                snprintf(out->label, sizeof(out->label), "%.0f%% · -25%% COV", si.hit_chance * 100.0f);
             } else {
-                snprintf(out->label, sizeof(out->label), "%.0f%% · OPEN %.0fAP", si.hit_chance * 100.0f, si.ap_cost);
+                int attack_dir = mw_cardinal_delta(g->world.px[act] - g->world.px[en],
+                                                   g->world.py[act] - g->world.py[en]);
+                const char *lean = (si.lean_dir > 0) ? "L" : ((si.lean_dir < 0) ? "R" : "");
+                if (si.lean_dir != 0 && si.flanked) {
+                    snprintf(out->label, sizeof(out->label), "%.0f%% · LEAN %s · FLANK %s",
+                             si.hit_chance * 100.0f, lean, mw_dir_short(attack_dir));
+                } else if (si.lean_dir != 0 && si.cover_tier > 0) {
+                    snprintf(out->label, sizeof(out->label), "%.0f%% · LEAN %s · %s %s",
+                             si.hit_chance * 100.0f, lean,
+                             (si.cover_tier == 2) ? "FULL" : "LOW", mw_dir_short(si.cover_dir));
+                } else if (si.lean_dir != 0) {
+                    snprintf(out->label, sizeof(out->label), "%.0f%% · LEAN %s", si.hit_chance * 100.0f, lean);
+                } else if (si.flanked) {
+                    snprintf(out->label, sizeof(out->label), "%.0f%% · FLANK %s",
+                             si.hit_chance * 100.0f, mw_dir_short(attack_dir));
+                } else if (si.cover_tier == 2) {
+                    snprintf(out->label, sizeof(out->label), "%.0f%% · FULL %s",
+                             si.hit_chance * 100.0f, mw_dir_short(si.cover_dir));
+                } else if (si.cover_tier == 1) {
+                    snprintf(out->label, sizeof(out->label), "%.0f%% · LOW %s",
+                             si.hit_chance * 100.0f, mw_dir_short(si.cover_dir));
+                } else {
+                    snprintf(out->label, sizeof(out->label), "%.0f%% · OPEN %.0fAP", si.hit_chance * 100.0f, si.ap_cost);
+                }
             }
         } else {
             out->action = MW_TILEACT_NOLOS;
@@ -4214,7 +4270,10 @@ int mw_game_build_cursor(MwGame *g, MwCursorScreen *out) {
     }
 
     if (tx == ax && ty == ay) {
+        char cov_dirs[16];
+        uint8_t cov_mask = mk_cover_direction_mask(&g->world, tx, ty);
         out->action = MW_TILEACT_BRACE;
+        mw_cover_mask_label(cov_mask, cov_dirs, sizeof(cov_dirs));
         for (uint32_t i = 0u; i < g->world.entity_count; ++i) {
             if ((g->world.flags[i] & MK_ENT_ALIVE) && g->world.team[i] == MK_TEAM_ENEMY && g->unit_reserve[i] == 0u) {
                 push_sight_line(g, out, g->world.px[act], g->world.py[act], g->world.pz[act],
@@ -4224,12 +4283,14 @@ int mw_game_build_cursor(MwGame *g, MwCursorScreen *out) {
         if (g->unit_stance[act] & MW_ST_BRACE) {
             out->affordable = 0u;
             out->argb = 0xFF70D8FFu;
-            snprintf(out->label, sizeof(out->label), out->cover_tier > 0u ? "BRACED +COV" : "BRACED -25%%");
+            if (cov_mask) snprintf(out->label, sizeof(out->label), "BRACED %s", cov_dirs);
+            else snprintf(out->label, sizeof(out->label), "BRACED -25%%");
         } else {
             out->affordable = (ap >= MW_BRACE_AP_COST) ? 1u : 0u;
             out->argb = out->affordable ? 0xFF70D8FFu : 0xFFFF9840u;
-            snprintf(out->label, sizeof(out->label),
-                     out->affordable ? (out->cover_tier > 0u ? "[B] BRACE -35%%" : "[B] BRACE -25%%") : "NO AP");
+            if (!out->affordable) snprintf(out->label, sizeof(out->label), "NO AP");
+            else if (cov_mask) snprintf(out->label, sizeof(out->label), "[B] BRACE %s -35%%", cov_dirs);
+            else snprintf(out->label, sizeof(out->label), "[B] BRACE -25%%");
         }
         return 1;
     }

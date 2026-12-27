@@ -112,6 +112,7 @@ typedef struct MwLabel {
     uint8_t kind;
     uint8_t is_active;
     uint8_t cover_tier;
+    uint8_t cover_mask;  /* MK_COVER_EAST/WEST/NORTH/SOUTH adjacent cover directions */
     uint8_t stance;
     char    text[36];
 } MwLabel;
@@ -191,6 +192,10 @@ typedef struct MwShotInfo {
     int   in_range;
     int   flanked;
     int   cover_tier;
+    int   cover_dir;    /* 0=E, 1=W, 2=N, 3=S, -1=no covering direction */
+    int   lean_dir;     /* 0=direct, +1=left, -1=right */
+    float muzzle_x;
+    float muzzle_y;
     int   high_ground;
     int   target_braced;
     int   attacker_pinned;
@@ -270,6 +275,8 @@ typedef struct MwSightLine {
     uint8_t clear;          /* 1 = clear LoS & in weapon range, 0 = blocked/out of range */
     uint8_t flank;          /* 1 = target has cover elsewhere but none facing this angle */
     uint8_t cov_tier;       /* Target cover facing this tile: 0=none, 1=low(-25%), 2=full(-45%) */
+    uint8_t dir;            /* cover_dir + 1; 0 = no covering direction */
+    uint8_t lean;           /* 0 = direct, 1 = right, 2 = left */
     uint8_t primary;        /* 1 = bold focused target line (hovering enemy) */
 } MwSightLine;
 

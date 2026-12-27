@@ -180,6 +180,26 @@ public class MainActivity extends Activity {
         private final float[] curSightPts = new float[12 * 4];
         private final int[] curSightMeta = new int[12];
         private final String[] curLabel = new String[1];
+
+        private static String dirName(int dir) {
+            switch (dir) {
+                case 1: return "E";
+                case 2: return "W";
+                case 3: return "N";
+                case 4: return "S";
+                default: return "";
+            }
+        }
+
+        private static String coverDirs(int mask) {
+            String out = "";
+            if ((mask & 4) != 0) out += "N";
+            if ((mask & 1) != 0) out += (out.isEmpty() ? "" : "+") + "E";
+            if ((mask & 8) != 0) out += (out.isEmpty() ? "" : "+") + "S";
+            if ((mask & 2) != 0) out += (out.isEmpty() ? "" : "+") + "W";
+            return out;
+        }
+
         private final Path geoPath = new Path();
         private final Paint coneFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint coneEdgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -388,6 +408,8 @@ public class MainActivity extends Activity {
                     boolean isClear = (sm & 1) != 0;
                     boolean isFlank = (sm & 2) != 0;
                     int tcov = (sm >> 2) & 3;
+                    int coverDir = (sm >> 5) & 7;
+                    int leanDir = (sm >> 8) & 3;
                     boolean isPrimary = (sm & 16) != 0;
                     float sx0 = curSightPts[s * 4] * (float) w;
                     float sy0 = curSightPts[s * 4 + 1] * (float) h;
@@ -407,6 +429,27 @@ public class MainActivity extends Activity {
                         iconPaint.setStrokeWidth(isPrimary ? 3.2f : 2.2f);
                         iconPaint.setColor(sRgb | (sAlpha << 24));
                         c.drawCircle(sx1, sy1, isPrimary ? 13f : 8f, iconPaint);
+                        if (isPrimary) {
+                            String tag = "";
+                            if (leanDir == 1) tag = "LEAN R";
+                            else if (leanDir == 2) tag = "LEAN L";
+                            if (isFlank) {
+                                tag += (tag.isEmpty() ? "" : " · ") + "FLANK";
+                            } else if (tcov > 0) {
+                                tag += (tag.isEmpty() ? "" : " · ") + (tcov == 2 ? "FULL " : "LOW ") + dirName(coverDir);
+                            }
+                            if (!tag.isEmpty()) {
+                                float tx = (sx0 + sx1) * 0.5f, ty = (sy0 + sy1) * 0.5f - 18f;
+                                Paint.FontMetrics tfm = badgePaint.getFontMetrics();
+                                float th = (tfm.descent - tfm.ascent) + 10f;
+                                float tw = badgePaint.measureText(tag) + 14f;
+                                bpill.set(tx - tw * 0.5f, ty - th * 0.5f, tx + tw * 0.5f, ty + th * 0.5f);
+                                bgPaint.setColor(Color.argb(220, 8, 13, 22));
+                                c.drawRoundRect(bpill, 5f, 5f, bgPaint);
+                                badgePaint.setColor(sRgb | (245 << 24));
+                                c.drawText(tag, tx, bpill.top + 3f - tfm.ascent, badgePaint);
+                            }
+                        }
                     } else {
                         float xr = isPrimary ? 11f : 7.5f;
                         iconPaint.setStyle(Paint.Style.STROKE);
@@ -651,17 +694,20 @@ public class MainActivity extends Activity {
                     int bCol = Color.rgb(120, 206, 248);
                     int bBg = Color.argb(220, 18, 48, 72);
                     int st = sts[i];
+                    int covTier = covs[i] & 3;
+                    String covSuffix = coverDirs((covs[i] >> 2) & 15);
+                    if (!covSuffix.isEmpty()) covSuffix = " " + covSuffix;
                     if ((st & 4) != 0) {
                         badge = "PINNED"; bCol = Color.rgb(255, 186, 112); bBg = Color.argb(228, 92, 40, 16);
                     } else if ((st & 2) != 0) {
                         badge = "AMBUSH"; bCol = Color.rgb(255, 214, 96); bBg = Color.argb(228, 76, 56, 14);
                     } else if ((st & 1) != 0) {
-                        badge = covs[i] == 2 ? "BRACE+FULL -80%" : (covs[i] == 1 ? "BRACE+LOW -60%" : "BRACE -25%");
+                        badge = covTier == 2 ? "BRACE+FULL" + covSuffix + " -80%" : (covTier == 1 ? "BRACE+LOW" + covSuffix + " -60%" : "BRACE -25%");
                         bCol = Color.rgb(138, 240, 255); bBg = Color.argb(228, 16, 62, 82);
-                    } else if (covs[i] == 2) {
-                        badge = "FULL -45%"; bCol = Color.rgb(128, 224, 255); bBg = Color.argb(215, 16, 46, 68);
-                    } else if (covs[i] == 1) {
-                        badge = "LOW -25%"; bCol = Color.rgb(164, 218, 244); bBg = Color.argb(210, 18, 40, 56);
+                    } else if (covTier == 2) {
+                        badge = "FULL" + covSuffix + " -45%"; bCol = Color.rgb(128, 224, 255); bBg = Color.argb(215, 16, 46, 68);
+                    } else if (covTier == 1) {
+                        badge = "LOW" + covSuffix + " -25%"; bCol = Color.rgb(164, 218, 244); bBg = Color.argb(210, 18, 40, 56);
                     }
                     if (badge != null) {
                         float bw = badgePaint.measureText(badge) + 14f;

@@ -2,9 +2,25 @@
 
 **A branching-narrative tactical escape game** built in freestanding C99 on top of [`monokernel-iso`](https://github.com/maeehart/monokernel-iso) (included as the `engine/` git submodule).
 
-*Current milestone: **v0.14.0 — Shared Biomechanical IK, Distance-Locked 360° Locomotion, Independent Torso Aim & 16 Animation Clips***
+*Current milestone: **v0.15.0 — Detail-Preserving Character Palettes, Directional Cover, Lean-Out Fire & Clear Flank Indicators***
 
 > **Original IP notice:** *Maskward* is a completely original sci-fi setting, cast, and script. It explores the broad genre question of whether humanity should yield self-rule to benevolent superintelligent AIs — with zero borrowed characters, factions, locations, terminology, or text.
+
+## Live Phone Verification (v0.15.0 · Mali-G57 MC2 · 2388×1080 · 91–120 fps, scene-dependent)
+
+| Detail-Preserving Cell 1 Palette (`120 fps`) | Directional Cover: `BRACE+LOW N -60%` (`91 fps`) |
+|---|---|
+| ![v0.15 cell](docs/phone_v015_cell.png) | ![v0.15 cover](docs/phone_v015_cover.png) |
+
+| Covered Combat Target (`94 fps`) | Firing From Cover: `14` Damage (`93 fps`) |
+|---|---|
+| ![v0.15 combat](docs/phone_v015_combat.png) | ![v0.15 fire](docs/phone_v015_fire.png) |
+
+- **Detailed character color (`monokernel-iso 31b109a`):** Replaced monochrome tint multiplication with material-aware coloring. Armor takes the character hue, secondary panels get a restrained complementary accent, and dark suits, natural heads, visors, trim, and weapons retain distinct colors. The shared shader improves Maskward, Astral Breach, Snowball, and the engine demo.
+- **Directional cover:** Low cover reduces damage only from its covered side; full cover blocks that side but permits validated lean-out routes; attacks from other directions flank and avoid the penalty. Real-time projectile damage now follows the same rule in both SoA and AoS paths.
+- **Clear direction UI:** Cursor and sight-line tags show `FULL W`, `LOW E`, `FLANK S`, `LEAN L`, and related directions. Nameplates show adjacent cover such as `BRACE+LOW N -60%`. Tracers originate at the actual lean position rather than passing through a wall from the character center.
+- **Verified on-device:** Installed `versionCode 17` / `versionName 0.15.0`, APK SHA-256 `21091455c1313cd643c1b4376b2a26efe042cf4a95d3181e1d5c630d3d60f7c2`; runtime logged `Initialized v0.15.0 … ready=1`. Cell 1 measured `120 fps`, covered combat approximately `91–94 fps`, and a covered SNAP shot hit for `14` while preserving the directional badge.
+- **Automated verification:** Strict C99 builds, directional/lean/flank and real-time damage tests, all game suites, ASan/UBSan, generic/Mali/Intel/AMD shader paths, all six Maskward biomes, and ARM64 packaging pass with `err=0x0`.
 
 ## Live Phone Verification (v0.14.0 · Mali-G57 MC2 · 2388×1080 · 86–120 fps, scene-dependent)
 
@@ -128,7 +144,7 @@
 
 ```text
 maskward/
-├── engine/         # git submodule -> maeehart/monokernel-iso (f3115c3)
+├── engine/         # git submodule -> maeehart/monokernel-iso (31b109a)
 ├── game/           # freestanding C99 world gen, story, exploration, combat & Save v3
 │   ├── world_gen.h/.c
 │   ├── story.h/.c
@@ -173,6 +189,12 @@ make all test shots
 # 2. Zero-Gradle Android arm64-v8a APK (requires Android SDK 34 + NDK r28 + JDK 17)
 make apk
 ```
+
+### What's New in v0.15.0
+
+- Added detail-preserving character palettes and directional cover with explicit protected/flanked directions.
+- Added validated lean-out firing with matching muzzle/tracer origins; long walls still block every route.
+- Aligned real-time projectile damage with turn-based directional cover and added cross-game regression coverage. See `../iso-engine/docs/COVER_AND_COLOR.md`.
 
 ### What's New in v0.14.0
 
