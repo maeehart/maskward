@@ -988,6 +988,119 @@ static void test_v015_directional_cover_and_labels(void) {
     mw_game_destroy(&g);
 }
 
+static void queue_one_enemy_step(MwGame *g, uint32_t enemy, int32_t tx, int32_t ty) {
+    memset(g->ai_q, 0, sizeof(g->ai_q));
+    g->ai_q[0].op = MW_AI_MOVE_TILE;
+    g->ai_q[0].unit_id = enemy;
+    g->ai_q[0].target_id = g->oran_id;
+    g->ai_q[0].tx = tx;
+    g->ai_q[0].ty = ty;
+    g->ai_q[0].attack_mode = MW_ATK_SNAP;
+    g->ai_q[1].op = MW_AI_END_ENEMY; /* Keep the round open for AP assertions. */
+    g->ai_q[1].unit_id = enemy;
+    g->ai_q[1].target_id = g->oran_id;
+    g->ai_q[1].delay = 0.10f;
+    g->ai_q_head = 2u;
+    g->ai_q_tail = 0u;
+    g->ai_turn_running = 1;
+    g->ai_timer = 0.0f;
+}
+
+static void test_v016_guard_zone_rounds(void) {
+    MwGame g;
+    uint32_t a, e, round;
+    float hp_before;
+    assert(mw_game_init(&g, 16.0f / 9.0f, 1616u));
+    begin_cistern_fight(&g);
+    a = g.oran_id;
+    e = g.kess_id;
+    for (uint32_t i = 0u; i < g.world.entity_count; ++i) {
+        if (i != a && i != e) g.world.flags[i] &= (uint8_t)~(MK_ENT_ACTIVE | MK_ENT_ALIVE);
+    }
+    for (uint32_t y = 37u; y <= 43u; ++y) {
+        for (uint32_t x = 38u; x <= 44u; ++x) mk_set_tile(&g.world, x, y, MK_TILE_WALKABLE);
+    }
+    g.world.px[a] = 39.5f; g.world.py[a] = 40.5f;
+    g.world.px[e] = 43.5f; g.world.py[e] = 40.5f; /* Outside the zone initially. */
+    g.world.pz[a] = mk_sample_ground_z(&g.world, 39.5f, 40.5f);
+    g.world.pz[e] = mk_sample_ground_z(&g.world, 43.5f, 40.5f);
+    g.world.cold[a].weapon_range = 20.0f;
+    g.world.cold[a].ap = g.world.cold[a].max_ap = 10.0f;
+    g.world.cold[e].max_hp = g.world.hp[e] = 1000.0f;
+    g.cursor_active = 1;
+    g.cursor_tx = 41; g.cursor_ty = 40;
+    g.world.cam.target[0] = 41.0f; g.world.cam.target[1] = 40.0f;
+    mk_cam_update(&g.world.cam);
+    round = g.world.tactical.round_index;
+
+    /* Activation spends 3 AP and exposes the exact visible zone. */
+    assert(mw_game_activate_ambush(&g));
+    assert(g.world.cold[a].ap == 7.0f && (g.unit_stance[a] & MW_ST_AMBUSH));
+    assert(g.guard_tx[a] == 41 && g.guard_ty[a] == 40);
+    {
+        MwRingScreen rings[MW_MAX_RINGS];
+        char expected[32];
+        uint32_t n = mw_game_build_rings(&g, rings, MW_MAX_RINGS);
+        snprintf(expected, sizeof(expected), "GUARD R%u", round);
+        assert(n == 1u && rings[0].kind == 2u && rings[0].pt_count == MW_RING_SEG);
+        assert(strcmp(rings[0].label, expected) == 0);
+    }
+
+    /* The first step enters the zone and consumes exactly one overwatch shot. */
+    hp_before = g.world.hp[e];
+    queue_one_enemy_step(&g, e, 42, 40);
+    mw_game_tick(&g, 0.03f); /* Start the queued step before checking movement completion. */
+    for (int i = 0; i < 20 && g.combat_move.active; ++i) mw_game_tick(&g, 0.03f);
+    assert(!(g.unit_stance[a] & MW_ST_AMBUSH));
+    assert(g.guard_tx[a] == -1 && g.guard_ty[a] == -1);
+    assert(g.world.cold[a].ap == 7.0f); /* Activation includes the shot; no second AP charge. */
+    assert(strstr(g.event_log, "AMBUSH") != NULL);
+    (void)hp_before;
+    g.ai_q_head = g.ai_q_tail = 0u;
+    g.ai_turn_running = 0;
+    g.combat_move.active = 0;
+
+    /* Unused zones expire at round end and can be activated again next round. */
+    g.world.px[e] = 43.5f; g.world.py[e] = 40.5f;
+    assert(mw_game_activate_ambush(&g));
+    assert(g.unit_stance[a] & MW_ST_AMBUSH);
+    g.active_encounter = -1; /* Avoid encounter-victory shortcuts in this isolated expiry test. */
+    g.world.flags[e] &= (uint8_t)~(MK_ENT_ACTIVE | MK_ENT_ALIVE);
+    assert(mw_game_end_turn(&g));
+    assert(g.world.tactical.round_index == round + 1u);
+    assert(!(g.unit_stance[a] & MW_ST_AMBUSH) && g.guard_tx[a] == -1);
+    assert(g.world.cold[a].ap == g.world.cold[a].max_ap);
+
+    /* Starting inside the new round's zone triggers before the enemy steps out. */
+    g.world.flags[e] |= MK_ENT_ACTIVE | MK_ENT_ALIVE;
+    g.world.px[e] = 41.5f; g.world.py[e] = 40.5f;
+    g.world.pz[e] = mk_sample_ground_z(&g.world, 41.5f, 40.5f);
+    g.cursor_tx = 41; g.cursor_ty = 40; /* Round-end focus must not move the chosen zone. */
+    assert(mw_game_activate_ambush(&g));
+    queue_one_enemy_step(&g, e, 42, 40);
+    mw_game_tick(&g, 0.03f);
+    assert(!(g.unit_stance[a] & MW_ST_AMBUSH));
+    assert(strstr(g.event_log, "AMBUSH") != NULL);
+    g.ai_q_head = g.ai_q_tail = 0u;
+    g.ai_turn_running = 0;
+    g.combat_move.active = 0;
+
+    /* Save/load never restores an active overwatch zone. */
+    assert(mw_game_activate_ambush(&g));
+    {
+        const char *sp = "build/mw16_guard_zone_save.bin";
+        MwGame loaded;
+        assert(mw_game_save_file(&g, sp));
+        assert(mw_game_init(&loaded, 16.0f / 9.0f, 1617u));
+        assert(mw_game_load_file(&loaded, sp));
+        remove(sp);
+        assert(!(loaded.unit_stance[loaded.oran_id] & MW_ST_AMBUSH));
+        assert(loaded.guard_tx[loaded.oran_id] == -1 && loaded.guard_ty[loaded.oran_id] == -1);
+        mw_game_destroy(&loaded);
+    }
+    mw_game_destroy(&g);
+}
+
 int main(void) {
     test_world_scale_and_connectivity();
     test_opening_cine_and_close_only_cones();
@@ -1000,6 +1113,7 @@ int main(void) {
     test_v013_coherence_key_and_smooth_combat();
     test_v014_biomechanical_movement_and_aim();
     test_v015_directional_cover_and_labels();
-    printf("ALL MASKWARD v0.15.0 TESTS PASSED (detail palettes, directional cover/lean/flanks, biomechanical IK, independent aim, save/load)\n");
+    test_v016_guard_zone_rounds();
+    printf("ALL MASKWARD v0.16.0 TESTS PASSED (detail palettes, directional cover, visible per-round guard zones, lean/flanks, biomechanical IK, save/load)\n");
     return 0;
 }

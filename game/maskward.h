@@ -34,6 +34,7 @@ extern "C" {
 #define MW_SHIFT_HP_COST  6.0f
 #define MW_BRACE_AP_COST  2.0f
 #define MW_AMBUSH_AP_COST 3.0f
+#define MW_GUARD_ZONE_RADIUS 1.5f /* Circular 3x3-tile overwatch zone */
 #define MW_MED_AP_COST    3.0f
 #define MW_EMP_AP_COST    3.0f
 
@@ -252,7 +253,7 @@ typedef struct MwRingScreen {
     float    sy[MW_RING_SEG];
     float    cx, cy;
     float    alpha;
-    uint8_t  kind;   /* 0 = neutral [A] story, 1 = hostile checkpoint/ambush */
+    uint8_t  kind;   /* 0 = neutral [A] story, 1 = hostile checkpoint, 2 = squad guard zone */
     float    alert;  /* 0..1 tension fill */
     char     label[28];
 } MwRingScreen;
@@ -323,6 +324,9 @@ typedef struct MwGame {
     /* Per-unit encounter ownership (0..5 for combat enemies, 255 = squad/NPC) */
     uint8_t      unit_enc[MW_MAX_ENTITIES];
     uint8_t      unit_stance[MW_MAX_ENTITIES];
+    /* Overwatch zone centers are transient: one activation per round, never persisted. */
+    int32_t      guard_tx[MW_MAX_ENTITIES];
+    int32_t      guard_ty[MW_MAX_ENTITIES];
     float        unit_flash[MW_MAX_ENTITIES];
     uint8_t      unit_role[MW_MAX_ENTITIES]; /* MwUnitRole */
     uint8_t      unit_reserve[MW_MAX_ENTITIES]; /* 0=initial, otherwise activation round */

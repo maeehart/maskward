@@ -2,9 +2,25 @@
 
 **A branching-narrative tactical escape game** built in freestanding C99 on top of [`monokernel-iso`](https://github.com/maeehart/monokernel-iso) (included as the `engine/` git submodule).
 
-*Current milestone: **v0.15.0 — Detail-Preserving Character Palettes, Directional Cover, Lean-Out Fire & Clear Flank Indicators***
+*Current milestone: **v0.16.0 — Visible Per-Round Guard Zones, Directional Cover & Detail-Preserving Character Palettes***
 
 > **Original IP notice:** *Maskward* is a completely original sci-fi setting, cast, and script. It explores the broad genre question of whether humanity should yield self-rule to benevolent superintelligent AIs — with zero borrowed characters, factions, locations, terminology, or text.
+
+## Live Phone Verification (v0.16.0 · Mali-G57 MC2 · 2388×1080 · 109–120 fps, scene-dependent)
+
+| Round 1 Guard Zone Armed | Zone Consumed After Entry |
+|---|---|
+| ![v0.16 guard R1](docs/phone_v016_guard_r1.png) | ![v0.16 guard fired](docs/phone_v016_guard_fired.png) |
+
+| Round 2 Armed Separately | Round 3 Expired | Round 3 Re-armed |
+|---|---|---|
+| ![v0.16 guard R2](docs/phone_v016_guard_r2.png) | ![v0.16 expired R3](docs/phone_v016_guard_expired_r3.png) | ![v0.16 re-armed R3](docs/phone_v016_guard_rearmed_r3.png) |
+
+- **Visible targeted overwatch:** `X` arms a circular 3×3-tile zone centered on the selected visible tile. The center must be within weapon range and have a valid shot path; invalid centers are rejected without spending AP. A cyan ring and round label show the exact trigger area.
+- **Sound trigger logic:** Enemies trigger the zone when starting or finishing a movement step inside it, including enemies that begin inside and try to leave. There is no shot outside the zone. Activation costs `3 AP` and includes one shot; there is no second AP charge.
+- **Per-round lifecycle:** One shot consumes the activation. Every unused zone expires at round end, and the player must arm a new zone each round. Save/load never restores an active zone. The guard button becomes available again after firing or expiry.
+- **Verified on-device:** Installed `versionCode 18` / `versionName 0.16.0`, APK SHA-256 `e8691810035c8a86681699ae7d4d996b825128932acf4d9a741a64b732648f31`. Live captures show R1 armed/fired, R2 armed, R3 expired, and R3 re-armed. An out-of-range center was also rejected correctly. [Invalid-range capture](docs/phone_v016_guard_invalid_range.png).
+- **Automated verification:** Strict C99 tests cover outside-zone safety, entry, starting inside, exact AP accounting, round expiry, reactivation, ring metadata, and save/load clearing. ASan/UBSan, all six biomes, and ARM64 packaging pass with `err=0x0`.
 
 ## Live Phone Verification (v0.15.0 · Mali-G57 MC2 · 2388×1080 · 91–120 fps, scene-dependent)
 
@@ -138,7 +154,7 @@
   - **Dynamic Loyalty Departures:** Purging the Shard drives **Maren** away; copying with low autonomy or accepting Solis's escort drives **Tarek** out.
   - **4 Distinct Endings:** *Out Beyond the Breakwater*, *A Hard Dawn*, *Every Voice Heard*, and secret *Quiet Stewardship* (accepting Solis's escort with `autonomy <= -2`).
 - **Tactical Combat, VFX, Audio & Save/Load v2 (retained & upgraded from v0.5):**
-  - Cover pills (`LOW COV`/`FULL COV`), `BRACE` (`2 AP`), `SNAP` (`3 AP`) / `AIMED` (`5 AP`) / `SUPP` (`4 AP` + `PINNED`), `AMBUSH` (`3 AP` mid-move reaction shot), `MED +10` (Maren), `EMP` (Nila), costly minor `SHIFT` (`3 AP`, `-6 HP`), pillar-proof alive guard rendering, glowing laser streaks/muzzle bursts/popups, 15-effect procedural `SoundBank.java`, and **`MWSV` v2** FNV-1a checksummed Save/Load covering both `EXPLORE` and `COMBAT` across all 6 districts.
+  - Cover pills (`LOW COV`/`FULL COV`), `BRACE` (`2 AP`), `SNAP` (`3 AP`) / `AIMED` (`5 AP`) / `SUPP` (`4 AP` + `PINNED`), `GUARD ZONE` (`3 AP`, visible target area, one shot per round), `MED +10` (Maren), `EMP` (Nila), costly minor `SHIFT` (`3 AP`, `-6 HP`), pillar-proof alive guard rendering, glowing laser streaks/muzzle bursts/popups, 15-effect procedural `SoundBank.java`, and **`MWSV` v2** FNV-1a checksummed Save/Load covering both `EXPLORE` and `COMBAT` across all 6 districts.
 
 ## Project Layout
 
@@ -171,7 +187,7 @@ Full controller playability from Prologue → Exploration → Lore/Shops → Dec
 | **Left Stick / D-Pad** | Move highlighted choice (`▶`) | **Free camera-relative movement** | Move camera-relative 3D tile cursor | — |
 | **A / Start** | Advance / Confirm choice | **Interact / Close modal** | Move / Fire (`Start` ends turn) | Play Again |
 | **B / Back** | Back | Close info modal | Focus active unit (or **`BRACE`** on self) | — |
-| **X** | — | — | **`AMBUSH`** (`3 AP` overwatch) | — |
+| **X** | — | — | **`GUARD ZONE`** (`3 AP`, current round only) | — |
 | **Y** | **Skip Prologue** | — | End Turn | — |
 | **LB (`L1`)** | — | — | Cycle attack mode (`SNAP`/`AIMED`/`SUPP`) | — |
 | **RB (`R1`)** | — | — | Cycle enemy targets with shot% | — |
@@ -189,6 +205,12 @@ make all test shots
 # 2. Zero-Gradle Android arm64-v8a APK (requires Android SDK 34 + NDK r28 + JDK 17)
 make apk
 ```
+
+### What's New in v0.16.0
+
+- Replaced sight-only, potentially persistent ambush with a visible targeted guard zone.
+- Added entry/start-of-step triggers, one-shot AP accounting, round-end expiry, manual reactivation, and save/load clearing.
+- Added cyan round-labeled zone rendering and rejected invalid centers without spending AP. Live R1/R2/R3 behavior and deterministic regression tests verified.
 
 ### What's New in v0.15.0
 

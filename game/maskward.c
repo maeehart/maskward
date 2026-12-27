@@ -774,6 +774,10 @@ static void reset_world_and_campaign(MwGame *g, uint32_t seed) {
     g->reinf_spawned = 0;
     g->atk_mode = MW_ATK_SNAP;
     memset(g->unit_stance, 0, sizeof(g->unit_stance));
+    for (uint32_t i = 0u; i < MW_MAX_ENTITIES; ++i) {
+        g->guard_tx[i] = -1;
+        g->guard_ty[i] = -1;
+    }
     memset(g->unit_flash, 0, sizeof(g->unit_flash));
     memset(g->unit_enc, 255, sizeof(g->unit_enc));
     memset(g->unit_role, 0, sizeof(g->unit_role));
@@ -2453,18 +2457,54 @@ static int execute_shot(MwGame *g, uint32_t att, uint32_t tgt, MwAttackMode mode
     return 1;
 }
 
+static void clear_guard_zone(MwGame *g, uint32_t unit_id) {
+    if (!g || unit_id >= MW_MAX_ENTITIES) return;
+    g->unit_stance[unit_id] &= (uint8_t)~MW_ST_AMBUSH;
+    g->guard_tx[unit_id] = -1;
+    g->guard_ty[unit_id] = -1;
+}
+
+static int guard_zone_contains(const MwGame *g, uint32_t unit_id, float wx, float wy) {
+    float dx, dy;
+    if (!g || unit_id >= MW_MAX_ENTITIES || g->guard_tx[unit_id] < 0 || g->guard_ty[unit_id] < 0) return 0;
+    dx = wx - ((float)g->guard_tx[unit_id] + 0.5f);
+    dy = wy - ((float)g->guard_ty[unit_id] + 0.5f);
+    return dx * dx + dy * dy <= MW_GUARD_ZONE_RADIUS * MW_GUARD_ZONE_RADIUS;
+}
+
 int mw_game_activate_ambush(MwGame *g) {
     uint32_t act;
+    int32_t zx, zy;
+    float wx, wy, dx, dy, dist, mx, my;
+    int lean = 0;
     if (!g || g->phase != MW_PHASE_COMBAT || mw_game_is_animating(g)) return 0;
     act = mk_tactical_active_unit(&g->world);
     if (act == UINT32_MAX || g->world.team[act] != MK_TEAM_SQUAD) return 0;
-    if (g->unit_stance[act] & MW_ST_AMBUSH) { set_log(g, "Ambush already set."); return 0; }
-    if (g->world.cold[act].ap < MW_AMBUSH_AP_COST) { set_log(g, "Need 3.0 AP for Ambush."); return 0; }
+    if (g->unit_stance[act] & MW_ST_AMBUSH) { set_log(g, "Guard zone already active this round."); return 0; }
+    if (g->world.cold[act].ap < MW_AMBUSH_AP_COST) { set_log(g, "Need 3.0 AP for Guard Zone."); return 0; }
+
+    zx = g->cursor_active ? g->cursor_tx : (int32_t)floorf(g->world.px[act]);
+    zy = g->cursor_active ? g->cursor_ty : (int32_t)floorf(g->world.py[act]);
+    if (zx < 0 || zy < 0 || zx >= (int32_t)MW_MAP_W || zy >= (int32_t)MW_MAP_H) {
+        set_log(g, "Select a visible tile for the guard zone.");
+        return 0;
+    }
+    wx = (float)zx + 0.5f; wy = (float)zy + 0.5f;
+    dx = wx - g->world.px[act]; dy = wy - g->world.py[act];
+    dist = sqrtf(dx * dx + dy * dy);
+    if (dist > g->world.cold[act].weapon_range ||
+        !mk_shot_los(&g->world, g->world.px[act], g->world.py[act], g->world.pz[act],
+                     wx, wy, mk_sample_ground_z(&g->world, wx, wy), &mx, &my, &lean)) {
+        set_log(g, "Guard zone needs a visible center within weapon range.");
+        return 0;
+    }
+
     g->world.cold[act].ap -= MW_AMBUSH_AP_COST;
     g->unit_stance[act] |= MW_ST_AMBUSH;
-    spawn_popup(g, g->world.px[act], g->world.py[act], g->world.pz[act], "AMBUSH SET", 0xFFFFD850u);
+    g->guard_tx[act] = zx;
+    g->guard_ty[act] = zy;
     push_sound(g, MW_SND_AMBUSH);
-    set_log(g, "AMBUSH armed! Will auto-fire at the next enemy moving into sight.");
+    set_log(g, "Guard zone armed for this round only: one shot on zone entry.");
     return 1;
 }
 
@@ -2757,18 +2797,20 @@ static void queue_enemy_turns(MwGame *g) {
 }
 
 static void check_player_ambushes(MwGame *g, uint32_t moving_enemy) {
+    if (!g || moving_enemy >= g->world.entity_count || !(g->world.flags[moving_enemy] & MK_ENT_ALIVE)) return;
     for (uint32_t s = 0u; s < g->world.entity_count; ++s) {
         char buf[128];
+        MwShotInfo si;
         if (!(g->world.flags[s] & MK_ENT_ALIVE) || g->world.team[s] != MK_TEAM_SQUAD) continue;
         if (!(g->unit_stance[s] & MW_ST_AMBUSH)) continue;
-        if (!(g->world.flags[moving_enemy] & MK_ENT_ALIVE)) return;
-        MwShotInfo si;
+        if (!guard_zone_contains(g, s, g->world.px[moving_enemy], g->world.py[moving_enemy])) continue;
         if (mw_game_calc_shot(g, s, moving_enemy, MW_ATK_SNAP, &si) && si.has_los && si.in_range) {
-            g->unit_stance[s] &= (uint8_t)~MW_ST_AMBUSH;
-            (void)execute_shot(g, s, moving_enemy, MW_ATK_SNAP, 1, buf, sizeof(buf));
-            set_log(g, buf);
-            check_end_conditions(g);
-            return;
+            if (execute_shot(g, s, moving_enemy, MW_ATK_SNAP, 1, buf, sizeof(buf))) {
+                clear_guard_zone(g, s); /* One shot per activation; renew next round. */
+                set_log(g, buf);
+                check_end_conditions(g);
+                return;
+            }
         }
     }
 }
@@ -2881,6 +2923,7 @@ static void finish_enemy_round(MwGame *g) {
             g->world.cold[i].ap = g->world.cold[i].max_ap;
         }
         if (g->world.team[i] == MK_TEAM_SQUAD) {
+            clear_guard_zone(g, i); /* Overwatch never carries into the next round. */
             g->unit_stance[i] &= (uint8_t)~(MW_ST_BRACE | MW_ST_SUPPRESS);
             g->world.cold[i].ap = g->world.cold[i].max_ap;
         }
@@ -2948,6 +2991,9 @@ static void tick_ai_queue(MwGame *g, float dt) {
 
     if (st.unit_id >= g->world.entity_count || !(g->world.flags[st.unit_id] & MK_ENT_ALIVE)) return;
     if (st.op == MW_AI_MOVE_TILE) {
+        /* Starting inside a guarded zone also triggers before the enemy steps out. */
+        check_player_ambushes(g, st.unit_id);
+        if (g->phase != MW_PHASE_COMBAT || !(g->world.flags[st.unit_id] & MK_ENT_ALIVE)) return;
         uint8_t tile = mk_get_tile(&g->world, st.tx, st.ty);
         int32_t ox_tile = (int32_t)floorf(g->world.px[st.unit_id]);
         int32_t oy_tile = (int32_t)floorf(g->world.py[st.unit_id]);
@@ -3310,7 +3356,7 @@ int mw_game_save_file(const MwGame *g, const char *path) {
         e->max_ap = g->world.cold[i].max_ap; e->ap = g->world.cold[i].ap;
         e->team = g->world.team[i]; e->flags = g->world.flags[i];
         e->enc = g->unit_enc[i]; e->role = g->unit_role[i]; e->reserve = g->unit_reserve[i];
-        e->stance = g->unit_stance[i]; e->mesh = g->world.mesh_id[i];
+        e->stance = (uint8_t)(g->unit_stance[i] & (uint8_t)~MW_ST_AMBUSH); e->mesh = g->world.mesh_id[i];
     }
     snprintf(b.event_log, sizeof(b.event_log), "%s", g->event_log);
     b.checksum = fnv1a_32((const uint8_t *)&b + save_payload_offset(), b.payload_size);
@@ -3402,6 +3448,7 @@ int mw_game_load_file(MwGame *g, const char *path) {
             snprintf(g->interacts[i].label, sizeof(g->interacts[i].label), "FIGHT KESS");
         }
     }
+    for (uint32_t i = 0u; i < MW_MAX_ENTITIES; ++i) clear_guard_zone(g, i);
     for (uint32_t i = 0u; i < b.entity_count && i < MW_MAX_ENTITIES; ++i) {
         const MwSaveEnt *e = &b.ents[i];
         uint32_t id = mk_spawn_entity(&g->world, e->px, e->py, e->pz, 0.0f, 0.0f, 0.0f,
@@ -3417,7 +3464,9 @@ int mw_game_load_file(MwGame *g, const char *path) {
             g->unit_enc[id] = e->enc;
             g->unit_role[id] = e->role;
             g->unit_reserve[id] = e->reserve;
-            g->unit_stance[id] = e->stance;
+            g->unit_stance[id] = (uint8_t)(e->stance & (uint8_t)~MW_ST_AMBUSH);
+            g->guard_tx[id] = -1;
+            g->guard_ty[id] = -1;
             mk_anim_snap_pose(&g->world, id);
             if (e->role == 2u && e->team == MK_TEAM_NEUTRAL) {
                 if (e->px >= 2.5f && e->px <= 9.0f && fabsf(e->py - 10.5f) < 1.5f) g->cellmate_id = id;
@@ -4048,11 +4097,44 @@ uint32_t mw_game_build_cones(const MwGame *g, MwConeScreen *out, uint32_t max_ou
     return cnt;
 }
 
+static uint32_t build_guard_zone_rings(const MwGame *g, MwRingScreen *out, uint32_t max_out) {
+    uint32_t cnt = 0u;
+    for (uint32_t i = 0u; i < g->world.entity_count && cnt < max_out; ++i) {
+        float wx, wy, rz, cx, cy;
+        MwRingScreen *rg;
+        if (!(g->unit_stance[i] & MW_ST_AMBUSH) || g->guard_tx[i] < 0 || g->guard_ty[i] < 0) continue;
+        if (!(g->world.flags[i] & MK_ENT_ALIVE) || g->world.team[i] != MK_TEAM_SQUAD) continue;
+        wx = (float)g->guard_tx[i] + 0.5f;
+        wy = (float)g->guard_ty[i] + 0.5f;
+        rz = mk_sample_ground_z(&g->world, wx, wy) + 0.10f;
+        if (!project_world_point_raw(&g->world.cam, wx, wy, rz, &cx, &cy)) continue;
+        rg = &out[cnt];
+        memset(rg, 0, sizeof(*rg));
+        for (uint32_t s = 0u; s < MW_RING_SEG; ++s) {
+            float ang = (2.0f * MK_PI_F * (float)s) / (float)MW_RING_SEG;
+            float rx = wx + cosf(ang) * MW_GUARD_ZONE_RADIUS;
+            float ry = wy + sinf(ang) * MW_GUARD_ZONE_RADIUS;
+            float px = cx, py = cy;
+            (void)project_world_point_raw(&g->world.cam, rx, ry,
+                                          mk_sample_ground_z(&g->world, rx, ry) + 0.10f, &px, &py);
+            rg->sx[s] = px; rg->sy[s] = py;
+        }
+        rg->pt_count = MW_RING_SEG;
+        rg->cx = cx; rg->cy = cy;
+        rg->alpha = 0.95f;
+        rg->kind = 2u;
+        snprintf(rg->label, sizeof(rg->label), "GUARD R%u", g->world.tactical.round_index);
+        ++cnt;
+    }
+    return cnt;
+}
+
 uint32_t mw_game_build_rings(const MwGame *g, MwRingScreen *out, uint32_t max_out) {
     uint32_t cnt = 0u;
     int opening_show = 0;
     float ox = 0.0f, oy = 0.0f;
     if (!g || !out || max_out == 0u) return 0u;
+    if (g->phase == MW_PHASE_COMBAT) return build_guard_zone_rings(g, out, max_out);
     if (g->phase == MW_PHASE_CINE && g->cine_mode == MW_CINE_OPENING &&
         g->cine_t >= 2.20f && g->cine_t <= 4.55f) {
         opening_show = 1;

@@ -359,7 +359,7 @@ public class MainActivity extends Activity {
                 if (pc < 4) continue;
                 int base = i * R_SEG;
                 float al = Math.max(0f, Math.min(1f, rAlphas[i]));
-                int rgb = (rKinds[i] == 0) ? 0x00F0C858 : 0x00FF5656;
+                int rgb = (rKinds[i] == 0) ? 0x00F0C858 : ((rKinds[i] == 1) ? 0x00FF5656 : 0x0048D8FF);
                 float alert = rAlerts[i];
                 geoPath.reset();
                 geoPath.moveTo(rXs[base] * (float) w, rYs[base] * (float) h);
@@ -381,6 +381,12 @@ public class MainActivity extends Activity {
                 String rl = rLabels[i];
                 if (rl != null && !rl.isEmpty()) {
                     float rcx = rCxs[i] * (float) w, rcy = rCys[i] * (float) h;
+                    if (rKinds[i] == 2) {
+                        /* Keep the round label below the zone, clear of badges and the help banner. */
+                        float bottom = rYs[base] * (float) h;
+                        for (int p = 1; p < pc; ++p) bottom = Math.max(bottom, rYs[base + p] * (float) h);
+                        rcy = bottom + 24f;
+                    }
                     Paint.FontMetrics rfm = badgePaint.getFontMetrics();
                     float rh = (rfm.descent - rfm.ascent) + 12f;
                     float rw = badgePaint.measureText(rl) + 20f;
@@ -700,7 +706,7 @@ public class MainActivity extends Activity {
                     if ((st & 4) != 0) {
                         badge = "PINNED"; bCol = Color.rgb(255, 186, 112); bBg = Color.argb(228, 92, 40, 16);
                     } else if ((st & 2) != 0) {
-                        badge = "AMBUSH"; bCol = Color.rgb(255, 214, 96); bBg = Color.argb(228, 76, 56, 14);
+                        badge = null; /* The round-labeled zone ring already communicates overwatch. */
                     } else if ((st & 1) != 0) {
                         badge = covTier == 2 ? "BRACE+FULL" + covSuffix + " -80%" : (covTier == 1 ? "BRACE+LOW" + covSuffix + " -60%" : "BRACE -25%");
                         bCol = Color.rgb(138, 240, 255); bBg = Color.argb(228, 16, 62, 82);
@@ -1146,7 +1152,7 @@ public class MainActivity extends Activity {
                 atkBtns[i].setEnabled(!anim);
             }
 
-            ambushBtn.setText(ambOn ? "AMBUSH ON" : "[X] AMBUSH 3");
+            ambushBtn.setText(ambOn ? "GUARD ON" : "[X] GUARD 3");
             ambushBtn.setBackgroundColor(ambOn ? BG_VEIL : (canAmb ? Color.argb(228, 126, 86, 20) : BG_DISABLED));
             ambushBtn.setEnabled(canAmb && !ambOn);
 
@@ -1293,7 +1299,7 @@ public class MainActivity extends Activity {
         helpBanner.setText(
                 "COMBAT: Clear active enemies; announced reserves join later. Crates/walls/pillars grant cover.\n" +
                 "ENEMIES: SCOUT flanks · RIFLEMAN seeks range/high ground · SUPPRESSOR pins AP · LEADER focuses wounded.\n" +
-                "LB = Attack Mode (SNAP 3AP · AIMED 5AP · SUPP 4AP) · X = AMBUSH · B on unit = BRACE · Y = End Turn");
+                "LB = Attack Mode (SNAP 3AP · AIMED 5AP · SUPP 4AP) · X = GUARD ZONE (3AP · this round) · B on unit = BRACE · Y = End Turn");
         final FrameLayout.LayoutParams helpLp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP | Gravity.START);
@@ -1421,7 +1427,7 @@ public class MainActivity extends Activity {
 
         LinearLayout actRow = new LinearLayout(this);
         actRow.setOrientation(LinearLayout.HORIZONTAL);
-        ambushBtn = makeChip("[X] AMBUSH 3", Color.argb(228, 126, 86, 20));
+        ambushBtn = makeChip("[X] GUARD 3", Color.argb(228, 126, 86, 20));
         ambushBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.8f);
         ambushBtn.setPadding(dp(10), dp(7), dp(10), dp(7));
         ambushBtn.setOnClickListener(v -> runGlThenSync(MainActivity::nativeAmbush));
