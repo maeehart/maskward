@@ -426,6 +426,10 @@ typedef struct MwGame {
     uint32_t     cine_walkout_unit;
     float        cine_walkout_dx;
     float        cine_walkout_dy;
+    uint32_t     cine_walkout_unit2;
+    float        cine_walkout_dx2;
+    float        cine_walkout_dy2;
+    int          cine_walkout_next_enc;
     float        cine_letterbox;
     int          cine_breach_fired;
     int          opening_cine_done;
@@ -452,6 +456,20 @@ typedef struct MwGame {
     float        anim_fire_t[MW_MAX_ENTITIES];
     float        anim_px[MW_MAX_ENTITIES];
     float        anim_py[MW_MAX_ENTITIES];
+
+    /* v0.13 Smooth tile-by-tile combat locomotion for both squad & enemies (transient) */
+    struct {
+        int      active;
+        int      is_enemy;
+        uint32_t unit_id;
+        int32_t  path[64 * 2];
+        uint32_t path_len;
+        uint32_t path_idx;
+        float    sx, sy;
+        float    tx, ty;
+        float    step_t;
+        float    step_dur;
+    } combat_move;
 } MwGame;
 
 int      mw_game_init(MwGame *g, float aspect, uint32_t seed);

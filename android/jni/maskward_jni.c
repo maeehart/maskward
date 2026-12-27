@@ -74,7 +74,7 @@ JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeInit(JNIEnv *en
     g_last_ms = now_ms();
     g_fps_acc = 0.0;
     g_fps_n = 0;
-    LOGI("Initialized v0.12.0: %s | map=%ux%u | ready=%d", g_caps.renderer_str, MW_MAP_W, MW_MAP_H, g_game_ready);
+    LOGI("Initialized v0.13.0: %s | map=%ux%u | ready=%d", g_caps.renderer_str, MW_MAP_W, MW_MAP_H, g_game_ready);
 }
 
 JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeResize(JNIEnv *env, jclass cls, jint w, jint h) {
@@ -553,8 +553,12 @@ JNIEXPORT jint JNICALL Java_dev_maskward_game_MainActivity_nativeGetCombatState(
     {
         uint32_t act = mk_tactical_active_unit(&g_game.world);
         float ap = (act != UINT32_MAX) ? g_game.world.cold[act].ap : 0.0f;
-        int maren_alive = (g_game.maren_id != UINT32_MAX && (g_game.world.flags[g_game.maren_id] & MK_ENT_ALIVE)) ? 1 : 0;
-        int nila_alive  = (g_game.nila_id  != UINT32_MAX && (g_game.world.flags[g_game.nila_id]  & MK_ENT_ALIVE)) ? 1 : 0;
+        int maren_alive = (g_game.maren_id != UINT32_MAX &&
+                           g_game.world.team[g_game.maren_id] == MK_TEAM_SQUAD &&
+                           (g_game.world.flags[g_game.maren_id] & MK_ENT_ALIVE)) ? 1 : 0;
+        int nila_alive  = (g_game.nila_id  != UINT32_MAX &&
+                           g_game.world.team[g_game.nila_id] == MK_TEAM_SQUAD &&
+                           (g_game.world.flags[g_game.nila_id]  & MK_ENT_ALIVE)) ? 1 : 0;
         st |= ((int)g_game.atk_mode & 3);
         if (mw_game_is_animating(&g_game)) st |= (1 << 2);
         if (act != UINT32_MAX && g_game.world.team[act] == MK_TEAM_SQUAD && ap >= MW_AMBUSH_AP_COST) st |= (1 << 3);

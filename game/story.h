@@ -42,6 +42,7 @@ enum {
     MW_FLAG_END_COMMON     = 1u << 29,
     MW_FLAG_CELL_UNLOCKED  = 1u << 30
 };
+#define MW_FLAG_CELL2_KEY (1u << 31)
 
 typedef enum MwSceneId {
     MW_SCENE_PROLOGUE = 0, /* 3 backstory pages + Chapter Title Card */

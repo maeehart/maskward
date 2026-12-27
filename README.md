@@ -2,9 +2,20 @@
 
 **A branching-narrative tactical escape game** built in freestanding C99 on top of [`monokernel-iso`](https://github.com/maeehart/monokernel-iso) (included as the `engine/` git submodule).
 
-*Current milestone: **v0.12.0 — Wasteland 3 Engine Visuals, Natural Articulated GPU Animation, Culled Architecture, Harbor Props (`Kestrel-9`), & Mali G4+Shadow Performance (`92–120 fps`)***
+*Current milestone: **v0.13.0 — Coherent Act I Staging & Walkouts, Cell 2 Key & Tomas Rescue, Clean Damp-Stone Footsteps, & Smooth Non-Teleporting Combat Locomotion (`90–120 fps`)***
 
 > **Original IP notice:** *Maskward* is a completely original sci-fi setting, cast, and script. It explores the broad genre question of whether humanity should yield self-rule to benevolent superintelligent AIs — with zero borrowed characters, factions, locations, terminology, or text.
+
+## Live Phone Verification (v0.13.0 · Mali-G57 MC2 · 2388×1080 · 90–120 fps)
+
+| Pre-Spawned North Breach Cast (`Tarek & Maren` — Zero Pop-In) | Immediate Kess Fight & Smooth Mid-Stride AI Cover Walk (`94 fps`) |
+|---|---|
+| ![v0.13 Breach Cast](docs/phone_v013_breach_cast.png) | ![v0.13 Combat Walk](docs/phone_v013_kess_combat_walk.png) |
+
+- **Crisp footsteps (`mw_sfx_v2`):** Replaced low-frequency bass boom in `SoundBank.MOVE` with a 36 ms damp-stone boot tap (`vol=0.18f`) and guarded wall-bumping steps.
+- **Coherent Act I staging & walkouts:** `CHALLENGE` fights Warden Kess immediately where she stands; `BRIBE` drops the Cell 2 key and walks Kess east through the harbor arch; `Tarek` & `Maren` visibly wait at the North Breach from the start, unchosen companion(s) walk north into the Foundry instead of vanishing, and Kess never reappears after being defeated or bribed.
+- **Cell 2 padlock key & Tomas rescue:** Defeating or bribing Kess grants `MW_FLAG_CELL2_KEY` (`+ CELL 2 KEY`); returning to Cell 2 opens the iron bars at `(6, 10)`, steps Tomas free, awards `+1 Salvage Cell`, and persists across `MWSV v3` save/load.
+- **Smooth combat locomotion:** Both squadmates and enemies physically walk tile-by-tile (`5.2 tiles/s`) with articulated GPU leg-stride animation and live cover/ambush evaluation — zero combat teleporting.
 
 ## Live Phone Verification (v0.12.0 · Mali-G57 MC2 · 2388×1080 · 92–120 fps · Real-Time Shadows)
 

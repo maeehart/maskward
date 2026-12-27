@@ -66,8 +66,9 @@ final class SoundBank {
         if (muted || !ready || pool == null || id <= 0 || id >= COUNT) return;
         int sid = ids[id];
         if (sid != 0) {
-            float vol = (id == UI_TICK || id == MOVE) ? 0.45f : (id == BREACH ? 0.90f : 0.78f);
-            float rate = (id == SNAP || id == MOVE) ? (0.94f + (float) Math.random() * 0.12f) : 1.0f;
+            float vol = (id == MOVE) ? 0.18f : (id == UI_TICK ? 0.42f : (id == BREACH ? 0.90f : 0.78f));
+            float rate = (id == MOVE) ? (0.90f + (float) Math.random() * 0.22f)
+                    : (id == SNAP ? (0.94f + (float) Math.random() * 0.12f) : 1.0f);
             pool.play(sid, vol, vol, 1, 0, rate);
         }
     }
@@ -82,7 +83,7 @@ final class SoundBank {
 
     private void buildAll(Context ctx) {
         try {
-            File dir = new File(ctx.getCacheDir(), "mw_sfx_v1");
+            File dir = new File(ctx.getCacheDir(), "mw_sfx_v2");
             if (!dir.exists() && !dir.mkdirs()) return;
             for (int id = 1; id < COUNT; ++id) {
                 File f = new File(dir, "s" + id + ".wav");
@@ -142,7 +143,7 @@ final class SoundBank {
             case HIT:        n = (int) (SR * 0.14f);  break;
             case CRIT:       n = (int) (SR * 0.24f);  break;
             case MISS:       n = (int) (SR * 0.18f);  break;
-            case MOVE:       n = (int) (SR * 0.08f);  break;
+            case MOVE:       n = (int) (SR * 0.036f); break;
             case BRACE:      n = (int) (SR * 0.13f);  break;
             case SHIFT:      n = (int) (SR * 0.36f);  break;
             case HEAL:       n = (int) (SR * 0.28f);  break;
@@ -222,9 +223,13 @@ final class SoundBank {
                     break;
                 }
                 case MOVE: {
-                    lp += 0.18f * (noise - lp);
-                    ph += 2.0f * (float) Math.PI * (95f - 45f * u) / SR;
-                    s = (lp * 0.85f + (float) Math.sin(ph) * 0.35f) * (float) Math.exp(-t * 36f) * 0.75f;
+                    /* Soft crisp damp-stone heel tap (band-passed tick, zero sub-bass boom!) */
+                    lp += 0.42f * (noise - lp);
+                    float grit = noise - lp;
+                    float tapF = 760f - 280f * u;
+                    ph += 2.0f * (float) Math.PI * tapF / SR;
+                    float env = (float) Math.sin(Math.PI * Math.min(1.0f, u * 5.0f)) * (float) Math.exp(-t * 105f);
+                    s = (grit * 0.34f + (float) Math.sin(ph) * 0.24f) * env * 0.55f;
                     break;
                 }
                 case BRACE: {

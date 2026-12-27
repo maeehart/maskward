@@ -83,27 +83,27 @@ static const MwStoryBeat G_KESS[] = {
         {
             {
                 "BRIBE", "Slide over your harbor pass chip",
-                "+ Kess leaves before the fight", "− Her radio chirp pulls backup",
+                "+ Kess walks off & drops Cell 2 key", "− Costs harbor pass chip (-1 Conscience)",
                 "Off Shift",
-                "Kess turns the chip over once, tucks it behind the ferry receipt, and taps her shoulder "
-                "mic twice. \"Upstairs for coffee. Lock up behind him.\" She walks east without looking "
-                "back.",
+                "Kess turns the chip over once, tucks it behind the ferry receipt, and drops her brass "
+                "Cell 2 padlock ring onto the crate. \"Upstairs for coffee. Keep your nose clean.\" She "
+                "turns and walks east through the harbor arch.",
                 MW_FLAG_BRIBED_KESS, -1, -1, +2
             },
             {
                 "CHALLENGE", "Ask if she trusts Concord auditors",
-                "+ Kess lunges out exposed (-10 HP)", "− Flood valve trips faster",
+                "+ Fight Kess now (-10 HP) for Cell 2 key", "− Flood valve trips faster",
                 "Raw Nerve",
                 "She stops rubbing her eyes. \"Think I want auditors in my ledger?\" She wrenches the "
-                "basin valve open and steps straight past the pillar, pistol clear.",
+                "basin valve open and raises her sidearm right where she stands.",
                 MW_FLAG_BAITED_KESS, +2, 0, +1
             },
             {
                 "SLIP PAST", "Stay quiet and edge behind the basin",
-                "+ Dry cover start (+2 AP)", "− Tomas stays padlocked",
+                "+ Avoid fight now (+2 AP if cornered)", "− Kess stays on post · Tomas stays locked",
                 "Keep Moving",
-                "You stay low along the wet stone while Kess barks down the empty hall. From Cell 2, "
-                "two quiet knuckles tap the iron bar. You don't turn around.",
+                "You back into the shadows along the wet stone while Kess stays scanning the east arch. "
+                "From Cell 2, two quiet knuckles tap the iron bar. You don't turn around.",
                 MW_FLAG_LEFT_ENGINEER, +1, -2, 0
             }
         }
@@ -113,13 +113,14 @@ static const MwStoryBeat G_KESS[] = {
 static const MwStoryBeat G_BREACH[] = {
     {
         MW_BEAT_NARRATION,
-        "NORTH WALL · THE BREACH",
-        "Dust in the Cistern",
-        "Two Strangers Over the Rubble",
+        "NORTH ARCH · THE BREACH",
+        "Strangers in the Rubble",
+        "Tarek & Maren at the North Passage",
         0xFFFF6858u,
-        "The north wall blows inward in a sheet of lime dust. Two figures tumble over the brick.\n\n"
-        "The man wears a faded red scarf and keeps one finger across the trigger guard of a carbine. "
-        "The woman hugs a pale teal coat over a cracked sample case. Both freeze when they see you.",
+        "Lime dust still hangs around the blown north archway leading toward the Rust Foundry. "
+        "Two strangers are crouched behind the sandbags, arguing in low voices.\n\n"
+        "The man wears a faded red scarf with a finger across a carbine trigger guard. The woman "
+        "hugs a pale teal coat over a cracked sample case. Both look up as your boots scrape the stone.",
         "NEXT",
         {{0}}
     },
@@ -154,33 +155,34 @@ static const MwStoryBeat G_BREACH[] = {
         MW_BEAT_CHOICE,
         "CHOICE 2 / 7",
         "THE BREACH",
-        "Sirens Building Up the Stairwell",
+        "Who Covers Your Back North?",
         0xFFFF6858u,
-        "Boots echo above the ceiling grating. One way out, ten seconds to pick who covers your back.",
+        "The open archway leads straight into the Rust Foundry. Pick who walks out with you — whoever "
+        "you turn down heads north on their own.",
         "",
         {
             {
                 "GO WITH TAREK", "Take the heavy rifle north",
-                "+ Ally: Tarek (22 DMG rifle)", "− Maren slips away (-2 conscience)",
+                "+ Ally: Tarek (22 DMG rifle)", "− Maren walks north alone (-2 conscience)",
                 "Hard Exit",
-                "Tarek seats a fresh magazine and points up the rubble. Maren pulls her cracked case "
-                "close and backs down the cellar steps without another word.",
+                "Tarek seats a fresh magazine and falls in behind your shoulder. Maren pulls her cracked "
+                "case close, turns on her heel, and walks north into the Foundry without another word.",
                 MW_FLAG_ALLY_TAREK, +2, -2, +1
             },
             {
                 "GO WITH MAREN", "Take the clinic medic",
-                "+ Ally: Maren (MED +10 HP & heal)", "− Tarek leaves angry",
+                "+ Ally: Maren (MED +10 HP & heal)", "− Tarek walks north angry",
                 "No Bombs Today",
-                "Tarek spits on the wet tile. \"Tell the east ward I said hi.\" He shoulders north into "
-                "the steam. Maren checks the seal on her satchel and steps beside you.",
+                "Tarek spits on the wet tile. \"Tell the east ward I said hi.\" He shoulders his rifle "
+                "and strides north into the Foundry steam. Maren checks her satchel and steps beside you.",
                 MW_FLAG_ALLY_MAREN, -1, +2, 0
             },
             {
                 "GO ALONE", "Keep both halves to yourself",
-                "+ +2 opening AP & 1 fewer guard", "− No starting ally",
+                "+ +2 opening AP & 1 fewer patrol ahead", "− Both walk off · No starting ally",
                 "On Your Own",
-                "\"Neither of you wants the whole file,\" you say, stepping past the fallen timber while "
-                "they talk over each other.",
+                "\"Neither of you wants the whole file,\" you say. They trade one hard glare and head "
+                "north through the rubble on separate tracks, leaving the Cistern quiet behind them.",
                 MW_FLAG_WENT_SOLO, +1, -1, -1
             }
         }
@@ -726,7 +728,8 @@ void mw_story_flag_summary(uint32_t flags, char *buf, uint32_t buf_sz) {
 } while (0)
     ADD_S(flags & MW_FLAG_BRIBED_KESS,   "Bribed Kess");
     ADD_S(flags & MW_FLAG_BAITED_KESS,   "Baited Kess");
-    ADD_S(flags & MW_FLAG_LEFT_ENGINEER, "Left Tomas");
+    ADD_S(flags & MW_FLAG_CELL_OPENED,   "Freed Tomas");
+    ADD_S((flags & MW_FLAG_LEFT_ENGINEER) && !(flags & MW_FLAG_CELL_OPENED), "Left Tomas");
     ADD_S(flags & MW_FLAG_ALLY_TAREK,    (flags & MW_FLAG_TAREK_LEFT) ? "Tarek Left" : "Tarek Joined");
     ADD_S(flags & MW_FLAG_ALLY_MAREN,    (flags & MW_FLAG_MAREN_LEFT) ? "Maren Left" : "Maren Joined");
     ADD_S(flags & MW_FLAG_WENT_SOLO,     "Went Solo");
