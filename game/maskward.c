@@ -247,11 +247,20 @@ static void update_entity_tints(MwGame *g) {
     g->entity_tints_dirty = 1;
 }
 
+static uint16_t pack_unit_anim(float phase_rad, float amp01, uint32_t act) {
+    float norm = fmodf(phase_rad, 2.0f * MK_PI_F);
+    uint32_t ph8, amp6;
+    if (norm < 0.0f) norm += 2.0f * MK_PI_F;
+    ph8  = (uint32_t)(norm * (256.0f / (2.0f * MK_PI_F))) & 255u;
+    amp6 = (uint32_t)(clampf(amp01, 0.0f, 1.0f) * 63.0f + 0.5f);
+    if (amp6 > 63u) amp6 = 63u;
+    if (act == 0u && amp6 == 1u && ph8 == 0u) ph8 = 1u;
+    return (uint16_t)(((act & 3u) << 14) | (amp6 << 8) | ph8);
+}
+
 /* Wrapper keeping ALL alive guards/NPCs rendered inside the frustum even when FoW rays are blocked by a pillar */
 static void step_world(MwGame *g, float dt) {
     MK_World *w = &g->world;
-    int moving = (g->phase == MW_PHASE_EXPLORE &&
-                  (fabsf(g->move_ix) > 0.05f || fabsf(g->move_iy) > 0.05f || g->walk_goal_active));
     mk_step_fused_soa(w, dt);
     for (uint32_t i = 0u; i < w->entity_count; ++i) {
         uint8_t fl = w->flags[i];
@@ -285,15 +294,61 @@ static void step_world(MwGame *g, float dt) {
         inst->rgba_tint  = 0xFFD0C8C0u;
         inst->entity_id  = i;
     }
-    /* Subtle live bob when exploring and boss scale for Captain Dren */
+
+    /* Update real per-entity planar velocity -> articulated GPU locomotion / breathing / crouch / recoil */
+    for (uint32_t i = 0u; i < w->entity_count && i < MW_MAX_ENTITIES; ++i) {
+        if (!(w->flags[i] & MK_ENT_ALIVE)) continue;
+        float dx = w->px[i] - g->anim_px[i];
+        float dy = w->py[i] - g->anim_py[i];
+        float spd = (dt > 1e-4f) ? (sqrtf(dx * dx + dy * dy) / dt) : 0.0f;
+        float target_amp;
+        if (spd > 12.0f) spd = 0.0f; /* ignore spawn/teleport jumps */
+        g->anim_px[i] = w->px[i];
+        g->anim_py[i] = w->py[i];
+        target_amp = clampf(spd / 4.2f, 0.0f, 1.0f);
+        {
+            float blend = clampf(dt * ((target_amp > g->anim_amp[i]) ? 12.0f : 8.5f), 0.0f, 1.0f);
+            g->anim_amp[i] += (target_amp - g->anim_amp[i]) * blend;
+            if (g->anim_amp[i] < 0.01f && target_amp == 0.0f) g->anim_amp[i] = 0.0f;
+        }
+        if (g->anim_amp[i] > 0.10f) {
+            g->anim_phase[i] += dt * (3.4f + g->anim_amp[i] * 7.6f);
+        } else {
+            g->anim_phase[i] += dt * 1.55f;
+        }
+        if (g->anim_phase[i] > 12.5663706f) g->anim_phase[i] -= 12.5663706f;
+        if (g->anim_fire_t[i] > 0.0f) {
+            g->anim_fire_t[i] = fmaxf(0.0f, g->anim_fire_t[i] - dt);
+        }
+    }
+
+    /* Pack GPU animation state + boss scale into emitted instances */
     for (uint32_t k = 0u; k < w->instance_count; ++k) {
         uint32_t id = w->instances[k].entity_id;
-        if (id < w->entity_count && id == g->dren_id) {
+        uint16_t mid = w->instances[k].mesh_id;
+        if (id >= w->entity_count || id >= MW_MAX_ENTITIES) continue;
+        if (id == g->dren_id) {
             w->instances[k].scale = 1.16f;
         }
-        if (moving && id < w->entity_count && w->team[id] == MK_TEAM_SQUAD) {
-            float ph = g->walk_phase + (float)id * 1.1f;
-            w->instances[k].wz += fabsf(sinf(ph)) * 0.048f;
+        if (mid == MK_MESH_RANGER || mid == MK_MESH_ENEMY ||
+            mid == MK_MESH_CIVILIAN || mid == MK_MESH_MEDIC || mid == MK_MESH_TRADER) {
+            uint32_t act = 0u;
+            float amp = 4.0f / 63.0f; /* idle breathing (amp6=4 <= 8 -> preserves shadow cache!) */
+            float ph  = g->anim_phase[id];
+            if (g->anim_fire_t[id] > 0.0f) {
+                float u = clampf(g->anim_fire_t[id] / 0.28f, 0.0f, 1.0f);
+                act = 2u;
+                amp = 0.35f + 0.65f * u;
+                ph  = (1.0f - u) * MK_PI_F * 0.5f;
+            } else if (g->anim_amp[id] > 0.10f) {
+                act = 0u;
+                amp = fmaxf(0.20f, g->anim_amp[id]);
+            } else if (g->phase == MW_PHASE_COMBAT &&
+                       ((g->unit_stance[id] & MW_ST_BRACE) || (w->flags[id] & MK_ENT_IN_COVER))) {
+                act = 1u;
+                amp = (g->unit_stance[id] & MW_ST_BRACE) ? 0.92f : 0.56f;
+            }
+            w->instances[k].height_q8 = pack_unit_anim(ph, amp, act);
         }
     }
 }
@@ -319,6 +374,11 @@ static uint32_t spawn_unit(MwGame *g, float gx, float gy, uint8_t team, uint16_t
         g->unit_role[id]         = role;
         g->unit_reserve[id]      = 0u;
         g->unit_stance[id]       = 0u;
+        g->anim_phase[id]        = (float)id * 1.37f;
+        g->anim_amp[id]          = 0.0f;
+        g->anim_fire_t[id]       = 0.0f;
+        g->anim_px[id]           = wx;
+        g->anim_py[id]           = wy;
     }
     return id;
 }
@@ -659,6 +719,11 @@ static void reset_world_and_campaign(MwGame *g, uint32_t seed) {
     g->alert_active = 0.0f;
     g->alert_inter_idx = -1;
     g->cellmate_called = 0;
+    memset(g->anim_phase, 0, sizeof(g->anim_phase));
+    memset(g->anim_amp, 0, sizeof(g->anim_amp));
+    memset(g->anim_fire_t, 0, sizeof(g->anim_fire_t));
+    memset(g->anim_px, 0, sizeof(g->anim_px));
+    memset(g->anim_py, 0, sizeof(g->anim_py));
 
     mk_world_reset(&g->world);
     mw_world_build(&g->world, g->tile_colors, &g->wdata, g->tide_level);
@@ -2094,6 +2159,7 @@ static int execute_shot(MwGame *g, uint32_t att, uint32_t tgt, MwAttackMode mode
     if (!mw_game_calc_shot(g, att, tgt, mode, &si) || !si.valid || !si.has_los || !si.in_range) return 0;
 
     g->world.yaw[att] = atan2f(g->world.py[tgt] - g->world.py[att], g->world.px[tgt] - g->world.px[att]);
+    if (att < MW_MAX_ENTITIES) g->anim_fire_t[att] = 0.28f;
     beam_col = is_ambush ? 0xFF55E0FFu
              : (mode == MW_ATK_SUPPRESS ? 0xFF44FF88u
              : (mode == MW_ATK_AIMED ? 0xFF88FFFFu : 0xFF44B8FFu));
@@ -2995,6 +3061,11 @@ int mw_game_load_file(MwGame *g, const char *path) {
             g->unit_role[id] = e->role;
             g->unit_reserve[id] = e->reserve;
             g->unit_stance[id] = e->stance;
+            g->anim_phase[id] = (float)id * 1.37f;
+            g->anim_amp[id] = 0.0f;
+            g->anim_fire_t[id] = 0.0f;
+            g->anim_px[id] = e->px;
+            g->anim_py[id] = e->py;
             if (e->role == 2u && e->team == MK_TEAM_NEUTRAL) {
                 if (fabsf(e->px - 4.0f) < 1.5f && fabsf(e->py - 10.5f) < 1.2f) g->cellmate_id = id;
                 if (fabsf(e->px - 25.5f) < 1.2f && fabsf(e->py - 51.5f) < 1.2f) g->nila_npc_id = id;
@@ -3274,11 +3345,156 @@ uint32_t mw_game_build_beams(const MwGame *g, MwBeamScreen *out, uint32_t max_ou
     return cnt;
 }
 
+typedef struct MwWorldProp {
+    float    wx, wy, wz;
+    float    yaw;
+    float    scale;
+    uint16_t mesh_id;
+    uint32_t abgr;
+} MwWorldProp;
+
+static const MwWorldProp MW_WORLD_PROPS[] = {
+    /* Zone 1: Salt Cistern (cells, drain manifolds, breach barricades, lanterns) */
+    {  1.6f,  5.5f, 0.00f,  0.00f, 1.00f, MK_MESH_LAMP_POST,   0xFFD8D0C4u },
+    {  1.6f, 11.2f, 0.00f,  0.00f, 1.00f, MK_MESH_LAMP_POST,   0xFFD8D0C4u },
+    { 19.4f,  5.4f, 0.00f,  1.57f, 1.00f, MK_MESH_LAMP_POST,   0xFFD8D0C4u },
+    { 11.4f, 17.6f, 0.00f, -1.57f, 1.00f, MK_MESH_LAMP_POST,   0xFFD8D0C4u },
+    { 23.2f, 12.6f, 0.00f,  3.14f, 1.00f, MK_MESH_LAMP_POST,   0xFFD8D0C4u },
+    {  8.5f, 25.8f, 0.00f,  0.00f, 1.02f, MK_MESH_LAMP_POST,   0xFFC8B8C0u },
+    { 17.3f, 25.8f, 0.00f,  3.14f, 1.02f, MK_MESH_LAMP_POST,   0xFFC8B8C0u },
+    {  5.2f, 16.0f, 0.00f,  0.00f, 1.00f, MK_MESH_PIPE_ARCH,   0xFFC4B8A8u },
+    { 23.3f,  4.2f, 0.00f,  1.57f, 1.00f, MK_MESH_PIPE_ARCH,   0xFFC4B8A8u },
+    {  2.2f, 24.5f, 0.00f,  0.00f, 1.00f, MK_MESH_PIPE_ARCH,   0xFFC4B8A8u },
+    { 10.5f, 22.8f, 0.00f,  0.00f, 1.00f, MK_MESH_SANDBAGS,    0xFFD8D0C0u },
+    { 14.5f, 22.8f, 0.00f,  0.00f, 1.00f, MK_MESH_SANDBAGS,    0xFFD8D0C0u },
+    { 16.5f, 15.2f, 0.00f,  1.57f, 0.95f, MK_MESH_SANDBAGS,    0xFFD8D0C0u },
+    { 23.0f,  2.2f, 0.00f,  0.40f, 1.00f, MK_MESH_CRATE_STACK, 0xFFD4C8B8u },
+    {  2.4f, 15.2f, 0.00f,  1.57f, 0.95f, MK_MESH_CRATE_STACK, 0xFFD4C8B8u },
+    { 17.2f,  4.2f, 0.00f,  0.00f, 0.96f, MK_MESH_FUEL_BARREL, 0xFFE8D8D0u },
+    { 16.4f,  3.8f, 0.00f,  0.50f, 0.90f, MK_MESH_FUEL_BARREL, 0xFFE8D8D0u },
+    { 18.6f, 20.6f, 0.00f,  0.00f, 0.96f, MK_MESH_FUEL_BARREL, 0xFFE8D8D0u },
+
+    /* Zone 2: Rust Foundry (forge pipes, catwalk lamps, furnace desk, hazard barrels) */
+    { 12.4f, 34.0f, 0.72f,  0.00f, 1.00f, MK_MESH_LAMP_POST,   0xFFD0C4B8u },
+    { 18.4f, 44.5f, 0.72f,  3.14f, 1.00f, MK_MESH_LAMP_POST,   0xFFD0C4B8u },
+    { 20.2f, 50.8f, 0.00f,  0.00f, 1.00f, MK_MESH_LAMP_POST,   0xFFD0C4B8u },
+    { 29.2f, 40.5f, 0.00f,  3.14f, 1.00f, MK_MESH_LAMP_POST,   0xFFD0C4B8u },
+    {  2.4f, 39.5f, 0.00f,  1.57f, 1.15f, MK_MESH_PIPE_ARCH,   0xFFB8A090u },
+    { 28.5f, 38.5f, 0.00f,  1.57f, 1.15f, MK_MESH_PIPE_ARCH,   0xFFB8A090u },
+    {  6.0f, 52.8f, 0.00f,  0.00f, 1.10f, MK_MESH_PIPE_ARCH,   0xFFB8A090u },
+    { 14.5f, 53.2f, 0.00f,  0.00f, 1.10f, MK_MESH_PIPE_ARCH,   0xFFB8A090u },
+    {  2.6f, 31.8f, 0.00f,  0.20f, 1.05f, MK_MESH_CRATE_STACK, 0xFFC8B4A0u },
+    { 28.5f, 31.8f, 0.00f,  1.40f, 1.05f, MK_MESH_CRATE_STACK, 0xFFC8B4A0u },
+    { 28.4f, 46.0f, 0.00f,  0.80f, 0.95f, MK_MESH_CRATE_STACK, 0xFFC8B4A0u },
+    { 12.6f, 40.2f, 0.72f,  0.00f, 0.96f, MK_MESH_FUEL_BARREL, 0xFFE8D0C0u },
+    { 18.4f, 37.5f, 0.72f,  0.40f, 0.96f, MK_MESH_FUEL_BARREL, 0xFFE8D0C0u },
+    { 10.2f, 49.4f, 0.00f,  0.00f, 0.92f, MK_MESH_FUEL_BARREL, 0xFFE8D0C0u },
+    { 15.5f, 44.8f, 0.72f,  3.14f, 1.00f, MK_MESH_CONSOLE,     0xFFD8C8B8u },
+    {  9.4f, 49.4f, 0.00f, -1.57f, 0.95f, MK_MESH_CONSOLE,     0xFFD8C8B8u },
+
+    /* Zone 3: Sunken Market & Canal (bridge lanterns, stacked cargo, checkpoint sandbags) */
+    { 39.3f,  7.6f, 0.00f,  0.00f, 1.00f, MK_MESH_LAMP_POST,   0xFFE4D8C4u },
+    { 44.7f, 11.4f, 0.00f,  3.14f, 1.00f, MK_MESH_LAMP_POST,   0xFFE4D8C4u },
+    { 39.3f, 18.6f, 0.00f,  0.00f, 1.00f, MK_MESH_LAMP_POST,   0xFFE4D8C4u },
+    { 44.7f, 22.4f, 0.00f,  3.14f, 1.00f, MK_MESH_LAMP_POST,   0xFFE4D8C4u },
+    { 33.2f, 12.6f, 0.00f,  0.00f, 1.00f, MK_MESH_LAMP_POST,   0xFFE4D8C4u },
+    { 55.2f, 12.2f, 0.00f,  3.14f, 1.00f, MK_MESH_LAMP_POST,   0xFFE4D8C4u },
+    { 28.5f,  2.5f, 0.00f,  0.30f, 1.00f, MK_MESH_CRATE_STACK, 0xFFE0D0B8u },
+    { 28.5f, 24.8f, 0.00f,  1.20f, 1.05f, MK_MESH_CRATE_STACK, 0xFFE0D0B8u },
+    { 54.8f,  3.0f, 0.00f,  0.60f, 1.00f, MK_MESH_CRATE_STACK, 0xFFE0D0B8u },
+    { 54.8f, 25.0f, 0.00f,  1.70f, 1.00f, MK_MESH_CRATE_STACK, 0xFFE0D0B8u },
+    { 45.2f, 11.0f, 0.00f,  1.57f, 1.00f, MK_MESH_SANDBAGS,    0xFFE2D6C0u },
+    { 45.2f, 17.5f, 0.00f,  1.57f, 1.00f, MK_MESH_SANDBAGS,    0xFFE2D6C0u },
+    { 38.4f,  5.2f, 0.00f,  0.00f, 0.94f, MK_MESH_FUEL_BARREL, 0xFFE8D8C8u },
+    { 48.2f,  7.2f, 0.00f,  0.00f, 0.94f, MK_MESH_FUEL_BARREL, 0xFFE8D8C8u },
+
+    /* Zone 4: Archive Vault (chiller conduits, CRT consoles, cathedral pylon lamps) */
+    { 42.6f, 33.2f, 0.00f,  0.00f, 1.00f, MK_MESH_LAMP_POST,   0xFFD0DCE8u },
+    { 50.4f, 33.2f, 0.00f,  3.14f, 1.00f, MK_MESH_LAMP_POST,   0xFFD0DCE8u },
+    { 42.6f, 51.4f, 0.00f,  0.00f, 1.00f, MK_MESH_LAMP_POST,   0xFFD0DCE8u },
+    { 50.4f, 51.4f, 0.00f,  3.14f, 1.00f, MK_MESH_LAMP_POST,   0xFFD0DCE8u },
+    { 43.8f, 43.0f, 0.00f,  0.00f, 1.00f, MK_MESH_CONSOLE,     0xFFE8F0F8u },
+    { 54.2f, 41.8f, 0.36f,  0.00f, 1.00f, MK_MESH_CONSOLE,     0xFFE8F0F8u },
+    { 54.2f, 44.8f, 0.36f,  0.00f, 1.00f, MK_MESH_CONSOLE,     0xFFE8F0F8u },
+    { 35.2f, 43.2f, 0.00f,  1.57f, 1.10f, MK_MESH_PIPE_ARCH,   0xFFB8C8DCu },
+    { 58.6f, 33.4f, 0.00f,  0.00f, 1.05f, MK_MESH_PIPE_ARCH,   0xFFB8C8DCu },
+    { 58.6f, 52.6f, 0.00f,  0.00f, 1.05f, MK_MESH_PIPE_ARCH,   0xFFB8C8DCu },
+
+    /* Zone 5: Cargo Yards (crane floodlamps, freight stacks, ambush sandbags, Dren radio desk) */
+    { 61.4f, 12.2f, 0.00f,  0.00f, 1.02f, MK_MESH_LAMP_POST,   0xFFD6DCE2u },
+    { 70.5f, 11.4f, 0.00f,  1.57f, 1.02f, MK_MESH_LAMP_POST,   0xFFD6DCE2u },
+    { 79.8f, 11.6f, 0.72f,  3.14f, 1.02f, MK_MESH_LAMP_POST,   0xFFD6DCE2u },
+    { 79.8f, 17.8f, 0.72f,  3.14f, 1.02f, MK_MESH_LAMP_POST,   0xFFD6DCE2u },
+    { 73.8f, 26.2f, 0.00f,  3.14f, 1.02f, MK_MESH_LAMP_POST,   0xFFD6DCE2u },
+    { 60.8f,  3.2f, 0.00f,  0.10f, 1.12f, MK_MESH_CRATE_STACK, 0xFFD4CCC0u },
+    { 68.5f,  2.8f, 0.00f,  1.50f, 1.08f, MK_MESH_CRATE_STACK, 0xFFD4CCC0u },
+    { 80.6f,  3.4f, 0.00f,  0.40f, 1.10f, MK_MESH_CRATE_STACK, 0xFFD4CCC0u },
+    { 80.6f, 25.4f, 0.00f,  1.30f, 1.05f, MK_MESH_CRATE_STACK, 0xFFD4CCC0u },
+    { 65.8f, 12.0f, 0.00f,  1.57f, 1.00f, MK_MESH_SANDBAGS,    0xFFD8D2C6u },
+    { 72.4f, 15.2f, 0.00f,  1.57f, 1.00f, MK_MESH_SANDBAGS,    0xFFD8D2C6u },
+    { 66.2f, 16.4f, 0.00f,  0.00f, 0.98f, MK_MESH_FUEL_BARREL, 0xFFE8D8D0u },
+    { 74.4f, 12.6f, 0.00f,  0.00f, 0.98f, MK_MESH_FUEL_BARREL, 0xFFE8D8D0u },
+    { 76.5f, 25.4f, 0.00f, -1.57f, 1.05f, MK_MESH_CONSOLE,     0xFFE0D4C4u },
+
+    /* Zone 6: Sky-Dock Pier (Kestrel-9 extraction hover-skiff + beacon lamps + pier defenses) */
+    { 79.4f, 43.2f, 0.72f,  0.00f, 1.32f, MK_MESH_SKIFF,       0xFFD4DEE6u },
+    { 64.2f, 39.8f, 0.36f,  0.00f, 1.04f, MK_MESH_LAMP_POST,   0xFFD8E4ECu },
+    { 64.2f, 46.8f, 0.36f,  0.00f, 1.04f, MK_MESH_LAMP_POST,   0xFFD8E4ECu },
+    { 75.2f, 35.2f, 0.72f,  0.78f, 1.04f, MK_MESH_LAMP_POST,   0xFFD8E4ECu },
+    { 75.2f, 50.8f, 0.72f, -0.78f, 1.04f, MK_MESH_LAMP_POST,   0xFFD8E4ECu },
+    { 70.2f, 31.6f, 0.36f,  1.57f, 1.04f, MK_MESH_LAMP_POST,   0xFFD8E4ECu },
+    { 69.4f, 41.2f, 0.36f,  1.57f, 1.05f, MK_MESH_SANDBAGS,    0xFFD8DCE2u },
+    { 69.4f, 45.2f, 0.36f,  1.57f, 1.05f, MK_MESH_SANDBAGS,    0xFFD8DCE2u },
+    { 64.6f, 32.0f, 0.36f,  0.20f, 1.05f, MK_MESH_CRATE_STACK, 0xFFD4DCE4u },
+    { 64.6f, 52.8f, 0.36f,  1.40f, 1.05f, MK_MESH_CRATE_STACK, 0xFFD4DCE4u },
+    { 74.5f, 45.4f, 0.72f,  3.14f, 1.00f, MK_MESH_CONSOLE,     0xFFE0ECE8u },
+    { 76.6f, 37.2f, 0.72f,  0.00f, 0.98f, MK_MESH_FUEL_BARREL, 0xFFE8D8D0u },
+    { 76.6f, 49.0f, 0.72f,  0.50f, 0.98f, MK_MESH_FUEL_BARREL, 0xFFE8D8D0u }
+};
+
+static void emit_world_props(const MwGame *g, MK_Instance *out, uint32_t *cnt, uint32_t max_out) {
+    const uint32_t n = (uint32_t)(sizeof(MW_WORLD_PROPS) / sizeof(MW_WORLD_PROPS[0]));
+    const MK_World *w = &g->world;
+    for (uint32_t i = 0u; i < n && *cnt < max_out; ++i) {
+        const MwWorldProp *p = &MW_WORLD_PROPS[i];
+        int32_t tx = (int32_t)floorf(p->wx);
+        int32_t ty = (int32_t)floorf(p->wy);
+        float norm;
+        int32_t q;
+        MK_Instance *m;
+        if (tx >= 0 && ty >= 0 && (uint32_t)tx < MW_MAP_W && (uint32_t)ty < MW_MAP_H) {
+            uint32_t tidx = (uint32_t)ty * MW_MAP_W + (uint32_t)tx;
+            uint64_t vis = w->explored_bits[tidx >> 6] | w->visible_bits[tidx >> 6];
+            if (!(vis & (UINT64_C(1) << (tidx & 63u)))) continue;
+        }
+        if (!mk_frustum_sphere_visible(&w->cam, p->wx, p->wy, p->wz + 0.9f, 2.4f * p->scale)) {
+            continue;
+        }
+        norm = fmodf(p->yaw, 2.0f * MK_PI_F);
+        if (norm < 0.0f) norm += 2.0f * MK_PI_F;
+        q = (int32_t)((norm / (2.0f * MK_PI_F)) * 65536.0f);
+        m = &out[(*cnt)++];
+        m->wx         = p->wx;
+        m->wy         = p->wy;
+        m->wz         = p->wz;
+        m->scale      = p->scale;
+        m->yaw_u16    = (uint16_t)(q & 0xFFFF);
+        m->mesh_id    = p->mesh_id;
+        m->flags_team = (uint16_t)(MK_ENT_ACTIVE | MK_ENT_VISIBLE | (MK_TEAM_NEUTRAL << 8));
+        m->height_q8  = 256u;
+        m->rgba_tint  = p->abgr;
+        m->entity_id  = 0xFFFE0000u + i;
+    }
+}
+
 uint32_t mw_game_build_overlay(MwGame *g, MK_Instance *out, uint32_t max_out) {
     uint32_t cnt = 0u;
     float bob;
     if (!g || !out || max_out == 0u) return 0u;
     bob = sinf(g->sim_time * 3.5f) * 0.14f;
+
+    /* Frustum-culled Wasteland 3 harbor props (streetlamps, pipes, crates, sandbags, consoles, Kestrel-9) */
+    emit_world_props(g, out, &cnt, max_out);
 
     /* Emerald extraction pad beacons */
     add_marker(out, &cnt, max_out, 78.0f, 43.0f, 0.72f, 1.35f + bob, 1.25f, 0xFF88FF44u, 0xFFE00001u);

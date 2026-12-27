@@ -12,7 +12,7 @@ extern "C" {
 #endif
 
 #define MW_MAX_ENTITIES   64u
-#define MW_MAX_INST       256u
+#define MW_MAX_INST       384u
 #define MW_MAX_LABELS     24u
 #define MW_MAX_POPUPS     16u
 #define MW_MAX_VFX        32u
@@ -445,6 +445,13 @@ typedef struct MwGame {
     float        alert_active;
     int          alert_inter_idx;
     int          cellmate_called;
+
+    /* v0.12 Natural articulated GPU animation state (transient, excluded from MWSV v3) */
+    float        anim_phase[MW_MAX_ENTITIES];
+    float        anim_amp[MW_MAX_ENTITIES];
+    float        anim_fire_t[MW_MAX_ENTITIES];
+    float        anim_px[MW_MAX_ENTITIES];
+    float        anim_py[MW_MAX_ENTITIES];
 } MwGame;
 
 int      mw_game_init(MwGame *g, float aspect, uint32_t seed);

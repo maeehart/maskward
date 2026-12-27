@@ -627,6 +627,75 @@ static void test_harbor_compact_ending(void) {
     assert(strstr(mw_story_ending_prose(s.flags), "Dren") != NULL);
 }
 
+static void test_v012_anim_and_props(void) {
+    MwGame g;
+    MK_Instance ov[256];
+    uint32_t ov_n;
+    int saw_idle = 0, saw_walk = 0, saw_brace = 0, saw_lamp = 0, saw_skiff = 0;
+
+    assert(mw_game_init(&g, 16.0f / 9.0f, 512u));
+    skip_to_explore(&g);
+    mw_game_tick(&g, 0.03f);
+
+    /* Idle breathing packs amp6 == 4 (act == 0), never colliding with static 256 */
+    for (uint32_t i = 0u; i < g.world.instance_count; ++i) {
+        if (g.world.instances[i].entity_id == g.oran_id) {
+            uint16_t hq = g.world.instances[i].height_q8;
+            uint32_t amp6 = (hq >> 8) & 63u;
+            uint32_t act  = (hq >> 14) & 3u;
+            assert(hq != 256u && act == 0u && amp6 <= 8u && amp6 >= 2u);
+            saw_idle = 1;
+        }
+    }
+    assert(saw_idle);
+
+    /* Free movement drives walking stride amp6 > 12 */
+    mw_game_set_move_input(&g, 0.0f, 1.0f);
+    for (int t = 0; t < 18; ++t) mw_game_tick(&g, 0.025f);
+    for (uint32_t i = 0u; i < g.world.instance_count; ++i) {
+        if (g.world.instances[i].entity_id == g.oran_id) {
+            uint16_t hq = g.world.instances[i].height_q8;
+            if (((hq >> 8) & 63u) > 12u && ((hq >> 14) & 3u) == 0u) saw_walk = 1;
+        }
+    }
+    assert(saw_walk);
+    mw_game_set_move_input(&g, 0.0f, 0.0f);
+
+    /* Cistern viewport emits environmental streetlamps / pipes via overlay */
+    ov_n = mw_game_build_overlay(&g, ov, 256u);
+    for (uint32_t i = 0u; i < ov_n; ++i) {
+        if (ov[i].mesh_id == MK_MESH_LAMP_POST) saw_lamp = 1;
+    }
+    assert(saw_lamp);
+
+    /* Sky-Dock camera + explored pad emits Kestrel-9 extraction hover-skiff on the apron */
+    g.world.px[g.oran_id] = 76.5f; g.world.py[g.oran_id] = 43.0f;
+    g.world.pz[g.oran_id] = mk_sample_ground_z(&g.world, 76.5f, 43.0f);
+    g.world.cam.target[0] = 78.0f; g.world.cam.target[1] = 43.0f; g.world.cam.target[2] = 1.2f;
+    g.follow_cam_dirty = 0;
+    mk_cam_update(&g.world.cam);
+    mw_game_tick(&g, 0.02f);
+    ov_n = mw_game_build_overlay(&g, ov, 256u);
+    for (uint32_t i = 0u; i < ov_n; ++i) {
+        if (ov[i].mesh_id == MK_MESH_SKIFF) saw_skiff = 1;
+    }
+    assert(saw_skiff);
+
+    /* Combat BRACE stance packs crouch act == 1 */
+    begin_cistern_fight(&g);
+    for (int t = 0; t < 12; ++t) mw_game_tick(&g, 0.04f);
+    assert(mw_game_activate_brace(&g));
+    mw_game_tick(&g, 0.02f);
+    for (uint32_t i = 0u; i < g.world.instance_count; ++i) {
+        if (g.world.instances[i].entity_id == g.oran_id) {
+            uint16_t hq = g.world.instances[i].height_q8;
+            if (((hq >> 14) & 3u) == 1u && ((hq >> 8) & 63u) >= 40u) saw_brace = 1;
+        }
+    }
+    assert(saw_brace);
+    mw_game_destroy(&g);
+}
+
 int main(void) {
     test_world_scale_and_connectivity();
     test_opening_cine_and_close_only_cones();
@@ -635,6 +704,7 @@ int main(void) {
     test_stewardship_secret_ending();
     test_staged_opening_and_role_ai();
     test_harbor_compact_ending();
-    printf("ALL MASKWARD v0.11.0 TESTS PASSED (sealed cells/cage, iceberg script, civilian/medic/trader meshes, LoS lines & cover edges)\n");
+    test_v012_anim_and_props();
+    printf("ALL MASKWARD v0.12.0 TESTS PASSED (articulated GPU anim, culled walls/bars/canopies, harbor props & Kestrel-9, shadows)\n");
     return 0;
 }

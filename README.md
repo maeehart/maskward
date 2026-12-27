@@ -2,9 +2,19 @@
 
 **A branching-narrative tactical escape game** built in freestanding C99 on top of [`monokernel-iso`](https://github.com/maeehart/monokernel-iso) (included as the `engine/` git submodule).
 
-*Current milestone: **v0.11.0 — Character Bible & Subtext Script, Sealed Cells & Cage, 3 New Silhouettes & Battle LoS/Cover UI***
+*Current milestone: **v0.12.0 — Wasteland 3 Engine Visuals, Natural Articulated GPU Animation, Culled Architecture, Harbor Props (`Kestrel-9`), & Mali G4+Shadow Performance (`92–120 fps`)***
 
 > **Original IP notice:** *Maskward* is a completely original sci-fi setting, cast, and script. It explores the broad genre question of whether humanity should yield self-rule to benevolent superintelligent AIs — with zero borrowed characters, factions, locations, terminology, or text.
+
+## Live Phone Verification (v0.12.0 · Mali-G57 MC2 · 2388×1080 · 92–120 fps · Real-Time Shadows)
+
+| Cell 1: Real Iron Bars, Puddles & Shadows (`120 fps`) | Armed Mid-Stride & Cell 2 Tomas (`94 fps`) | Wide Breach: Streetlamps, Pipes, Med-Chest & Slag (`100 fps`) |
+|---|---|---|
+| ![v0.12 Cell 1](docs/phone_v012_cell1.png) | ![v0.12 Walk](docs/phone_v012_walk.png) | ![v0.12 Breach](docs/phone_v012_breach.png) |
+
+| Combat Cover Crouch, Crimson Alarm & LoS (`93 fps`) | Sunken Market: Covered Bazaar Canopies & Canal | Sky-Dock Pier: `Kestrel-9` Hover-Skiff & Apron |
+|---|---|---|
+| ![v0.12 Combat](docs/phone_v012_combat.png) | ![v0.12 Market](docs/biome_v012_market.png) | ![v0.12 Sky-Dock](docs/biome_v012_skydock.png) |
 
 ## Live Phone Verification (v0.11.0 · Mali-G57 MC2 · 2388×1080 · 89–120 fps)
 

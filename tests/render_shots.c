@@ -44,7 +44,7 @@ static void snap_zone(MwGame *g, MK_Renderer *ren, MK_Instance *ov, int w, int h
     mw_game_tick(g, 0.016f);
     if (g->tile_colors_dirty) { mk_renderer_set_tile_colors(ren, g->tile_colors, MW_MAP_SZ); g->tile_colors_dirty = 0; }
     if (g->entity_tints_dirty) { mk_renderer_set_entity_tints(ren, g->entity_tints, MW_MAX_ENTITIES); g->entity_tints_dirty = 0; }
-    ov_n = mw_game_build_overlay(g, ov, 160u);
+    ov_n = mw_game_build_overlay(g, ov, 256u);
     mk_renderer_set_overlay(ren, ov, ov_n);
     mk_renderer_render(ren, &g->world, w, h, &rs);
     glFinish();
@@ -58,7 +58,7 @@ int main(int argc, char **argv) {
     EGLDisplay dpy; EGLConfig cfg; EGLint ncfg = 0;
     EGLSurface surf = EGL_NO_SURFACE; EGLContext ctx;
     GLuint fbo = 0u, col = 0u, dep = 0u; int use_fbo = 0;
-    MK_RenderCaps caps; MK_Renderer *ren; MwGame g; MK_Instance ov[160]; char path[256];
+    MK_RenderCaps caps; MK_Renderer *ren; MwGame g; MK_Instance ov[256]; char path[256];
     const EGLint pbuf_cfg[] = {
         EGL_SURFACE_TYPE, EGL_PBUFFER_BIT, EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT,
         EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8,
@@ -110,6 +110,7 @@ int main(int argc, char **argv) {
     mw_game_skip_cine(&g);
     ren = mk_renderer_create(MW_MAX_INST, MW_MAP_W, MW_MAP_H, &caps);
     if (!ren) { fprintf(stderr, "mk_renderer_create failed\n"); return 1; }
+    mk_renderer_set_flags(ren, mk_renderer_get_flags(ren) | MK_RF_SHADOWS | MK_RF_NO_COVER_MARKERS);
     printf("RENDERER: %s | map=%ux%u (%u tiles)\n", caps.renderer_str, MW_MAP_W, MW_MAP_H, MW_MAP_SZ);
 
     snprintf(path, sizeof(path), "%s/v06_cistern.ppm", out_dir);

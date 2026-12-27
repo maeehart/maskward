@@ -201,7 +201,7 @@ static void build_zone_market(MK_World *w, uint32_t *tc, MwWorldData *wd, uint32
     const uint32_t sand      = MW_RGBA(146, 128, 98);
     const uint32_t plaza     = MW_RGBA(162, 142, 110);
     const uint32_t wall_s    = MW_RGBA(112, 92, 74);
-    const uint32_t stall_red = MW_RGBA(158, 66, 56);
+    const uint32_t stall_red = MW_RGBA(172, 68, 56);
     const uint32_t stall_gld = MW_RGBA(168, 128, 52);
     const uint32_t bridge    = MW_RGBA(134, 130, 122);
     const uint32_t wcol      = water_col_for_tide(tide);

@@ -17,7 +17,7 @@ static MwGame         g_game;
 static int            g_game_ready = 0;
 static MK_Renderer   *g_ren = NULL;
 static MK_RenderCaps  g_caps;
-static MK_Instance    g_overlay[160];
+static MK_Instance    g_overlay[256];
 static int            g_vw = 1280;
 static int            g_vh = 720;
 static double         g_last_ms = 0.0;
@@ -67,10 +67,14 @@ JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeInit(JNIEnv *en
         g_game.entity_tints_dirty = 1;
     }
     g_ren = mk_renderer_create(MW_MAX_INST, MW_MAP_W, MW_MAP_H, &g_caps);
+    if (g_ren) {
+        mk_renderer_set_flags(g_ren, mk_renderer_get_flags(g_ren) |
+                              MK_RF_TOP4_LIGHTS | MK_RF_SHADOWS | MK_RF_SHADOW_HALF_RATE | MK_RF_NO_COVER_MARKERS);
+    }
     g_last_ms = now_ms();
     g_fps_acc = 0.0;
     g_fps_n = 0;
-    LOGI("Initialized v0.11.0: %s | map=%ux%u | ready=%d", g_caps.renderer_str, MW_MAP_W, MW_MAP_H, g_game_ready);
+    LOGI("Initialized v0.12.0: %s | map=%ux%u | ready=%d", g_caps.renderer_str, MW_MAP_W, MW_MAP_H, g_game_ready);
 }
 
 JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeResize(JNIEnv *env, jclass cls, jint w, jint h) {
@@ -148,7 +152,7 @@ JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeDraw(JNIEnv *en
         mk_renderer_set_entity_tints(g_ren, g_game.entity_tints, MW_MAX_ENTITIES);
         g_game.entity_tints_dirty = 0;
     }
-    ov_n = mw_game_build_overlay(&g_game, g_overlay, 160u);
+    ov_n = mw_game_build_overlay(&g_game, g_overlay, 256u);
     mk_renderer_set_overlay(g_ren, g_overlay, ov_n);
     mk_renderer_render(g_ren, &g_game.world, g_vw, g_vh, &rs);
 
