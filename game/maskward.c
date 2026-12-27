@@ -345,11 +345,34 @@ static void add_interact(MwGame *g, MwInteractKind kind, uint8_t auto_trig, uint
     snprintf(it->label, sizeof(it->label), "%s", label ? label : "INTERACT");
 }
 
+static void open_oran_cell_gate(MwGame *g) {
+    uint32_t floor_cell = MW_RGBA(94, 92, 92);
+    for (int32_t y = 4; y <= 7; ++y) {
+        uint32_t idx = (uint32_t)y * MW_MAP_W + 6u;
+        mk_set_tile(&g->world, 6, y, MK_TILE_WALKABLE);
+        mk_set_tile_height(&g->world, 6, y, 0.0f);
+        g->tile_colors[idx] = floor_cell;
+    }
+    g->tile_colors_dirty = 1;
+}
+
+static void open_nila_cage(MwGame *g) {
+    uint32_t floor_cat = MW_RGBA(118, 92, 76);
+    for (int32_t y = 52; y <= 53; ++y) {
+        uint32_t idx = (uint32_t)y * MW_MAP_W + 21u;
+        mk_set_tile(&g->world, 21, y, MK_TILE_WALKABLE);
+        mk_set_tile_height(&g->world, 21, y, 0.0f);
+        g->tile_colors[idx] = floor_cat;
+    }
+    g->tile_colors_dirty = 1;
+}
+
 static void populate_interacts(MwGame *g) {
     g->interact_count = 0u;
     /* Zone 1: Salt Cistern */
-    add_interact(g, MW_INT_CELLMATE, 0, 0,  3.5f, 10.5f, 2.5f, 0xFFF0D060u, "CELLMATE");
-    add_interact(g, MW_INT_LORE,     0, 0,  3.5f,  2.5f, 2.3f, 0xFF88D8FFu, "LOG: NOTICE 411");
+    add_interact(g, MW_INT_CELL_GATE,0, 0,  3.5f,  2.5f, 2.5f, 0xFF40B8FFu, "DRAIN STASH");
+    add_interact(g, MW_INT_CELLMATE, 0, 0,  3.5f, 10.5f, 3.6f, 0xFFF0D060u, "TOMAS");
+    add_interact(g, MW_INT_LORE,     0, 0,  8.5f, 17.5f, 2.4f, 0xFF88D8FFu, "LOG: NOTICE 411");
     add_interact(g, MW_INT_SCENE,    1, MW_SCENE_KESS,   17.5f, 10.5f, 4.2f, 0xFF44C8FFu, "WARDEN KESS");
     add_interact(g, MW_INT_SCENE,    0, MW_SCENE_BREACH, 12.5f, 21.0f, 3.6f, 0xFF5555FFu, "NORTH BREACH");
     add_interact(g, MW_INT_MEDCACHE, 1, 0, 21.5f, 22.5f, 2.0f, 0xFF68F088u, "MED-CACHE");
@@ -358,19 +381,19 @@ static void populate_interacts(MwGame *g) {
     add_interact(g, MW_INT_LORE,     0, 1,  3.5f, 36.5f, 2.4f, 0xFF88D8FFu, "LOG: QUOTA");
     add_interact(g, MW_INT_VALVE,    0, 0,  8.5f, 49.5f, 2.6f, 0xFF42A8FFu, "STEAM VALVE");
     add_interact(g, MW_INT_SCENE,    1, MW_SCENE_BRAM,   16.5f, 38.5f, 3.6f, 0xFF4298FFu, "FOREMAN BRAM");
-    add_interact(g, MW_INT_NILA,     0, 0, 25.5f, 51.5f, 2.8f, 0xFF78E8FFu, "RESCUE NILA");
+    add_interact(g, MW_INT_NILA,     0, 0, 21.5f, 52.5f, 2.8f, 0xFF78E8FFu, "UNLOCK NILA");
     add_interact(g, MW_INT_SALVAGE,  1, 0, 27.5f, 34.5f, 2.0f, 0xFF48D8FFu, "SALVAGE CELL");
 
     /* Zone 3: Sunken Market & Canal */
-    add_interact(g, MW_INT_PIP,      0, 0, 36.5f,  6.5f, 2.6f, 0xFF80D0F0u, "DOCKHAND PIP");
-    add_interact(g, MW_INT_VOSS,     0, 0, 33.5f, 12.5f, 2.8f, 0xFFE888E0u, "MERCHANT VOSS");
+    add_interact(g, MW_INT_PIP,      0, 0, 36.5f,  6.5f, 2.6f, 0xFF80D0F0u, "DOCK KID PIP");
+    add_interact(g, MW_INT_VOSS,     0, 0, 30.5f,  3.5f, 2.8f, 0xFFE888E0u, "SMUGGLER VOSS");
     add_interact(g, MW_INT_LORE,     0, 2, 33.5f, 20.5f, 2.4f, 0xFF88D8FFu, "LOG: VOTED YES");
     add_interact(g, MW_INT_SCENE,    1, MW_SCENE_MARKET, 45.5f, 14.5f, 3.8f, 0xFF68C8E8u, "CHECKPOINT");
     add_interact(g, MW_INT_MEDCACHE, 1, 0, 52.5f,  5.5f, 2.0f, 0xFF68F088u, "MED-CACHE");
     add_interact(g, MW_INT_SALVAGE,  1, 0, 52.5f,  7.5f, 2.0f, 0xFF48D8FFu, "DEAD-DROP");
 
     /* Zone 4: Subterranean Archive Vault */
-    add_interact(g, MW_INT_LORE,     0, 3, 40.5f, 36.5f, 2.5f, 0xFF88D8FFu, "LOG: CASUALTIES");
+    add_interact(g, MW_INT_LORE,     0, 3, 40.5f, 36.5f, 2.5f, 0xFF88D8FFu, "LOG: RISK SHEET");
     add_interact(g, MW_INT_LORE,     0, 4, 40.5f, 50.5f, 2.5f, 0xFF88D8FFu, "LOG: ORAN FILE");
     add_interact(g, MW_INT_ENCOUNTER,1, 3, 46.5f, 36.5f, 3.8f, 0xFF6AB8FFu, "VAULT WARDENS");
     add_interact(g, MW_INT_OVERRIDE, 0, 0, 46.5f, 47.5f, 2.7f, 0xFF88F0FFu, "OVERRIDE");
@@ -385,11 +408,11 @@ static void populate_interacts(MwGame *g) {
 
     /* Zone 6: Sky-Dock Pier */
     add_interact(g, MW_INT_ENCOUNTER,1, 5, 68.5f, 43.5f, 4.2f, 0xFF4E7EF2u, "CAPT. DREN");
-    add_interact(g, MW_INT_SKIFF,    0, 0, 78.0f, 43.0f, 3.6f, 0xFF88FF66u, "SKIFF RAMP");
+    add_interact(g, MW_INT_SKIFF,    0, 0, 78.0f, 43.0f, 3.6f, 0xFF88FF66u, "KESTREL-9");
 }
 
 static void populate_cast(MwGame *g) {
-    /* Player starts solo in Detention Block B */
+    /* Player starts solo in locked Cell 1 of Block B */
     g->oran_id = spawn_unit(g, 3.0f, 5.0f, MK_TEAM_SQUAD, MK_MESH_RANGER,
                             64.0f, 16.0f, 11.5f, 10.0f, 255u, 0u);
     g->tarek_id = UINT32_MAX;
@@ -401,7 +424,8 @@ static void populate_cast(MwGame *g) {
     if (g->cellmate_id != UINT32_MAX) g->world.yaw[g->cellmate_id] = 0.0f;
     g->nila_npc_id = spawn_unit(g, 25.0f, 51.0f, MK_TEAM_NEUTRAL, MK_MESH_RANGER, 44.0f, 0.0f, 1.0f, 0.0f, 255u, 2u);
     if (g->nila_npc_id != UINT32_MAX) g->world.yaw[g->nila_npc_id] = -2.35f;
-    g->voss_id  = spawn_unit(g, 33.0f, 12.0f, MK_TEAM_NEUTRAL, MK_MESH_RANGER, 40.0f, 0.0f, 1.0f, 0.0f, 255u, 2u);
+    g->voss_id  = spawn_unit(g, 30.0f,  3.0f, MK_TEAM_NEUTRAL, MK_MESH_RANGER, 40.0f, 0.0f, 1.0f, 0.0f, 255u, 2u);
+    if (g->voss_id != UINT32_MAX) g->world.yaw[g->voss_id] = 0.78f;
     g->pip_id   = spawn_unit(g, 36.0f,  6.0f, MK_TEAM_NEUTRAL, MK_MESH_RANGER, 30.0f, 0.0f, 1.0f, 0.0f, 255u, 2u);
     g->shard_id = spawn_unit(g, 55.5f, 43.0f, MK_TEAM_NEUTRAL, MK_MESH_MARKER, 99.0f, 0.0f, 1.0f, 0.0f, 255u, 3u);
 
@@ -650,7 +674,7 @@ static void reset_world_and_campaign(MwGame *g, uint32_t seed) {
     update_entity_tints(g);
     reset_camera_to_oran(g);
     step_world(g, 0.016f);
-    set_log(g, "Use left stick to move freely. Press [A] to talk or inspect.");
+    set_log(g, "Cell 1 is locked. Check the loose drain grate inside your cell.");
 }
 
 int mw_game_init(MwGame *g, float aspect, uint32_t seed) {
@@ -718,16 +742,16 @@ static void show_info(MwGame *g, const char *kicker, const char *title, const ch
 void mw_game_show_dossier(MwGame *g) {
     if (!g) return;
     if (g->info_open) { mw_game_close_info(g); return; }
-    show_info(g, "WHO'S WHO · VERKH HARBOR", "Factions & Key People",
-              "AURELIAN CONCORD — Harbor regime run by AI Archon Solis. Keeps power, pumps & clinics working, "
-              "while silencing dissent and running prisons.\n\n"
-              "VAELOR COVENANT — Armed human-freedom rebels trying to shatter AI rule, even if it causes blackouts.\n\n"
-              "KESS — Corrupt jailer selling captives to both sides.\n"
-              "TAREK — Vaelor rebel rifleman (heavy fire).\n"
-              "MAREN — Concord clinic medic (heals +10 HP).\n\n"
-              "ENEMY ROLES — Scouts flank; Riflemen seek range/high ground; Suppressors pin AP; "
-              "Leaders focus wounded targets. Nameplates show their role. Guards spend AP to move, fire and brace.\n"
-              "DREN — Sky-Dock captain who lost his rescue crew to rebel bombing. Hear his radio in Cargo Yards.");
+    show_info(g, "WHO'S WHO · VERKH HARBOR", "Your Drive & Both Sides",
+              "YOUR DRIVE: Rigged District Four vote count plus clinic logs showing the charter cut winter deaths.\n\n"
+              "CONCORD: Solis's harbor government. Wants the drive burned.\n"
+              "VAELOR: Armed anti-AI rebels. Want only the vote-rigging leaked.\n\n"
+              "TOMAS: Dock mechanic locked in Cell 2. Jammed your latch.\n"
+              "KESS: Jailer selling you to the highest bidder.\n"
+              "TAREK: Vaelor bomber (heavy rifle).\n"
+              "MAREN: Concord clinic medic (heals +10 HP).\n"
+              "VOSS: Smuggler hiding behind the west Market awnings.\n"
+              "DREN: Pier captain holding Kestrel-9.");
 }
 
 static void start_encounter(MwGame *g, int enc_id) {
@@ -826,7 +850,7 @@ static void start_encounter(MwGame *g, int enc_id) {
         set_log(g, "DREN: aimed leader, rifleman & suppressor. Their scout arrives on R3.");
     } else {
         char msg[160];
-        snprintf(msg, sizeof(msg), "CONTACT: %u initial + %u reserve(s). Guards flank and take cover—use BRACE!", spawned, pending);
+        snprintf(msg, sizeof(msg), "CONTACT: %u initial + %u reserve(s). Guards flank and take cover; use BRACE!", spawned, pending);
         set_log(g, msg);
     }
 }
@@ -1165,7 +1189,7 @@ static void start_cine_combat(MwGame *g, int enc_id, uint32_t spotter_uid, float
         snprintf(g->cine_strap_sub, sizeof(g->cine_strap_sub), "Spotted! Sniper holding the crane deck");
     } else if (enc_id == 3) {
         snprintf(g->cine_strap_title, sizeof(g->cine_strap_title), "ARCHIVE WARDENS");
-        snprintf(g->cine_strap_sub, sizeof(g->cine_strap_sub), "Security alert — rifles raised");
+        snprintf(g->cine_strap_sub, sizeof(g->cine_strap_sub), "Security alert; rifles raised");
     } else {
         snprintf(g->cine_strap_title, sizeof(g->cine_strap_title), "CONTACT!");
         snprintf(g->cine_strap_sub, sizeof(g->cine_strap_sub), "Hostile squad engaged");
@@ -1211,7 +1235,7 @@ static void finish_cine(MwGame *g) {
         g->phase = MW_PHASE_EXPLORE;
         reset_camera_to_oran(g);
         g->save_dirty = 1;
-        set_log(g, "Detention Block B. Watch amber sight cones — press [A] at glowing markers.");
+        set_log(g, "Cell 1 is locked. Check the loose drain grate inside your cell.");
     } else if (m == MW_CINE_SCENE && tscene >= 0 && tscene < (int)MW_SCENE_COUNT) {
         if (tscene == (int)MW_SCENE_BREACH) spawn_breach_pair(g);
         mw_story_begin_scene(&g->story, (MwSceneId)tscene);
@@ -1258,7 +1282,7 @@ static void update_cine(MwGame *g, float dt) {
         if (t < 0.85f) {
             tx = 3.5f; ty = 5.5f; dist = 15.5f; yaw = -1.10f;
             snprintf(g->cine_strap_title, sizeof(g->cine_strap_title), "DETENTION BLOCK B");
-            snprintf(g->cine_strap_sub, sizeof(g->cine_strap_sub), "Escape Verkh Harbor before dawn");
+            snprintf(g->cine_strap_sub, sizeof(g->cine_strap_sub), "Cell 1 and Cell 2 are locked. Kess took your coat.");
             g->cine_strap_argb = 0xFF5EE8C2u;
         } else if (t < 2.65f) {
             float k = smoothstep01((t - 0.85f) / 0.85f);
@@ -1267,7 +1291,7 @@ static void update_cine(MwGame *g, float dt) {
             dist = 15.5f + (16.8f - 15.5f) * k;
             yaw = -1.10f;
             snprintf(g->cine_strap_title, sizeof(g->cine_strap_title), "WARDEN KESS · JAILER");
-            snprintf(g->cine_strap_sub, sizeof(g->cine_strap_sub), "Avoid amber sight cones or confront her for the gate code");
+            snprintf(g->cine_strap_sub, sizeof(g->cine_strap_sub), "She holds the keys and wants the highest bidder.");
             g->cine_strap_argb = 0xFFF2C15Au;
         } else if (t < 4.45f) {
             float k = smoothstep01((t - 2.65f) / 0.70f);
@@ -1276,7 +1300,7 @@ static void update_cine(MwGame *g, float dt) {
             dist = 16.8f + (17.5f - 16.8f) * k;
             yaw = -1.10f;
             snprintf(g->cine_strap_title, sizeof(g->cine_strap_title), "NORTH BREACH");
-            snprintf(g->cine_strap_sub, sizeof(g->cine_strap_sub), "Vaelor sabotage wall — press [A] at the gold ring");
+            snprintf(g->cine_strap_sub, sizeof(g->cine_strap_sub), "Vaelor crew is rigging this wall. Press [A] later.");
             g->cine_strap_argb = 0xFFFF6858u;
         } else {
             float k = smoothstep01((t - 4.45f) / 0.95f);
@@ -1284,8 +1308,8 @@ static void update_cine(MwGame *g, float dt) {
             ty = 21.0f + (5.5f - 21.0f) * k;
             dist = 17.5f + (18.5f - 17.5f) * k;
             yaw = -1.10f;
-            snprintf(g->cine_strap_title, sizeof(g->cine_strap_title), "ORAN · ESCAPE");
-            snprintf(g->cine_strap_sub, sizeof(g->cine_strap_sub), "Slip past sightlines or approach glowing [A] markers");
+            snprintf(g->cine_strap_title, sizeof(g->cine_strap_title), "ORAN · CELL 1");
+            snprintf(g->cine_strap_sub, sizeof(g->cine_strap_sub), "Grab your drive from the drain grate to trip the bars.");
             g->cine_strap_argb = 0xFF5EE8C2u;
         }
         g->world.cam.target[0] = tx;
@@ -1465,12 +1489,28 @@ static int trigger_interact(MwGame *g, uint32_t idx) {
             it->used = 1u;
             start_cine_combat(g, (int)it->param, UINT32_MAX, it->wx, it->wy);
             return 1;
+        case MW_INT_CELL_GATE:
+            it->used = 1u;
+            g->story.flags |= MW_FLAG_CELL_UNLOCKED;
+            open_oran_cell_gate(g);
+            spawn_vfx_ring(g, 6.5f, 5.5f, 0.2f, 0xFF68E8FFu);
+            spawn_popup(g, it->wx, it->wy, mk_sample_ground_z(&g->world, it->wx, it->wy) + 1.0f,
+                        "CELL UNLOCKED", 0xFF68E8FFu);
+            push_sound(g, MW_SND_SHIFT);
+            show_info(g, "CELL 1 · DRAIN STASH", "Drive Recovered, Latch Open",
+                      "You pull the District Four glass drive and your short pistol from the drain pipe. "
+                      "It still holds both files: the rigged vote count and the clinic logs.\n\n"
+                      "Inside the wet breaker box, the magnetic latch clicks dead from the pump surge. "
+                      "Your cell bars slide open. Tomas in Cell 2 is still locked behind his manual bolt.");
+            set_log(g, "Cell 1 unlocked! Talk to Tomas in Cell 2 or head east toward Kess.");
+            g->save_dirty = 1;
+            return 1;
         case MW_INT_MEDCACHE:
             it->used = 1u;
             heal_squad(g, 26.0f);
             spawn_popup(g, it->wx, it->wy, mk_sample_ground_z(&g->world, it->wx, it->wy), "+26 HP SQUAD", 0xFF68F088u);
             push_sound(g, MW_SND_HEAL);
-            set_log(g, "Med-cache opened! Whole squad restored +26 HP.");
+            set_log(g, "Med-kit opened. Squad recovered +26 HP.");
             g->save_dirty = 1;
             return 1;
         case MW_INT_SALVAGE:
@@ -1478,7 +1518,7 @@ static int trigger_interact(MwGame *g, uint32_t idx) {
             g->salvage += 1u;
             spawn_popup(g, it->wx, it->wy, mk_sample_ground_z(&g->world, it->wx, it->wy), "+1 SALVAGE", 0xFFFFD870u);
             push_sound(g, MW_SND_UI_CONFIRM);
-            set_log(g, "Recovered a Salvage Cell! Trade with Merchant Voss in the Sunken Market.");
+            set_log(g, "Picked up a battery cell. Voss behind the west Market awnings pays for these.");
             g->save_dirty = 1;
             return 1;
         case MW_INT_VALVE:
@@ -1488,8 +1528,8 @@ static int trigger_interact(MwGame *g, uint32_t idx) {
                                   (g->story.flags & MW_FLAG_SHARD_PURGED) ? 1 : 0, 1);
             spawn_vfx_ring(g, it->wx, it->wy, 0.25f, 0xFFFFD8C0u);
             push_sound(g, MW_SND_TIDE);
-            show_info(g, "SABOTAGE · RUST FOUNDRY", "Steam Lines Vented",
-                      "Scalding vapor floods the smelter walkways. If combat breaks out with Foreman Bram's crew, "
+            show_info(g, "RUST FOUNDRY · STEAM LINE", "Valves Cracked Open",
+                      "Hot steam pours over the smelter grates. If a fight starts with Bram's crew, "
                       "every Foundry guard starts at -10 HP.");
             g->save_dirty = 1;
             return 1;
@@ -1503,14 +1543,15 @@ static int trigger_interact(MwGame *g, uint32_t idx) {
                 }
             }
             push_sound(g, MW_SND_SHIFT);
-            show_info(g, "ARCHIVE VAULT", "Override Executed",
-                      "One Archive Warden unit loses power and slumps offline against the glass stacks.");
+            show_info(g, "ARCHIVE VAULT", "Breaker Pulled",
+                      "One of the Vault guards drops offline when his relay feed goes dead.");
             g->save_dirty = 1;
             return 1;
         case MW_INT_NILA:
             it->used = 1u;
             g->story.flags |= MW_FLAG_ALLY_NILA;
             g->story.conscience += 1;
+            open_nila_cage(g);
             if (g->nila_npc_id != UINT32_MAX && g->nila_npc_id < g->world.entity_count &&
                 (g->world.flags[g->nila_npc_id] & MK_ENT_ALIVE)) {
                 uint32_t nid = g->nila_npc_id;
@@ -1530,9 +1571,10 @@ static int trigger_interact(MwGame *g, uint32_t idx) {
             }
             update_entity_tints(g);
             push_sound(g, MW_SND_HEAL);
-            show_info(g, "ALLY RECRUITED", "Engineer Nila",
-                      "\"Thanks for breaking that collar. My EMP rig can strip 6 AP off any guard — and keep Dren "
-                      "pinned at the Sky-Dock.\" Nila joins your squad!");
+            show_info(g, "CAGE OPEN · ALLY JOINED", "Nila · Relay Tech",
+                      "Nila rubs her wrists as the cage bars drop. \"Bram locked me in here for helping Tomas "
+                      "copy shift logs. Grabbed my EMP coil on the way in, though. Point me at a guard and "
+                      "I'll strip 6 AP right off his rig.\"");
             g->save_dirty = 1;
             return 1;
         case MW_INT_VOSS:
@@ -1544,9 +1586,9 @@ static int trigger_interact(MwGame *g, uint32_t idx) {
                     if (g->world.team[i] == MK_TEAM_SQUAD) g->world.cold[i].damage += 5.0f;
                 }
                 push_sound(g, MW_SND_UI_CONFIRM);
-                show_info(g, "MERCHANT VOSS · UPGRADED", "Rifle Rails Tuned (+5 DMG)",
-                          "\"Clean salvage! Here's a tuned coil pack for your whole crew (+5 DMG per shot). "
-                          "Bring another cell if you want composite armor.\"");
+                show_info(g, "VOSS · SMUGGLER (UPGRADED)", "Hot Coils (+5 DMG)",
+                          "\"Keep your voice down. Two patrols are watching the east bridge. Good cell, though. "
+                          "I swapped the rails on your sidearms (+5 DMG). Bring one more cell if you want vests.\"");
                 g->save_dirty = 1;
             } else if (g->salvage > 0u && g->voss_tier == 1u) {
                 g->salvage--;
@@ -1559,45 +1601,49 @@ static int trigger_interact(MwGame *g, uint32_t idx) {
                     }
                 }
                 push_sound(g, MW_SND_HEAL);
-                show_info(g, "MERCHANT VOSS · UPGRADED", "Harbor Composite Armor (+15 Max HP)",
-                          "\"Best vest south of the seawall. Full heal and +15 Max HP for everyone standing with you.\"");
+                show_info(g, "VOSS · SMUGGLER (UPGRADED)", "Lined Vests (+15 Max HP)",
+                          "\"Best armor I haven't packed yet. Full patch and +15 Max HP for your whole crew. "
+                          "Now get out before curfew shuts this alley too.\"");
                 g->save_dirty = 1;
             } else if (g->voss_tier >= 2u) {
-                show_info(g, "MERCHANT VOSS", "Empty Shelves",
-                          "\"You bought everything worth carrying, courier. Go catch your boat before dawn.\"");
+                show_info(g, "VOSS · SMUGGLER", "Cart's Packed",
+                          "\"That's everything I can sell without losing my cart. Go catch Kestrel-9 before 05:00.\"");
             } else {
-                show_info(g, "MERCHANT VOSS", "Black-Market Stalls",
-                          "\"Need better coils or armor? Find a Salvage Cell in the Foundry, Market dead-drop, or "
-                          "Cargo Yards and I'll tune your gear.\"");
+                show_info(g, "VOSS · SMUGGLER", "Waiting Out Curfew",
+                          "\"Don't draw eyes over here. Concord locked the bridges before I could pack up, so I'm "
+                          "sitting tight behind these awnings. You're the relay tech? Find me a dead battery cell "
+                          "in the Foundry, east alley, or Yards and I'll solder better coils onto your guns.\"");
             }
             return 1;
         case MW_INT_PIP:
-            show_info(g, "SUNKEN MARKET · DOCKHAND", "Pip",
-                      "\"My mom hates how the Archon tracks every crate. My dad hates remembering the shelling before "
-                      "Solis turned the harbor lights back on. Both of them are right. That's the worst part.\"");
+            show_info(g, "SUNKEN MARKET · DOCK KID", "Pip",
+                      "\"My mom works the ferry office and hates that Solis dropped those votes. My dad runs "
+                      "the water pump and says he remembers fighting over dirty buckets before Solis took over. "
+                      "They yell about it every dinner.\"");
             return 1;
         case MW_INT_CELLMATE:
             if (!(g->story.flags & MW_FLAG_CELL_OPENED)) {
                 g->story.flags |= MW_FLAG_CELL_OPENED;
                 g->story.conscience += 1;
-                show_info(g, "DETENTION BLOCK B", "Chained Engineer",
-                          "\"My bolt's rusted shut — don't stop for me, courier! Read the notice terminal near the south "
-                          "corner, then slip past Kess toward the north bulkhead. Someone's about to blow it open!\"");
+                show_info(g, "CELL 2 · BEHIND BARS", "Tomas · Dock Mechanic",
+                          "Tomas grips his locked bars. \"I tripped the north pump switch when the guards stepped "
+                          "out, so your mag-latch popped. Mine's on the manual padlock and Kess wears the key.\n\n"
+                          "Don't waste time on me. Vaelor tapped the north wall an hour ago. Deal with Kess, "
+                          "then check that wall before the whole block floods.\"");
             } else {
-                show_info(g, "DETENTION BLOCK B", "Chained Engineer",
-                          "\"Go east through the Market or north through the Foundry. Don't waste their noise!\"");
+                show_info(g, "CELL 2 · BEHIND BARS", "Tomas · Dock Mechanic",
+                          "\"Manual key's on Kess's belt. Check the north wall once she's out of your way.\"");
             }
             return 1;
         case MW_INT_SKIFF:
             if (!(g->story.scenes_done_mask & (1u << MW_SCENE_SHARD))) {
-                show_info(g, "SKY-DOCK PIER", "Vault Seal Active",
-                          "The skiff's harbor transponder is locked to Archon Solis's shard in the Archive Vault. "
-                          "Reach the Vault and decide Solis's fate first.");
+                show_info(g, "SKY-DOCK PIER", "Transponder Locked",
+                          "Kestrel-9's launch lock won't clear until you deal with Archon Solis in the Archive Vault.");
                 return 1;
             }
             if (!g->enc_cleared[5]) {
                 show_info(g, "SKY-DOCK PIER", "Ramp Sealed",
-                          "Captain Dren holds the launch lock! Defeat Dren and his squad to unlock the extraction skiff.");
+                          "Captain Dren holds the ramp lock. Clear his squad off the pier to board Kestrel-9.");
                 return 1;
             }
             start_cine_scene(g, MW_SCENE_FINALE, UINT32_MAX, it->wx, it->wy);
@@ -1621,20 +1667,22 @@ int mw_game_interact(MwGame *g) {
 
 void mw_game_get_objective(const MwGame *g, float *out_wx, float *out_wy, char *buf, uint32_t buf_sz) {
     float tx = 78.0f, ty = 43.0f;
-    const char *txt = "Board the Skiff at the Sky-Dock Pier";
+    const char *txt = "Board Kestrel-9 on the Sky-Dock Pier";
     if (!g) return;
-    if (!(g->story.scenes_done_mask & (1u << MW_SCENE_KESS))) {
-        tx = 17.5f; ty = 10.5f; txt = "Confront Warden Kess in the Salt Cistern";
+    if (!(g->story.flags & MW_FLAG_CELL_UNLOCKED)) {
+        tx = 3.5f; ty = 2.5f; txt = "Pry the drain grate in Cell 1 for your drive";
+    } else if (!(g->story.scenes_done_mask & (1u << MW_SCENE_KESS))) {
+        tx = 17.5f; ty = 10.5f; txt = "Talk to Tomas or face Warden Kess";
     } else if (!(g->story.scenes_done_mask & (1u << MW_SCENE_BREACH))) {
-        tx = 12.5f; ty = 21.5f; txt = "Investigate the North Breach Alcove";
+        tx = 12.5f; ty = 21.5f; txt = "Check the north wall breach";
     } else if (!g->enc_cleared[0]) {
-        tx = 17.5f; ty = 10.5f; txt = "Clear the Salt Cistern Breakout";
+        tx = 17.5f; ty = 10.5f; txt = "Break past Kess's Cistern squad";
     } else if (!(g->story.scenes_done_mask & (1u << MW_SCENE_SHARD))) {
-        tx = 55.5f; ty = 43.5f; txt = "Reach Archon Solis's Shard in the Archive Vault";
+        tx = 56.0f; ty = 43.5f; txt = "Take the drive to Solis in the Archive Vault";
     } else if (!(g->story.scenes_done_mask & (1u << MW_SCENE_DREN))) {
-        tx = 76.5f; ty = 24.5f; txt = "Answer Captain Dren on the Cargo Yards radio";
+        tx = 76.5f; ty = 24.5f; txt = "Answer Captain Dren on the Yards radio";
     } else if (!g->enc_cleared[5]) {
-        tx = 70.0f; ty = 43.0f; txt = "Defeat Captain Dren on the Sky-Dock Pier";
+        tx = 70.0f; ty = 43.0f; txt = "Clear Captain Dren off the pier";
     }
     if (out_wx) *out_wx = tx;
     if (out_wy) *out_wy = ty;
@@ -1710,7 +1758,7 @@ static void update_explore(MwGame *g, float dt) {
             if (g->bark_cooldown <= 0.0f) {
                 g->bark_cooldown = 2.0f;
                 push_sound(g, MW_SND_UI_TICK);
-                set_log(g, "Harbor arch sealed! Confront Warden Kess across the Salt Cistern first.");
+                set_log(g, "East arch is locked down. Deal with Warden Kess first.");
             }
         }
         /* Prevent skipping Archon Solis by cutting straight from Cargo Yards onto Sky-Dock */
@@ -1721,7 +1769,7 @@ static void update_explore(MwGame *g, float dt) {
             if (g->bark_cooldown <= 0.0f) {
                 g->bark_cooldown = 2.0f;
                 push_sound(g, MW_SND_UI_TICK);
-                set_log(g, "Sky-Dock ramp locked! Face Archon Solis in the Archive Vault first.");
+                set_log(g, "Pier ramp is locked. Take your drive to Solis in the Archive Vault first.");
             }
         }
         step_d = sqrtf((ox - w->px[oid]) * (ox - w->px[oid]) + (oy - w->py[oid]) * (oy - w->py[oid]));
@@ -1754,15 +1802,16 @@ static void update_explore(MwGame *g, float dt) {
         }
     }
 
-    /* Chained Cellmate callout as Oran exits the north holding cell */
+    /* Tomas calls from behind bars in Cell 2 once Oran unlocks Cell 1 */
     if (!g->cellmate_called && !(g->story.flags & MW_FLAG_CELL_OPENED) &&
-        ox >= 5.2f && ox <= 9.2f && oy >= 3.0f && oy <= 13.0f) {
+        (g->story.flags & MW_FLAG_CELL_UNLOCKED) &&
+        ox >= 4.0f && ox <= 9.2f && oy >= 3.0f && oy <= 13.0f) {
         g->cellmate_called = 1;
         float cx = (g->cellmate_id != UINT32_MAX) ? w->px[g->cellmate_id] : 3.5f;
         float cy = (g->cellmate_id != UINT32_MAX) ? w->py[g->cellmate_id] : 10.5f;
-        spawn_popup(g, cx, cy, mk_sample_ground_z(w, cx, cy) + 0.5f, "Hey! Over here!", 0xFFFFD870u);
+        spawn_popup(g, cx, cy, mk_sample_ground_z(w, cx, cy) + 0.5f, "Psst, Cell 1!", 0xFFFFD870u);
         push_sound(g, MW_SND_UI_TICK);
-        set_log(g, "Chained prisoner calls from the cell beside you! Press [A] to speak.");
+        set_log(g, "Tomas calls through the bars of Cell 2. Press [A] to talk.");
     }
 
     /* Smoothly trail recruited allies behind Oran */
@@ -1888,7 +1937,7 @@ static void update_explore(MwGame *g, float dt) {
                 g->interact_barked[i] = 1u;
                 show_info(g, "SKY-DOCK LOCK", "Answer Dren's Radio First",
                           "Follow the objective back to the Cargo Yards DREN RADIO marker. Dren will explain his "
-                          "terms and you can choose how to weaken—or provision—the final battle.");
+                          "terms and you can decide how to weaken or supply the final fight.");
                 return;
             }
             continue;
@@ -2007,7 +2056,7 @@ static void check_end_conditions(MwGame *g) {
         g->phase = MW_PHASE_ENDED;
         g->outcome = MW_OUTCOME_CAPTURED;
         g->ai_turn_running = 0; g->ai_q_head = g->ai_q_tail = 0u;
-        set_log(g, "CAPTURED — Press Play Again or load your last save.");
+        set_log(g, "CAPTURED: Press Play Again or load your last save.");
         return;
     }
     if (count_alive_enemies(g) == 0u && g->active_encounter >= 0 && g->active_encounter < (int)MW_ENC_COUNT &&
@@ -2918,6 +2967,8 @@ int mw_game_load_file(MwGame *g, const char *path) {
 
     mk_world_reset(&g->world);
     mw_world_build(&g->world, g->tile_colors, &g->wdata, g->tide_level);
+    if (g->story.flags & MW_FLAG_CELL_UNLOCKED) open_oran_cell_gate(g);
+    if (g->story.flags & MW_FLAG_ALLY_NILA)     open_nila_cage(g);
     g->tile_colors_dirty = 1;
     mw_world_setup_lights(&g->world, (g->story.scenes_done_mask & (1u << MW_SCENE_BREACH)) ? 1 : 0,
                           (g->story.flags & MW_FLAG_SHARD_PURGED) ? 1 : 0,
@@ -3127,10 +3178,10 @@ uint32_t mw_game_build_labels(const MwGame *g, MwLabel *out, uint32_t max_out) {
         else if (i == g->nila_id)  { l->kind = MW_LBL_NILA; snprintf(l->text, sizeof(l->text), "%s", role_mode ? "NILA · EMP" : "NILA"); }
         else if (i == g->kess_id)  { l->kind = MW_LBL_WARDEN; snprintf(l->text, sizeof(l->text), "%s%s", al_pfx, role_mode ? "KESS · JAILER" : "KESS"); }
         else if (i == g->bram_id)  { l->kind = MW_LBL_WARDEN; snprintf(l->text, sizeof(l->text), "%s%s", al_pfx, role_mode ? "BRAM · FOREMAN" : "BRAM"); }
-        else if (i == g->voss_id)  { l->kind = MW_LBL_NPC; snprintf(l->text, sizeof(l->text), "VOSS · TRADER"); }
-        else if (i == g->pip_id)      { l->kind = MW_LBL_NPC; snprintf(l->text, sizeof(l->text), "PIP · DOCKHAND"); }
-        else if (i == g->cellmate_id) { l->kind = MW_LBL_PRISONER; snprintf(l->text, sizeof(l->text), "CELLMATE"); }
-        else if (i == g->nila_npc_id && g->nila_id != g->nila_npc_id) { l->kind = MW_LBL_NILA; snprintf(l->text, sizeof(l->text), "NILA · CAPTIVE"); }
+        else if (i == g->voss_id)     { l->kind = MW_LBL_NPC; snprintf(l->text, sizeof(l->text), "VOSS · SMUGGLER"); }
+        else if (i == g->pip_id)      { l->kind = MW_LBL_NPC; snprintf(l->text, sizeof(l->text), "PIP · DOCK KID"); }
+        else if (i == g->cellmate_id) { l->kind = MW_LBL_PRISONER; snprintf(l->text, sizeof(l->text), "TOMAS · INMATE"); }
+        else if (i == g->nila_npc_id && g->nila_id != g->nila_npc_id) { l->kind = MW_LBL_NILA; snprintf(l->text, sizeof(l->text), "NILA · CAGED"); }
         else if (i == g->shard_id)    { l->kind = MW_LBL_EXTRACT; snprintf(l->text, sizeof(l->text), "SOLIS · AI CORE"); }
         else if (i == g->dren_id)     { l->kind = MW_LBL_BOSS; snprintf(l->text, sizeof(l->text), "%s%s", al_pfx, role_mode ? "DREN · CAPTAIN" : "CAPT. DREN"); }
         else                          { l->kind = MW_LBL_ENEMY; snprintf(l->text, sizeof(l->text), "%s%s", al_pfx, ai_role_name(g->unit_role[i])); }
@@ -3294,8 +3345,8 @@ uint32_t mw_game_build_minimap(const MwGame *g, MwMinimapDot *out, uint32_t max_
     for (uint32_t i = 0u; i < g->interact_count && cnt < max_out; ++i) {
         const MwInteract *it = &g->interacts[i];
         if (it->used || it->auto_trigger) continue;
-        if (it->kind == MW_INT_LORE || it->kind == MW_INT_VALVE || it->kind == MW_INT_OVERRIDE ||
-            it->kind == MW_INT_NILA || it->kind == MW_INT_VOSS) {
+        if (it->kind == MW_INT_CELL_GATE || it->kind == MW_INT_LORE || it->kind == MW_INT_VALVE ||
+            it->kind == MW_INT_OVERRIDE || it->kind == MW_INT_NILA || it->kind == MW_INT_VOSS) {
             out[cnt++] = (MwMinimapDot){ it->wx / (float)MW_MAP_W, it->wy / (float)MW_MAP_H, 0xFF70D8FFu, 4u };
         }
     }

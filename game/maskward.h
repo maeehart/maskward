@@ -212,7 +212,8 @@ typedef enum MwInteractKind {
     MW_INT_PIP      = 8, /* Dockhand conversation */
     MW_INT_CELLMATE = 9, /* Chained engineer in Block B */
     MW_INT_ENCOUNTER= 10,/* Auto-triggers tactical combat enc_id (param) */
-    MW_INT_SKIFF    = 11 /* Extraction skiff ramp (requires Dren cleared) */
+    MW_INT_SKIFF    = 11,/* Extraction skiff ramp (requires Dren cleared) */
+    MW_INT_CELL_GATE= 12 /* Pry loose drain grate: recover drive + pistol, unlock Cell 1 */
 } MwInteractKind;
 
 typedef struct MwInteract {

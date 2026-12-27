@@ -2,9 +2,19 @@
 
 **A branching-narrative tactical escape game** built in freestanding C99 on top of [`monokernel-iso`](https://github.com/maeehart/monokernel-iso) (included as the `engine/` git submodule).
 
-*Current milestone: **v0.9.0 — Staged Early Battles, Role-Based NPC Tactics, Dren's Story Arc & Five Endings***
+*Current milestone: **v0.10.0 — Rewritten Drive Story, Locked Cells & Cage, Hidden Smuggler & Plain-English Script***
 
 > **Original IP notice:** *Maskward* is a completely original sci-fi setting, cast, and script. It explores the broad genre question of whether humanity should yield self-rule to benevolent superintelligent AIs — with zero borrowed characters, factions, locations, terminology, or text.
+
+## Live Phone Verification (v0.10.0 · Mali-G57 MC2 · 2388×1080 · 113–119.5 fps)
+
+| Prologue II: Both Halves of the Drive | Locked Cell 1, Cell 2 Bars & `NOTICE 411` Outside (`119 fps`) | Drain Stash Opens Cell 1 Live (`119 fps`) |
+|---|---|---|
+| ![v0.10 Prologue](docs/phone_v010_prologue.png) | ![v0.10 Locked cell](docs/phone_v010_cell_locked.png) | ![v0.10 Drain stash](docs/phone_v010_stash.png) |
+
+| Open Cell 1, Locked Tomas Callout & Kess Cone (`113 fps`) | Updated `WHO` Dossier (`114 fps`) |
+|---|---|
+| ![v0.10 Open cell](docs/phone_v010_cell_open.png) | ![v0.10 WHO dossier](docs/phone_v010_who.png) |
 
 ## Live Phone Verification (v0.9.0 · Mali-G57 MC2 · 2388×1080 · 119 fps)
 
@@ -127,6 +137,23 @@ make all test shots
 # 2. Zero-Gradle Android arm64-v8a APK (requires Android SDK 34 + NDK r28 + JDK 17)
 make apk
 ```
+
+### What's New in v0.10.0
+
+- **One concrete secret and goal:** The whole campaign now revolves around the **District Four glass drive** (proves Archon Solis dropped 1 in 6 "No" votes *and* carries the clinic logs showing winter deaths fell) and catching the **05:00 supply skiff `Kestrel-9`**.
+- **Physically locked prison and Foundry cage:**
+  - **Cell 1** starts sealed behind slate-iron bars (`6,4..7`). Pry the **loose drain grate** inside Cell 1 (`3,2`, `MW_INT_CELL_GATE`) to recover the drive and pistol and trip the dead magnetic latch, dynamically removing the 3D bars (`mk_renderer_set_tile_colors` → `terrain_dirty = 1`).
+  - **Tomas** (`TOMAS · INMATE`) stays locked behind manual iron bars in **Cell 2** (`6,10`) and calls out `"Psst, Cell 1!"` once you step out.
+  - **`LOG: NOTICE 411`** moved out of the holding cell into the public Cistern corridor (`8,17`).
+  - **Engineer Nila** (`NILA · CAGED`) starts physically locked inside a Foundry cage (`21,52..53`) until unlocked.
+- **Hidden black-market trader:** **Voss** (`VOSS · SMUGGLER`) moved out of the open Market plaza behind the shaded west awnings (`30,3`), waiting out the bridge curfew.
+- **Plain-English story rewrite:** Rewrote `game/story.c` and in-world labels/modals in `game/maskward.c` (plus `WHO` dossier, straps, barks, endings, and 6 Lore logs) without slogans or em-dashes, while keeping staged encounters, round-3 reserves, role-based NPC AI + AP economy, Dren's radio arc, 5 endings, and `MWSV` v3 saves (restoring open gates from persisted flags).
+
+### Verified Test Results (v0.10.0)
+
+- **Strict C99 tests:** `ALL MASKWARD v0.10.0 TESTS PASSED (locked cells/cage, drive rewrite, Voss alley, role AI + AP, reserves/save v3, Dren arc, 5 endings)` under `-std=c99 -Wall -Wextra -Werror -Wpedantic`.
+- **Headless GLES3:** All 6 biome renders (`cistern`, `foundry`, `market`, `vault`, `yards`, `skydock`) completed with `draws=4 tris=38032 err=0x0`; visually verified locked Cell 1/2 bars, `NOTICE 411` outside Block B, and Voss behind the west Market awnings.
+- **Android hardware (Mali-G57 MC2, `2388×1080`, `PERFORMANCE` Game Mode):** `libmaskward.so` **`367K`**, `maskward-debug.apk` **`417K`** (`versionCode 12`, `versionName 0.10.0`), cold launch **`319 ms`**, **`119.5 fps`** idle (`113–114 fps` mid-walk with active sight cones and modals), zero GL errors.
 
 ### What's New in v0.9.0
 

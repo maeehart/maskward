@@ -39,7 +39,8 @@ enum {
     MW_FLAG_DREN_MERCY     = 1u << 26,
     MW_FLAG_DREN_EXPOSE    = 1u << 27,
     MW_FLAG_DREN_SABOTAGE  = 1u << 28,
-    MW_FLAG_END_COMMON     = 1u << 29
+    MW_FLAG_END_COMMON     = 1u << 29,
+    MW_FLAG_CELL_UNLOCKED  = 1u << 30
 };
 
 typedef enum MwSceneId {
