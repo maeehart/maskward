@@ -252,7 +252,8 @@ typedef struct MwRingScreen {
     char     label[28];
 } MwRingScreen;
 
-#define MW_MAX_PATH_PTS 32u
+#define MW_MAX_PATH_PTS    32u
+#define MW_MAX_SIGHT_LINES 12u
 
 typedef enum MwTileAction {
     MW_TILEACT_NONE    = 0,
@@ -264,17 +265,28 @@ typedef enum MwTileAction {
     MW_TILEACT_BLOCKED = 6
 } MwTileAction;
 
+typedef struct MwSightLine {
+    float   x0, y0, x1, y1; /* Projected screen coords [0..1]; blocked stops at wall hit */
+    uint8_t clear;          /* 1 = clear LoS & in weapon range, 0 = blocked/out of range */
+    uint8_t flank;          /* 1 = target has cover elsewhere but none facing this angle */
+    uint8_t cov_tier;       /* Target cover facing this tile: 0=none, 1=low(-25%), 2=full(-45%) */
+    uint8_t primary;        /* 1 = bold focused target line (hovering enemy) */
+} MwSightLine;
+
 typedef struct MwCursorScreen {
-    int      active;
-    uint8_t  action;       /* MwTileAction */
-    uint8_t  cover_tier;   /* 0=none, 1=low, 2=full */
-    uint8_t  affordable;   /* 1 if AP covers move/shot/brace */
-    float    cx, cy;       /* Projected center of tile [0..1] */
-    float    qx[4], qy[4]; /* Projected 4 ground corners */
-    uint32_t path_count;
-    float    px[MW_MAX_PATH_PTS], py[MW_MAX_PATH_PTS];
-    uint32_t argb;
-    char     label[28];
+    int         active;
+    uint8_t     action;       /* MwTileAction */
+    uint8_t     cover_tier;   /* 0=none, 1=low, 2=full */
+    uint8_t     affordable;   /* 1 if AP covers move/shot/brace */
+    uint8_t     edge_cov[4];  /* 0=none,1=low,2=full along tile edge 0->1(-Y),1->2(+X),2->3(+Y),3->0(-X) */
+    float       cx, cy;       /* Projected center of tile [0..1] */
+    float       qx[4], qy[4]; /* Projected 4 ground corners */
+    uint32_t    path_count;
+    float       px[MW_MAX_PATH_PTS], py[MW_MAX_PATH_PTS];
+    uint32_t    sight_count;
+    MwSightLine sight[MW_MAX_SIGHT_LINES];
+    uint32_t    argb;
+    char        label[40];
 } MwCursorScreen;
 
 typedef struct MwGame {

@@ -53,14 +53,19 @@ static void test_world_scale_and_connectivity(void) {
         assert(p3 && strstr(p3->prose, "Warden Kess") != NULL &&
                strstr(p3->prose, "Kestrel-9") != NULL && strstr(p3->prose, "drain") != NULL);
     }
-    /* Cell 1, Cell 2, and Nila's Foundry cage all start physically locked behind bars */
+    /* Cell 1, Cell 2, and Nila's Foundry cage are physically sealed on all 4 sides */
     assert(!(mk_get_tile(&g.world, 6, 5) & MK_TILE_WALKABLE));
     assert(!(mk_get_tile(&g.world, 6, 10) & MK_TILE_WALKABLE));
+    assert(!(mk_get_tile(&g.world, 3, 13) & MK_TILE_HIGH_COVER ? 0 : 1));
     assert(!(mk_get_tile(&g.world, 21, 52) & MK_TILE_WALKABLE));
+    assert(mk_get_tile(&g.world, 25, 49) & MK_TILE_HIGH_COVER);
     {
         int32_t path[512];
         float cost = 0.0f;
-        assert(mk_find_path(&g.world, 3, 5, 12, 10, path, 256u, &cost) == 0u);
+        assert(mk_find_path(&g.world, 3, 5, 12, 10, path, 256u, &cost) == 0u);  /* Cell 1 locked */
+        assert(mk_find_path(&g.world, 8, 5, 3, 10, path, 256u, &cost) == 0u);   /* Cell 2 sealed */
+        assert(mk_find_path(&g.world, 8, 5, 4, 10, path, 256u, &cost) == 0u);   /* Cell 2 sealed */
+        assert(mk_find_path(&g.world, 15, 38, 25, 51, path, 256u, &cost) == 0u);/* Nila cage sealed */
     }
     /* All 6 districts outside locked cells are seamlessly connected by walkable A* paths */
     assert_path(&g,  8,  5, 12, 10); /* Cell exterior -> Cistern */
@@ -152,22 +157,28 @@ static void test_free_stick_movement_and_interacts(void) {
     /* Ensure Warden Kess starts on dry stone, not inside the flooded salt basin */
     assert(!mw_game_is_basin_tile(&g, (int32_t)g.world.px[g.kess_id], (int32_t)g.world.py[g.kess_id]));
 
-    /* Inspect grounded prop consoles & NPC meshes (Tomas, captive Nila, Drain Stash, Notice 411, Voss console) */
+    /* Inspect grounded prop consoles & distinct NPC silhouettes (unarmed civilians, wide-hat trader) */
     assert(g.cellmate_id != UINT32_MAX && (g.world.flags[g.cellmate_id] & MK_ENT_ALIVE));
     assert(g.nila_npc_id != UINT32_MAX && (g.world.flags[g.nila_npc_id] & MK_ENT_ALIVE));
+    assert(g.world.mesh_id[g.oran_id] == MK_MESH_CIVILIAN);
+    assert(g.world.mesh_id[g.cellmate_id] == MK_MESH_CIVILIAN);
+    assert(g.world.mesh_id[g.nila_npc_id] == MK_MESH_CIVILIAN);
+    assert(g.world.mesh_id[g.voss_id] == MK_MESH_TRADER);
+    assert(g.world.mesh_id[g.pip_id] == MK_MESH_CIVILIAN);
     assert(mk_get_tile(&g.world, 3, 2) & MK_TILE_LOW_COVER);   /* DRAIN STASH grate */
     assert(mk_get_tile(&g.world, 8, 17) & MK_TILE_LOW_COVER);  /* LOG: NOTICE 411 console outside Block B */
     assert(mk_get_tile(&g.world, 33, 20) & MK_TILE_LOW_COVER); /* LOG: VOTED YES console */
     assert(mk_get_tile(&g.world, 8, 49) & MK_TILE_LOW_COVER);  /* STEAM VALVE housing */
     assert(mk_get_tile(&g.world, 27, 34) & MK_TILE_LOW_COVER); /* SALVAGE CELL crate */
 
-    /* Cell 1 starts locked until Oran pries the drain grate inside Cell 1 */
+    /* Cell 1 starts locked until Oran pries the drain grate (recovers pistol -> RANGER mesh!) */
     assert(!(mk_get_tile(&g.world, 6, 5) & MK_TILE_WALKABLE));
     g.world.px[g.oran_id] = 3.5f; g.world.py[g.oran_id] = 3.2f;
     mw_game_tick(&g, 0.02f);
     assert(g.nearest_interact >= 0 && g.interacts[g.nearest_interact].kind == MW_INT_CELL_GATE);
     assert(mw_game_interact(&g));
     assert(g.info_open == 1 && (g.story.flags & MW_FLAG_CELL_UNLOCKED));
+    assert(g.world.mesh_id[g.oran_id] == MK_MESH_RANGER);
     assert(mk_get_tile(&g.world, 6, 5) & MK_TILE_WALKABLE);
     assert(!(mk_get_tile(&g.world, 6, 10) & MK_TILE_WALKABLE)); /* Tomas stays locked in Cell 2 */
     mw_game_close_info(&g);
@@ -214,13 +225,13 @@ static void test_free_stick_movement_and_interacts(void) {
     assert(g.last_zone == MW_ZONE_FOUNDRY);
     assert(strcmp(g.zone_banner, "RUST FOUNDRY") == 0);
 
-    /* Rescue Engineer Nila (unlocks iron cage + converts existing NPC -> no duplicate!) */
+    /* Rescue Engineer Nila (unlocks iron cage + converts civilian -> armed RANGER in place!) */
     assert(!(mk_get_tile(&g.world, 21, 52) & MK_TILE_WALKABLE));
     g.world.px[g.oran_id] = 20.5f; g.world.py[g.oran_id] = 52.5f;
     mw_game_tick(&g, 0.02f);
     assert(mw_game_interact(&g));
     assert(g.nila_id == g.nila_npc_id && (g.story.flags & MW_FLAG_ALLY_NILA));
-    assert(g.world.team[g.nila_id] == MK_TEAM_SQUAD);
+    assert(g.world.team[g.nila_id] == MK_TEAM_SQUAD && g.world.mesh_id[g.nila_id] == MK_MESH_RANGER);
     assert(mk_get_tile(&g.world, 21, 52) & MK_TILE_WALKABLE);
     assert_path(&g, 15, 38, 25, 51);
     mw_game_close_info(&g);
@@ -236,8 +247,8 @@ static void test_free_stick_movement_and_interacts(void) {
     assert(g.voss_tier == 1u && g.dmg_bonus == 5u && g.salvage == 0u);
     mw_game_close_info(&g);
 
-    /* Save in EXPLORE mode & reload into fresh instance (MWSV v3 intact, unlocked gates preserved!) */
-    const char *sp = "build/maskward_v010_save.bin";
+    /* Save in EXPLORE mode & reload into fresh instance (MWSV v3 intact, unlocked gates & meshes preserved!) */
+    const char *sp = "build/maskward_v011_save.bin";
     assert(mw_game_save_file(&g, sp));
     assert(mw_game_has_save_file(sp));
     MwGame g2;
@@ -247,6 +258,8 @@ static void test_free_stick_movement_and_interacts(void) {
     assert(g2.nila_id != UINT32_MAX && g2.cellmate_id != UINT32_MAX && g2.voss_tier == 1u && mw_story_lore_count(&g2.story) == 1u);
     assert((mk_get_tile(&g2.world, 6, 5) & MK_TILE_WALKABLE) && (mk_get_tile(&g2.world, 21, 52) & MK_TILE_WALKABLE));
     assert(!(mk_get_tile(&g2.world, 6, 10) & MK_TILE_WALKABLE));
+    assert(g2.world.mesh_id[g2.oran_id] == MK_MESH_RANGER && g2.world.mesh_id[g2.cellmate_id] == MK_MESH_CIVILIAN);
+    assert(g2.world.mesh_id[g2.voss_id] == MK_MESH_TRADER && g2.world.mesh_id[g2.nila_id] == MK_MESH_RANGER);
     remove(sp);
     mw_game_destroy(&g2);
     mw_game_destroy(&g);
@@ -295,6 +308,7 @@ static void test_story_tension_neutral_A_walkout_and_endings(void) {
     assert(g.phase == MW_PHASE_STORY && g.story.active_scene == MW_SCENE_BREACH);
     /* Both Tarek and Maren are visibly standing in the breach before Choice 2 / 6 */
     assert(g.tarek_id != UINT32_MAX && g.maren_id != UINT32_MAX);
+    assert(g.world.mesh_id[g.tarek_id] == MK_MESH_RANGER && g.world.mesh_id[g.maren_id] == MK_MESH_MEDIC);
     {
         MwLabel bl[MW_MAX_LABELS];
         uint32_t bn = mw_game_build_labels(&g, bl, MW_MAX_LABELS);
@@ -308,25 +322,26 @@ static void test_story_tension_neutral_A_walkout_and_endings(void) {
         assert(g.info_open == 1 && strstr(g.info_body, "VAELOR:") && strstr(g.info_body, "DRIVE:") && strstr(g.info_body, "MAREN:"));
         mw_game_close_info(&g);
     }
-    /* Advance through 3 context beats (Breach, Tarek intro, Maren intro) before Choice 2 / 7 */
+    /* Advance through 3 show-don't-tell Breach beats before Choice 2 / 7 */
     {
         const MwStoryBeat *b0 = mw_story_current(&g.story);
-        assert(b0 && strstr(b0->prose, "Vaelor Covenant") && strstr(b0->prose, "Concord"));
+        assert(b0 && strstr(b0->prose, "red scarf") && strstr(b0->prose, "teal coat"));
         assert(mw_game_advance_story(&g));
         const MwStoryBeat *b1 = mw_story_current(&g.story);
-        assert(b1 && strstr(b1->title, "Tarek") && strstr(b1->prose, "Vaelor"));
+        assert(b1 && strstr(b1->title, "Tarek") && strstr(b1->prose, "District Four"));
         assert(mw_game_advance_story(&g));
         const MwStoryBeat *b2 = mw_story_current(&g.story);
-        assert(b2 && strstr(b2->title, "Maren") && strstr(b2->prose, "Solis"));
+        assert(b2 && strstr(b2->title, "Maren") && strstr(b2->prose, "fever charts"));
         assert(mw_game_advance_story(&g));
     }
     assert(mw_game_choose_dialogue(&g, 1)); /* Save Maren */
     assert(mw_game_advance_story(&g));
     assert(g.phase == MW_PHASE_COMBAT && g.active_encounter == 0);
     assert(g.maren_id != UINT32_MAX && g.world.team[g.maren_id] == MK_TEAM_SQUAD && g.tarek_id == UINT32_MAX);
+    assert(g.world.mesh_id[g.maren_id] == MK_MESH_MEDIC);
     assert(g.story.flags & MW_FLAG_ALLY_MAREN);
 
-    /* Test combat cursor highlight: BRACE on self, MOVE open tile, COVER adjacent crate, BLOCKED pillar, FIRE enemy */
+    /* Test combat cursor highlight: directional cover shields, LoS sightlines & explicit hit reasons */
     {
         MwCursorScreen cur;
         g.world.cam.target[0] = g.world.px[g.oran_id];
@@ -340,13 +355,15 @@ static void test_story_tension_neutral_A_walkout_and_endings(void) {
         g.cursor_tx = 12; g.cursor_ty = 19; /* open tile south of breach */
         assert(mw_game_build_cursor(&g, &cur) && cur.action == MW_TILEACT_MOVE && cur.path_count >= 2u);
 
-        g.cursor_tx = 12; g.cursor_ty = 15; /* adjacent to crate at (13, 15) */
-        assert(mw_game_build_cursor(&g, &cur) && cur.action == MW_TILEACT_COVER && cur.cover_tier >= 1u);
+        g.cursor_tx = 12; g.cursor_ty = 15; /* adjacent to crate at (13, 15) (+X => edge_cov[1]) */
+        assert(mw_game_build_cursor(&g, &cur) && cur.action == MW_TILEACT_COVER &&
+               cur.cover_tier == 1u && cur.edge_cov[1] == 1u && strstr(cur.label, "-25%") != NULL &&
+               cur.sight_count >= 1u);
 
         g.cursor_tx = 18; g.cursor_ty = 21; /* breach east high wall (in camera view) */
         assert(mw_game_build_cursor(&g, &cur) && cur.action == MW_TILEACT_BLOCKED);
 
-        /* Put cursor on an alive enemy */
+        /* Put cursor on an alive enemy -> primary LoS sightline emitted */
         for (uint32_t i = 0u; i < g.world.entity_count; ++i) {
             if ((g.world.flags[i] & MK_ENT_ALIVE) && g.world.team[i] == MK_TEAM_ENEMY) {
                 g.cursor_tx = (int32_t)floorf(g.world.px[i]);
@@ -354,7 +371,9 @@ static void test_story_tension_neutral_A_walkout_and_endings(void) {
                 break;
             }
         }
-        assert(mw_game_build_cursor(&g, &cur) && (cur.action == MW_TILEACT_FIRE || cur.action == MW_TILEACT_NOLOS));
+        assert(mw_game_build_cursor(&g, &cur) &&
+               (cur.action == MW_TILEACT_FIRE || cur.action == MW_TILEACT_NOLOS) &&
+               cur.sight_count == 1u && cur.sight[0].primary == 1u);
     }
 
     /* Test cover/brace/ambush/suppress/shift/guard visibility behind pillar */
@@ -415,9 +434,9 @@ static void test_story_tension_neutral_A_walkout_and_endings(void) {
     assert(g.phase == MW_PHASE_CINE);
     mw_game_skip_cine(&g);
     assert(g.phase == MW_PHASE_STORY && g.story.active_scene == MW_SCENE_DREN);
-    assert(strstr(mw_story_current(&g.story)->prose, "Dockworkers") != NULL);
+    assert(strstr(mw_story_current(&g.story)->prose, "dockworkers") != NULL);
     assert(mw_game_advance_story(&g));
-    assert(strstr(mw_story_current(&g.story)->prose, "flooded hulls") != NULL);
+    assert(strstr(mw_story_current(&g.story)->prose, "west transformer") != NULL);
     assert(mw_game_advance_story(&g));
     {
         float old_hp = g.world.hp[g.dren_id];
@@ -599,7 +618,7 @@ static void test_harbor_compact_ending(void) {
     s.flags = MW_FLAG_SHARD_COPIED | MW_FLAG_DREN_MERCY;
     mw_story_begin_scene(&s, MW_SCENE_DREN);
     assert(mw_story_advance(&s));
-    assert(strstr(mw_story_current(&s)->title, "Rescue Captain") != NULL);
+    assert(strstr(mw_story_current(&s)->title, "Five Brass Tags") != NULL);
     mw_story_begin_scene(&s, MW_SCENE_FINALE);
     assert(mw_story_advance(&s));
     assert(mw_story_choose(&s, 2, NULL, 0u)); /* Broadcast with mercy + copied ledger. */
@@ -616,6 +635,6 @@ int main(void) {
     test_stewardship_secret_ending();
     test_staged_opening_and_role_ai();
     test_harbor_compact_ending();
-    printf("ALL MASKWARD v0.10.0 TESTS PASSED (locked cells/cage, drive rewrite, Voss alley, role AI + AP, reserves/save v3, Dren arc, 5 endings)\n");
+    printf("ALL MASKWARD v0.11.0 TESTS PASSED (sealed cells/cage, iceberg script, civilian/medic/trader meshes, LoS lines & cover edges)\n");
     return 0;
 }

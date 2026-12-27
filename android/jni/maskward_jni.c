@@ -70,7 +70,7 @@ JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeInit(JNIEnv *en
     g_last_ms = now_ms();
     g_fps_acc = 0.0;
     g_fps_n = 0;
-    LOGI("Initialized v0.10.0: %s | map=%ux%u | ready=%d", g_caps.renderer_str, MW_MAP_W, MW_MAP_H, g_game_ready);
+    LOGI("Initialized v0.11.0: %s | map=%ux%u | ready=%d", g_caps.renderer_str, MW_MAP_W, MW_MAP_H, g_game_ready);
 }
 
 JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeResize(JNIEnv *env, jclass cls, jint w, jint h) {
@@ -861,7 +861,8 @@ JNIEXPORT jint JNICALL Java_dev_maskward_game_MainActivity_nativeFillCursor(
     JNIEnv *env, jclass cls,
     jfloatArray outQuad, jfloatArray outCenter,
     jfloatArray outPathX, jfloatArray outPathY,
-    jintArray outMeta, jobjectArray outLabel
+    jintArray outMeta, jobjectArray outLabel,
+    jintArray outEdges, jfloatArray outSightPts, jintArray outSightMeta
 ) {
     MwCursorScreen snap;
     (void)cls;
@@ -876,14 +877,39 @@ JNIEXPORT jint JNICALL Java_dev_maskward_game_MainActivity_nativeFillCursor(
         };
         jfloat cen[2] = { snap.cx, snap.cy };
         uint32_t pc = snap.path_count <= MW_MAX_PATH_PTS ? snap.path_count : MW_MAX_PATH_PTS;
-        jint meta[5] = { (jint)snap.action, (jint)snap.cover_tier, (jint)snap.affordable, (jint)snap.argb, (jint)pc };
+        uint32_t sc = snap.sight_count <= MW_MAX_SIGHT_LINES ? snap.sight_count : MW_MAX_SIGHT_LINES;
+        jint meta[6] = {
+            (jint)snap.action, (jint)snap.cover_tier, (jint)snap.affordable,
+            (jint)snap.argb, (jint)pc, (jint)sc
+        };
+        jint edges[4] = {
+            (jint)snap.edge_cov[0], (jint)snap.edge_cov[1],
+            (jint)snap.edge_cov[2], (jint)snap.edge_cov[3]
+        };
         (*env)->SetFloatArrayRegion(env, outQuad, 0, 8, quad);
         (*env)->SetFloatArrayRegion(env, outCenter, 0, 2, cen);
         if (pc > 0u) {
             (*env)->SetFloatArrayRegion(env, outPathX, 0, (jsize)pc, snap.px);
             (*env)->SetFloatArrayRegion(env, outPathY, 0, (jsize)pc, snap.py);
         }
-        (*env)->SetIntArrayRegion(env, outMeta, 0, 5, meta);
+        (*env)->SetIntArrayRegion(env, outMeta, 0, 6, meta);
+        (*env)->SetIntArrayRegion(env, outEdges, 0, 4, edges);
+        if (sc > 0u) {
+            jfloat spts[MW_MAX_SIGHT_LINES * 4u];
+            jint smeta[MW_MAX_SIGHT_LINES];
+            for (uint32_t i = 0u; i < sc; ++i) {
+                spts[i * 4u + 0u] = snap.sight[i].x0;
+                spts[i * 4u + 1u] = snap.sight[i].y0;
+                spts[i * 4u + 2u] = snap.sight[i].x1;
+                spts[i * 4u + 3u] = snap.sight[i].y1;
+                smeta[i] = (jint)((snap.sight[i].clear ? 1 : 0) |
+                                  (snap.sight[i].flank ? 2 : 0) |
+                                  (((int)snap.sight[i].cov_tier & 3) << 2) |
+                                  (snap.sight[i].primary ? 16 : 0));
+            }
+            (*env)->SetFloatArrayRegion(env, outSightPts, 0, (jsize)(sc * 4u), spts);
+            (*env)->SetIntArrayRegion(env, outSightMeta, 0, (jsize)sc, smeta);
+        }
         {
             jstring s = (*env)->NewStringUTF(env, snap.label);
             (*env)->SetObjectArrayElement(env, outLabel, 0, s);

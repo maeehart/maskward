@@ -2,9 +2,19 @@
 
 **A branching-narrative tactical escape game** built in freestanding C99 on top of [`monokernel-iso`](https://github.com/maeehart/monokernel-iso) (included as the `engine/` git submodule).
 
-*Current milestone: **v0.10.0 — Rewritten Drive Story, Locked Cells & Cage, Hidden Smuggler & Plain-English Script***
+*Current milestone: **v0.11.0 — Character Bible & Subtext Script, Sealed Cells & Cage, 3 New Silhouettes & Battle LoS/Cover UI***
 
 > **Original IP notice:** *Maskward* is a completely original sci-fi setting, cast, and script. It explores the broad genre question of whether humanity should yield self-rule to benevolent superintelligent AIs — with zero borrowed characters, factions, locations, terminology, or text.
+
+## Live Phone Verification (v0.11.0 · Mali-G57 MC2 · 2388×1080 · 89–120 fps)
+
+| Unarmed Oran & Sealed Cell 2 (`120 fps`) | Armed Oran After Drain Stash (`119 fps`) | Breach: Tarek (`RANGER`) & Maren (`MEDIC`) (`92 fps`) |
+|---|---|---|
+| ![v0.11 Locked cell](docs/phone_v011_cell_locked.png) | ![v0.11 Open cell](docs/phone_v011_cell_open.png) | ![v0.11 Breach](docs/phone_v011_breach.png) |
+
+| Combat Cover Shield (`LOW -25%`) + Dashed LoS (`89 fps`) | Sunken Market: Wide-Hat Voss & Unarmed Pip |
+|---|---|
+| ![v0.11 Combat LoS](docs/phone_v011_combat_los.png) | ![v0.11 Market](docs/biome_v011_market.png) |
 
 ## Live Phone Verification (v0.10.0 · Mali-G57 MC2 · 2388×1080 · 113–119.5 fps)
 
@@ -92,7 +102,7 @@
 
 ```text
 maskward/
-├── engine/         # git submodule -> maeehart/monokernel-iso (1974198)
+├── engine/         # git submodule -> maeehart/monokernel-iso (8b2ab96)
 ├── game/           # freestanding C99 world gen, story, exploration, combat & Save v3
 │   ├── world_gen.h/.c
 │   ├── story.h/.c
@@ -137,6 +147,27 @@ make all test shots
 # 2. Zero-Gradle Android arm64-v8a APK (requires Android SDK 34 + NDK r28 + JDK 17)
 make apk
 ```
+
+### What's New in v0.11.0
+
+- **Internal Character Bible & show-don't-tell rewrite (`docs/CHARACTER_BIBLE.md`, `game/story.c`, `game/maskward.c`):** Gave all 11 characters private backstories, hidden pressures, and concrete motives that drive how they act without being spelled out as bio lectures. Removed `"WHO IS TAREK?"` / `"WHO IS MAREN?"` cards and Dren's exposition block; characters act from subtext (Kess folds a ferry receipt, Tarek wipes plaster off his sight, Maren tapes a leaking fever vial, Bram checks a text about Monday's ore truck, Dren clinks five brass life-vest tags). Trimmed the `WHO` button into terse field notes.
+- **Sealed Cell 2 & Nila's Foundry cage (`game/world_gen.c`):** Fixed **two missing outer walls** — added the north wall closing Cell 2 (`x=1..6, y=13`) and the south wall closing Nila's cage (`x=21..30, y=49`) so neither locked inmate can be reached by walking around a corner.
+- **3 new sculpted humanoid silhouettes (`monokernel-iso` `8b2ab96`):**
+  - `MK_MESH_CIVILIAN` (13): unarmed, bare-headed short jacket silhouette (**pre-stash Oran**, **Tomas**, **captive Nila**, **Pip**). Oran swaps live to `MK_MESH_RANGER` when pulling his pistol from the Cell 1 drain grate; Nila swaps live to `MK_MESH_RANGER` on rescue.
+  - `MK_MESH_MEDIC` (14): pale-teal flared clinic coat, tied hair bun, cross-body med satchel, glowing datapad (**Maren**).
+  - `MK_MESH_TRADER` (15): heavy trenchcoat, wide-brimmed harbor hat, smuggler pack & hip lantern (**Voss**).
+  - All mesh IDs persist/refresh cleanly across `MWSV` v3 save loads.
+- **Crystal-clear battle LoS & cover benefits (`game/maskward.h/.c`, `maskward_jni.c`, `MainActivity.java`):**
+  - Thick glowing **directional cover shield bars** + shield icons along the exact protected tile edges (`LOW -25%` amber, `FULL -45%` cyan), matching `monokernel.c` (`-0.25` / `-0.45`).
+  - **Dashed LoS sightlines** rendered via `Path` (fixes HW `Canvas` ignoring `DashPathEffect` on `drawLine`) from hovered move tiles to active enemies (using unclamped projection so off-edge enemies stay visible!) — emerald clear shot + reticle, amber flank, crimson blocked stopping at the wall/pillar with an **`×`**.
+  - Explicit cursor & unit badge reasons: `LOW -25% · 5.4AP`, `FULL -45%`, `BRACE -25%` / `BRACE+LOW -60%` / `BRACE+FULL -80%`, `72% · -25% COV`, `85% · FLANK!`, `NO LOS · WALL`.
+
+### Verified Test Results (v0.11.0)
+
+- **`monokernel-iso` (`8b2ab96`):** Strict C99 build + `ALL 3D TESTS PASSED` (pushed to `origin/main`).
+- **Maskward unit tests:** `ALL MASKWARD v0.11.0 TESTS PASSED (sealed cells/cage, iceberg script, civilian/medic/trader meshes, LoS lines & cover edges)` — verifies `(8,5)->(3,10)` & `(4,10)` return `0`, `(15,38)->(25,51)` returns `0` before unlock, all new silhouettes + live swaps + `MWSV` v3 reload, `edge_cov[1] == 1`, and primary/preview LoS sightlines.
+- **Headless GLES3:** All 6 biomes rendered with `err=0x0` (`tris=38608`).
+- **Android hardware (Mali-G57 MC2, `2388×1080`, `PERFORMANCE`):** `libmaskward.so` **`396K`**, `maskward-debug.apk` **`445K`** (`versionCode 13`, `versionName 0.11.0`), **`119.5–120 fps`** in Cell 1 & Cistern, **`89–92 fps`** in the wide Breach/combat camera framing Cistern + Foundry slag lights simultaneously. Zero GL errors or crashes.
 
 ### What's New in v0.10.0
 

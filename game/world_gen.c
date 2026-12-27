@@ -104,6 +104,7 @@ static void build_zone_cistern(MK_World *w, uint32_t *tc, MwWorldData *wd, uint3
     }
     fill_rect(w, tc, wd, 1, 8, 5, 8, MK_TILE_HIGH_COVER, 0.0f, wall_stone, MW_ZONE_CISTERN);
     fill_rect(w, tc, wd, 2, 8, 4, 8, MK_TILE_LOW_COVER, 0.0f, MW_RGBA(78, 86, 98), MW_ZONE_CISTERN); /* Low barred cell rail */
+    fill_rect(w, tc, wd, 1, 13, 6, 13, MK_TILE_HIGH_COVER, 0.0f, wall_stone, MW_ZONE_CISTERN); /* Seal Cell 2 north wall */
     set_cell(w, tc, wd, 2, 2, MK_TILE_LOW_COVER, 0.0f, crate_wood, MW_ZONE_CISTERN);
     set_cell(w, tc, wd, 3, 2, MK_TILE_LOW_COVER, 0.0f, MW_RGBA(186, 134, 64), MW_ZONE_CISTERN); /* Loose drain grate & lockbox */
     set_cell(w, tc, wd, 2, 11, MK_TILE_LOW_COVER, 0.0f, crate_wood, MW_ZONE_CISTERN);
@@ -186,8 +187,9 @@ static void build_zone_foundry(MK_World *w, uint32_t *tc, MwWorldData *wd) {
     set_cell(w, tc, wd, 7, 31, MK_TILE_LOW_COVER, 0.0f, cover_mach, MW_ZONE_FOUNDRY);
     set_cell(w, tc, wd, 22, 31, MK_TILE_LOW_COVER, 0.0f, cover_mach, MW_ZONE_FOUNDRY);
 
-    /* Nila's locked holding cage (north-east corner) */
+    /* Nila's locked holding cage (north-east corner, sealed on all 4 sides) */
     fill_rect(w, tc, wd, 22, 50, 29, 54, MK_TILE_WALKABLE, 0.0f, floor_cat, MW_ZONE_FOUNDRY);
+    fill_rect(w, tc, wd, 21, 49, 30, 49, MK_TILE_HIGH_COVER, 0.0f, wall_rust, MW_ZONE_FOUNDRY); /* South cage wall */
     set_cell(w, tc, wd, 21, 50, MK_TILE_HIGH_COVER, 0.0f, wall_rust, MW_ZONE_FOUNDRY);
     set_cell(w, tc, wd, 21, 51, MK_TILE_HIGH_COVER, 0.0f, wall_rust, MW_ZONE_FOUNDRY);
     set_cell(w, tc, wd, 21, 52, MK_TILE_LOW_COVER, 0.0f, MW_RGBA(66, 74, 88), MW_ZONE_FOUNDRY); /* Locked cage bars */

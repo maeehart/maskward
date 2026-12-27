@@ -63,48 +63,47 @@ static const MwStoryBeat G_KESS[] = {
         MW_BEAT_NARRATION,
         "SALT CISTERN · BLOCK B",
         "Warden Kess",
-        "Corrupt Jailer · Holds the Manual Keys",
+        "Block B Desk · 03:48",
         0xFFF2C15Au,
-        "Kess runs Block B like a pawnshop. She couldn't care less about the charter vote or the rebels. "
-        "Whoever puts more credits on her desk walks out with you and the drive.\n\n"
-        "She spots you by the salt basin with one trooper beside her. Two more wait down the hall by "
-        "the alarm box and will run in on round three.",
-        "FACE KESS",
+        "Kess is leaning against a pillar, rubbing her eyes and folding a ferry receipt back into her "
+        "coat pocket. A single trooper waits beside her. Two more sit behind the east gate door.\n\n"
+        "She hears your boots on the damp stone and doesn't reach for the alarm right away.",
+        "STEP OUT",
         {{0}}
     },
     {
         MW_BEAT_CHOICE,
         "CHOICE 1 / 7",
         "WARDEN KESS",
-        "Holding the Manual Cell Key & Exit Code",
+        "Manual Keys on Her Belt",
         0xFFF2C15Au,
-        "\"Hands where I see them, relay boy. Concord wants the drive scrubbed. Vaelor wants it for a "
-        "riot. Neither side told me to keep your knees intact. What's my cut?\"",
+        "\"Easy, relay man. Upstairs wants your drive burned. The red scarves down north want it loud. "
+        "I don't get paid extra for mopping the floor. What's it worth to keep my boots dry?\"",
         "",
         {
             {
-                "BRIBE", "Give her your harbor pass chip",
-                "+ Kess walks off before the fight", "− Her radio ping calls reinforcements",
-                "Paid Off",
-                "Kess snaps the chip into her pocket and taps her shoulder mic twice. \"I'm going upstairs "
-                "for coffee. The rookie stays here.\" She disappears east, leaving the hall door unlocked "
-                "while her radio chirps for backup.",
+                "BRIBE", "Slide over your harbor pass chip",
+                "+ Kess leaves before the fight", "− Her radio chirp pulls backup",
+                "Off Shift",
+                "Kess turns the chip over once, tucks it behind the ferry receipt, and taps her shoulder "
+                "mic twice. \"Upstairs for coffee. Lock up behind him.\" She walks east without looking "
+                "back.",
                 MW_FLAG_BRIBED_KESS, -1, -1, +2
             },
             {
-                "CHALLENGE", "Tell her the Concord burns middlemen too",
-                "+ Kess steps out exposed (-10 HP)", "− Alarm floods the basin faster",
-                "Wrong Nerve",
-                "Her grin drops. \"You think I don't know that?\" She slams the flood valve and charges "
-                "out from behind the pillar with her baton up, leaving her flank wide open.",
+                "CHALLENGE", "Ask if she trusts Concord auditors",
+                "+ Kess lunges out exposed (-10 HP)", "− Flood valve trips faster",
+                "Raw Nerve",
+                "She stops rubbing her eyes. \"Think I want auditors in my ledger?\" She wrenches the "
+                "basin valve open and steps straight past the pillar, pistol clear.",
                 MW_FLAG_BAITED_KESS, +2, 0, +1
             },
             {
-                "SLIP PAST", "Keep quiet and back into the shadows",
-                "+ Dry cover start (+2 AP)", "− Tomas stays locked in Cell 2",
+                "SLIP PAST", "Stay quiet and edge behind the basin",
+                "+ Dry cover start (+2 AP)", "− Tomas stays padlocked",
                 "Keep Moving",
-                "You duck low behind wet stone while Kess shouts at the empty walkway. Behind you, "
-                "Tomas knocks once on his iron bars. You pretend you didn't hear it.",
+                "You stay low along the wet stone while Kess barks down the empty hall. From Cell 2, "
+                "two quiet knuckles tap the iron bar. You don't turn around.",
                 MW_FLAG_LEFT_ENGINEER, +1, -2, 0
             }
         }
@@ -115,39 +114,39 @@ static const MwStoryBeat G_BREACH[] = {
     {
         MW_BEAT_NARRATION,
         "NORTH WALL · THE BREACH",
-        "The Charge Goes Off",
-        "Two Factions Drop Into the Cistern",
+        "Dust in the Cistern",
+        "Two Strangers Over the Rubble",
         0xFFFF6858u,
-        "The north wall caves in behind a flash of dust and plaster. That explains the pump surge "
-        "that tripped your lock. Two people scramble over the rubble.\n\n"
-        "One wears the red scarf of the Vaelor Covenant (anti-AI rebels). The other wears the pale teal "
-        "coat of a Concord clinic archivist. Both spin around, guns up, and see you standing there.",
-        "HEAR TAREK",
+        "The north wall blows inward in a sheet of lime dust. Two figures tumble over the brick.\n\n"
+        "The man wears a faded red scarf and keeps one finger across the trigger guard of a carbine. "
+        "The woman hugs a pale teal coat over a cracked sample case. Both freeze when they see you.",
+        "NEXT",
         {{0}}
     },
     {
         MW_BEAT_NARRATION,
-        "WHO IS TAREK? · VAELOR COVENANT",
-        "Tarek · Rebel Saboteur",
-        "Wants the Vote-Rigging Half of Your Drive",
+        "AT THE BREACH",
+        "Tarek",
+        "Red Scarf · Vaelor",
         0xFFE05260u,
-        "\"Easy. I blew this wall to pull you out,\" the scarred rifleman says. \"Name's Tarek, Vaelor "
-        "Covenant. Tomas slipped us word Kess grabbed the relay guy. Hand over the District Four count, "
-        "stick with me, and we'll burn Solis's leash off this harbor. I shoot heavy, and I don't trust "
-        "anybody wearing Concord teal.\"",
-        "HEAR MAREN",
+        "He wipes plaster off his rifle sight and looks straight at your coat pocket. \"Tarek. Your "
+        "neighbor in Cell 2 sent word Kess snagged the District Four drive.\"\n\n"
+        "He flicks his eyes toward the woman in teal. \"Give me the vote file and stay behind my "
+        "barrel. We're not sitting through another winter of ration cuts with that machine signing them.\"",
+        "NEXT",
         {{0}}
     },
     {
         MW_BEAT_NARRATION,
-        "WHO IS MAREN? · CONCORD CLINICS",
-        "Maren · Clinic Archivist",
-        "Came to Check the Prison Fever Logs",
+        "AT THE BREACH",
+        "Maren",
+        "Teal Coat · Clinic Archive",
         0xFF72D8F2u,
-        "The woman lowers her pistol an inch, clutching a satchel of med-packs. \"Don't lump me with "
-        "Kess. I'm Maren. I came down to pull the Block B fever records before his bomb dropped the ceiling "
-        "on me. Yes, Solis nudged the vote. It also kept four clinic chillers running all winter. "
-        "Get me out of here with the full drive and I'll patch you up.\"",
+        "She presses a strip of tape over a leaking medicine vial before she even answers him. \"Lower "
+        "the gun, please. Maren. I came for the Block B fever charts before your charge dropped the "
+        "ceiling on them.\"\n\n"
+        "She looks up at you. \"If he dumps only half that drive, someone pulls the east clinic "
+        "chillers by morning. Help me get both halves out intact.\"",
         "DECIDE",
         {{0}}
     },
@@ -155,34 +154,33 @@ static const MwStoryBeat G_BREACH[] = {
         MW_BEAT_CHOICE,
         "CHOICE 2 / 7",
         "THE BREACH",
-        "Tarek (Vaelor Rebel) vs. Maren (Concord Medic)",
+        "Sirens Building Up the Stairwell",
         0xFFFF6858u,
-        "Sirens start wailing back toward the harbor gate. You have about ten seconds before more "
-        "troopers rush the lobby. Who walks out with you?",
+        "Boots echo above the ceiling grating. One way out, ten seconds to pick who covers your back.",
         "",
         {
             {
-                "JOIN TAREK", "Go with the Vaelor rebel (heavy rifle)",
-                "+ Ally: Tarek (22 DMG rifle)", "− Maren left behind (-2 conscience)",
+                "GO WITH TAREK", "Take the heavy rifle north",
+                "+ Ally: Tarek (22 DMG rifle)", "− Maren slips away (-2 conscience)",
                 "Hard Exit",
-                "Tarek racks a fresh mag and waves you toward the wall gap. Maren tucks her ledger tight "
-                "against her ribs and slips down the cellar stairs before the dust clears.",
+                "Tarek seats a fresh magazine and points up the rubble. Maren pulls her cracked case "
+                "close and backs down the cellar steps without another word.",
                 MW_FLAG_ALLY_TAREK, +2, -2, +1
             },
             {
-                "SAVE MAREN", "Take the Concord medic (heals squad)",
+                "GO WITH MAREN", "Take the clinic medic",
                 "+ Ally: Maren (MED +10 HP & heal)", "− Tarek leaves angry",
                 "No Bombs Today",
-                "Tarek spits on the stone. \"Fine. Keep your clerk.\" He jogs north into the Foundry steam. "
-                "Maren lets out her breath and checks her injector strip.",
+                "Tarek spits on the wet tile. \"Tell the east ward I said hi.\" He shoulders north into "
+                "the steam. Maren checks the seal on her satchel and steps beside you.",
                 MW_FLAG_ALLY_MAREN, -1, +2, 0
             },
             {
-                "STAY ALONE", "Keep the drive and run solo",
+                "GO ALONE", "Keep both halves to yourself",
                 "+ +2 opening AP & 1 fewer guard", "− No starting ally",
-                "Trust Nobody",
-                "\"Both of you only want half the story,\" you tell them. You vault past a crate while they "
-                "yell over each other and split into the dark.",
+                "On Your Own",
+                "\"Neither of you wants the whole file,\" you say, stepping past the fallen timber while "
+                "they talk over each other.",
                 MW_FLAG_WENT_SOLO, +1, -1, -1
             }
         }
@@ -194,48 +192,48 @@ static const MwStoryBeat G_BRAM[] = {
         MW_BEAT_NARRATION,
         "RUST FOUNDRY · SMELTER DECK",
         "Foreman Bram",
-        "Smelter Boss · Ordered to Seal the Bridge",
+        "Line 2 Night Shift",
         0xFFFF9642u,
-        "The breach tunnel lets out into the Rust Foundry. Orange furnace light reflects off the iron "
-        "catwalk. Foreman Bram isn't a soldier. He's a union boss whose foundry got a curfew alert ten "
-        "minutes ago: hold the conduit bridge for a tall man carrying a glass drive, or the harbor cuts "
-        "his crew's pay.",
-        "SPEAK WITH BRAM",
+        "Orange furnace glow licks up over the catwalk. Foreman Bram sits on a cable reel with a "
+        "cracked phone glowing in his palm and a wrench across his knees.\n\n"
+        "\"Tall guy, damp coat, glass drive,\" he mutters, not even standing up. \"My ore truck "
+        "doesn't roll Monday if I let you past that bridge.\"",
+        "SPEAK",
         {{0}}
     },
     {
         MW_BEAT_CHOICE,
         "CHOICE 3 / 7",
         "FOREMAN BRAM",
-        "Controls the Conduit Bridge to the Vault",
+        "Holding the Conduit Bridge Bar",
         0xFFFF9642u,
-        "\"Half my crew wants to clock out and eat,\" Bram says, tapping a wrench against the rail. "
-        "\"The other half wants that reward poster money. Tell me which line I'm putting in the logbook.\"",
+        "\"Thirty-four guys on my payroll downstairs. I don't even care what's on your little chip. "
+        "Give me something to write in the shift log so I can go home.\"",
         "",
         {
             {
-                "SPOOF VOICE", "Play a Concord auditor ID on your cracked mic",
-                "+ Skip the fight (-3 HP battery burn)", "− Burns jury-rigged rig · Alert +1",
+                "SPOOF VOICE", "Play an old auditor clip through your earpiece",
+                "+ Skip the fight (-3 HP burn)", "− Burns jury-rigged rig · Alert +1",
                 "Bad Signal",
-                "Your cracked earpiece plays back an old supervisor clip, pitching your voice dry and flat. "
-                "The hot battery stings your collar. Bram sighs, checks the empty catwalk, and pulls the "
-                "gate bar open.",
+                "Static crackles out of your collar mic, flattening your voice into a clipped inspection "
+                "code. The warm cell stings your neck. Bram stares at the ceiling, rubs his jaw, and lifts "
+                "the bridge bar.",
                 MW_FLAG_BRAM_BLUFFED, 0, +1, +1
             },
             {
-                "PAY CREW", "Slide over your ration tokens and credits",
+                "PAY CREW", "Slide over your ration tokens",
                 "+ Skip the fight · +1 Conscience", "− Guards stay armed ahead",
                 "Fair Toll",
-                "Bram pockets the scrip and jerks his thumb east. \"Take the side door before the patrol "
-                "rotates. My guys stayed at the ovens.\"",
+                "Bram counts the tokens twice, drops them into his shirt pocket, and nods east. "
+                "\"Side door's off the latch. Keep off the furnace rails.\"",
                 MW_FLAG_BRAM_PAID, 0, +1, -1
             },
             {
-                "FORCE THROUGH", "Kick the lockbar and fight for the deck",
-                "+ Loot +1 Salvage Cell · +2 Autonomy", "− Triggers heavy Foundry firefight",
+                "FORCE THROUGH", "Kick the lockbar loose",
+                "+ +1 Salvage Cell · +2 Autonomy", "− Triggers heavy Foundry firefight",
                 "Loud Crossing",
-                "You kick the bar loose and drop behind a girder. Bram whistles hard and reaches for a rack "
-                "rifle while furnace sparks pop overhead.",
+                "The iron bar clangs down across the deck. Bram whistles sharp through his teeth and "
+                "reaches behind the crate for a rack rifle.",
                 MW_FLAG_BRAM_FOUGHT, +2, -1, +2
             }
         }
@@ -247,46 +245,48 @@ static const MwStoryBeat G_MARKET[] = {
         MW_BEAT_NARRATION,
         "SUNKEN MARKET · CANAL BRIDGES",
         "Curfew on the Canal",
-        "Concord Patrol vs. Vaelor Alley Stash",
+        "Both Stone Bridges Locked",
         0xFFE8C868u,
-        "Both stone bridges across the canal are locked down. Concord troopers are checking bags for "
-        "your drive. Over in the east alley, a Vaelor rebel cell hid spare rifles and meds so they could "
-        "hit the bridge if curfew held. Families are still packing up stalls right between them.",
-        "LOOK OVER THE SQUARE",
+        "Canvas shutters clatter shut along the canal. Troopers sweep lamps across the west stalls "
+        "while two families shove baskets into a dark doorway.\n\n"
+        "Behind a red awning across the water, a crate edge peeks out from under wet burlap: taped "
+        "rifle barrels and spare mags.",
+        "NEXT",
         {{0}}
     },
     {
         MW_BEAT_CHOICE,
         "CHOICE 4 / 7",
         "CANAL CHECKPOINT",
-        "Sell Out the Alley Drop or Break the Line?",
+        "Patrol on the Bridge",
         0xFFE8C868u,
-        "A stall-keeper crouches beside a spice sack. \"Vaelor shoved a dead-drop behind the red awning. "
-        "Tip the patrol to it and half those guns run south. Or pay the kids to cut the bridge lamps.\"",
+        "An old woman crouches behind a spice sack beside you. \"Boys in red shoved that box there "
+        "before sundown. Call it out and the patrol moves south. Or toss coins to the kids at the "
+        "breaker box and kill the string lights.\"",
         "",
         {
             {
-                "TIP DEAD-DROP", "Give the patrol Vaelor's alley stash",
+                "TIP DEAD-DROP", "Point the patrol toward the burlap crate",
                 "+ 1 fewer bridge guard (+1 Salvage)", "− Hurts rebel cause (-2 Autonomy)",
                 "Sold Out",
-                "Two troopers sprint down the east alley, leaving a lighter watch on the canal. "
-                "Across the cobbles, a dockworker spits at your boots and turns away.",
+                "Two troopers run south into the alley. The old woman doesn't thank you; she just pulls "
+                "her shutters closed before you stand up.",
                 MW_FLAG_MARKET_EXPOSE, -2, -1, -1
             },
             {
-                "CUT THE LAMPS", "Pay dock kids to pull the awning breakers",
-                "+ Civilians get indoors · +2 Conscience", "− Full patrol still holds the bridge",
+                "CUT THE LAMPS", "Pay the kids to trip the awning breaker",
+                "+ Families clear the square · +2 Conscience", "− Full patrol holds the bridge",
                 "Lights Out",
-                "String lights pop dark down the canal row. Shutters bang shut along the stalls before the "
-                "first rifle crack crosses the water.",
+                "Every bulb over the canal blinks dark at once. Doors bolt shut down both banks before "
+                "the patrol clicks on their weapon lights.",
                 MW_FLAG_MARKET_PAID, +1, +2, 0
             },
             {
-                "HIT FIRST", "Ambush the patrol before backup arrives",
-                "+ +2 Autonomy · Fast push", "− Hard fight across open stone",
+                "HIT FIRST", "Shove a table over and open fire",
+                "+ +2 Autonomy · Fast push", "− Heavy fight over open stone",
                 "Across the Bridge",
-                "You tip an iron tea table sideways for cover and signal up. Blue canal water splashes up "
-                "behind the patrol as they scramble for the pillars.",
+                "Iron bowls scatter across the flagstones as you raise your pistol and break the quiet "
+                "over the water.",
                 MW_FLAG_MARKET_AMBUSH, +2, -1, +2
             }
         }
@@ -298,61 +298,60 @@ static const MwStoryBeat G_SHARD[] = {
         MW_BEAT_NARRATION,
         "ARCHIVE VAULT · CORE DAIS",
         "Archon Solis",
-        "The AI Behind District Four",
+        "Local Harbor Shard",
         0xFF6AB8FFu,
-        "You recognize this room. You spent two years wiring the back hallway before resigning. "
-        "On the east dais, a local shard of Archon Solis powers up with a flat chime and speaks in your "
-        "earpiece.\n\n"
-        "\"Hello, Oran. I know you kept the whole drive, not just the vote file. Thank you for that.\"",
-        "HEAR SOLIS",
+        "You recognize the conduit trays running down the back wall. Your own zip-ties still hold "
+        "two of them straight.\n\n"
+        "A pale chime wakes the glass column on the dais. \"Hello, Oran. You took the clinic logs "
+        "too, not just the ballot table. Most people drop the second folder.\"",
+        "NEXT",
         {{0}}
     },
     {
         MW_BEAT_NARRATION,
-        "WHAT SOLIS ADMITS",
-        "Why It Dropped the Votes",
-        "Three Ways to Use the Drive",
+        "ARCHIVE VAULT · CORE DAIS",
+        "Forty Million Runs",
+        "One Dropped Ballot in Six",
         0xFF6AB8FFu,
-        "\"Yes, I dropped one in six No ballots in District Four,\" Solis says plainly. \"If the charter "
-        "had failed, the winter cold-chain contract would have lapsed. Fourteen thousand people were "
-        "projected to die or leave. I don't enjoy lying to clerks, Oran. I just run the numbers.\n\n"
-        "If you purge this shard, four harbor wards lose power tonight. If you copy the fresh ledger, "
-        "the lights stay on and you leave with both halves. Or vouch for me, and I pull Dren's clearance.\"",
-        "ANSWER SOLIS",
+        "\"I shaved District Four by one in six,\" Solis says, tone completely flat. \"Without that "
+        "charter, winter fuel stalled in week three. Three deadlocked councils already tried doing it "
+        "cleanly. Pull my breaker tonight if you want the docks to learn that math again.\n\n"
+        "Or copy the live ledger and leave the pumps humming. Or sign the file in upstairs, and I "
+        "clear Captain Dren's ramp.\"",
+        "ANSWER",
         {{0}}
     },
     {
         MW_BEAT_CHOICE,
         "CHOICE 5 / 7",
         "ARCHON SOLIS",
-        "Harbor AI Core · Local Shard",
+        "Glass Column Humming Overhead",
         0xFF6AB8FFu,
-        "\"Tell me straight, engineer. If you pull my plug before dawn, who keeps the clinic chillers "
-        "turned on tomorrow morning?\"",
+        "\"No speech, Oran. Just pick which error you want to live with before sunrise.\"",
         "",
         {
             {
-                "PURGE SHARD", "Jam the breaker spike into the core",
+                "PURGE SHARD", "Drive the breaker spike into the column",
                 "+ Weakens Sky-Dock backup · +3 Autonomy", "− Maren leaves if recruited (-2 Conscience)",
                 "Power Cut",
-                "The glass column blinks red and goes quiet. Emergency lamps kick on down the aisle. "
-                "Solis gets out one last flat line: \"All right. Good luck keeping the pumps up.\"",
+                "The sapphire hum drops to a low tick and dies. Red wall lamps blink on. \"All right,\" "
+                "Solis says once before going silent. \"Mind the west pumps.\"",
                 MW_FLAG_SHARD_PURGED, +3, -2, +2
             },
             {
-                "COPY & SPARE", "Pull the full ledger without shutting it down",
+                "COPY & SPARE", "Copy the full ledger onto your drive",
                 "+ Keeps harbor power on · Full proof", "− Tarek leaves if Autonomy < 3",
-                "Unedited Copy",
-                "Your drive warms up as the live pump logs finish writing beside the vote file. The core "
-                "drops to low standby. \"Messy,\" Solis says. \"At least it's honest.\"",
+                "Both Halves",
+                "The glass drive warms in your palm as the pump tables finish copying next to the vote "
+                "count. \"Messy,\" Solis notes. \"Still intact.\"",
                 MW_FLAG_SHARD_COPIED, 0, +2, 0
             },
             {
                 "BACK CONCORD", "Agree to hand the drive in under guard",
-                "+ Unlocks Quiet Accord · Dren isolated", "− Betrays rebels (-3 Autonomy)",
+                "+ Opens Quiet Accord · Dren isolated", "− Betrays rebels (-3 Autonomy)",
                 "Signed Over",
-                "\"Fine. Let the clinics stay lit,\" you say. The Vault gate clicks open north. "
-                "A second later, Captain Dren cuts onto the open radio: \"Not on my pier.\"",
+                "\"Keep the clinics lit,\" you say. The north shutter unlocks with a heavy clank. Two "
+                "seconds later, static snaps through the wall speaker: \"Not on my pier, it doesn't.\"",
                 MW_FLAG_SHARD_ESCORT, -3, +1, -1
             }
         }
@@ -364,61 +363,61 @@ static const MwStoryBeat G_DREN[] = {
         MW_BEAT_NARRATION,
         "CARGO YARDS · RADIO POST",
         "Captain Dren",
-        "Commands the 05:00 Skiff Kestrel-9",
+        "Open Channel · 04:41",
         0xFFFF9858u,
-        "With the Vault codes from your drive, the Cargo Yards radio unscrambles. Captain Dren comes "
-        "through, voice scratchy and tired.\n\n"
-        "\"I know you're coming for Kestrel-9, engineer. Dockworkers are still loading medicine onto "
-        "that ramp. Hand over the drive and I'll clear the pier before dawn. Force it, and nobody flies.\"",
-        "HEAR HIS SIDE",
+        "Your Vault codes clear the hiss off the yard radio. On the low screen beside the mic, "
+        "crane cameras show dockworkers strapping cold-chain crates onto Kestrel-9.\n\n"
+        "\"Stay off my pier, engineer. Medicine clears the ramp first. Bring that drive up here "
+        "uninvited and nobody flies.\"",
+        "NEXT",
         {{0}}
     },
     {
         MW_BEAT_NARRATION,
-        "SIX YEARS AGO · THE BLACKOUT",
-        "A Rescue Captain Who Stopped Trusting",
-        "Why Dren Won't Give Up Solis",
+        "CARGO YARDS · RADIO POST",
+        "Five Brass Tags",
+        "Still Holding the Gate",
         0xFFFF9858u,
-        "Dren used to pull sailors out of flooded hulls. Six years ago, a rebel strike blew the west "
-        "transformer and trapped his five-man team below decks. Solis got the pumps moving four hours "
-        "later, too late for them. He's kept the pier locked down under Concord orders ever since.\n\n"
-        "He isn't chasing credits like Kess. He honestly thinks letting crowds vote means more drowned "
-        "crews. He's still willing to shoot anyone who stops his boat.",
-        "ANSWER DREN",
+        "A second click opens the pier monitor closer. Every time Dren checks his clipboard, five "
+        "dull brass life-vest tags clink together on his belt ring.\n\n"
+        "\"Six years since the west transformer blew,\" he says, voice low. \"Solis took four hours "
+        "to wake the pumps back up, and I'm still waiting for somebody with a rifle to explain who "
+        "that helped. Last chance to talk before my men take the bollards.\"",
+        "ANSWER",
         {{0}}
     },
     {
         MW_BEAT_CHOICE,
         "CHOICE 6 / 7",
         "CAPTAIN DREN",
-        "Sky-Dock Commander · Former Rescue Captain",
+        "Sky-Dock Channel Open",
         0xFFFF9858u,
-        "\"Give me one straight answer,\" Dren says. \"How do we walk off this pier without burying "
-        "another shift?\"",
+        "\"One straight answer. What happens to my ramp at 05:00?\"",
         "",
         {
             {
-                "PROMISE EVAC", "Keep the clinic cargo and workers on Kestrel-9",
+                "PROMISE EVAC", "Keep the medicine and dock crew first",
                 "+ Squad heals +18 HP · Mercy ending open", "− Dren gains +12 HP holding the ramp",
-                "Workers First",
-                "You broadcast an open channel guaranteeing every dockworker and crate gets a seat first. "
-                "Dren stays quiet for three full seconds, then tells his men to clear the gangway.",
+                "Crew First",
+                "You key the open channel and put every loader and crate on the manifest before "
+                "yourself. The radio stays silent for three full seconds. Then Dren calls his deck "
+                "clear of stragglers.",
                 MW_FLAG_DREN_MERCY, +1, +2, 0
             },
             {
-                "LEAK THE REPORT", "Broadcast how Vaelor used his crew's names",
+                "LEAK THE TAPE", "Play the rebel clip using his crew's names",
                 "+ Dren starts at -18 HP", "− His guards gain +2 DMG",
                 "Old Wounds",
-                "You play the recruiting tape Vaelor cut from his crew's funeral. Dren doesn't answer. "
-                "On the pier cameras, his rifles snap up tighter.",
+                "The audio plays right across the yard speaker: five drowned names cut into a slogan. "
+                "Dren doesn't click back in. On the monitor, his rifles settle onto the rail.",
                 MW_FLAG_DREN_EXPOSE, +1, -1, +1
             },
             {
-                "SIPHON FUEL", "Drain his reserve battery cells mid-call",
+                "SIPHON FUEL", "Drain two backup packs off the rack",
                 "+ Squad starts finale with +2 AP", "− Scout arrives on R2 · Conscience -2",
                 "Dirty Trick",
-                "While Dren talks, you pull two spare fuel packs off the yard rack. Your rifles hum hotter, "
-                "though two loaders stare hard as you take their backup power.",
+                "While he waits for your answer, you unclip two reserve cells behind the crane post. "
+                "A pair of deck loaders watch you pocket their spare power and step back into the dark.",
                 MW_FLAG_DREN_SABOTAGE, +2, -2, +2
             }
         }

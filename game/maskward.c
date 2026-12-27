@@ -371,7 +371,7 @@ static void populate_interacts(MwGame *g) {
     g->interact_count = 0u;
     /* Zone 1: Salt Cistern */
     add_interact(g, MW_INT_CELL_GATE,0, 0,  3.5f,  2.5f, 2.5f, 0xFF40B8FFu, "DRAIN STASH");
-    add_interact(g, MW_INT_CELLMATE, 0, 0,  3.5f, 10.5f, 3.6f, 0xFFF0D060u, "TOMAS");
+    add_interact(g, MW_INT_CELLMATE, 0, 0,  4.0f, 10.0f, 3.8f, 0xFFF0D060u, "TOMAS");
     add_interact(g, MW_INT_LORE,     0, 0,  8.5f, 17.5f, 2.4f, 0xFF88D8FFu, "LOG: NOTICE 411");
     add_interact(g, MW_INT_SCENE,    1, MW_SCENE_KESS,   17.5f, 10.5f, 4.2f, 0xFF44C8FFu, "WARDEN KESS");
     add_interact(g, MW_INT_SCENE,    0, MW_SCENE_BREACH, 12.5f, 21.0f, 3.6f, 0xFF5555FFu, "NORTH BREACH");
@@ -412,21 +412,21 @@ static void populate_interacts(MwGame *g) {
 }
 
 static void populate_cast(MwGame *g) {
-    /* Player starts solo in locked Cell 1 of Block B */
-    g->oran_id = spawn_unit(g, 3.0f, 5.0f, MK_TEAM_SQUAD, MK_MESH_RANGER,
+    /* Player starts solo and unarmed in locked Cell 1 of Block B */
+    g->oran_id = spawn_unit(g, 3.0f, 5.0f, MK_TEAM_SQUAD, MK_MESH_CIVILIAN,
                             64.0f, 16.0f, 11.5f, 10.0f, 255u, 0u);
     g->tarek_id = UINT32_MAX;
     g->maren_id = UINT32_MAX;
     g->nila_id  = UINT32_MAX;
 
-    /* Friendly / Narrative NPCs */
-    g->cellmate_id = spawn_unit(g, 3.0f, 10.0f, MK_TEAM_NEUTRAL, MK_MESH_RANGER, 30.0f, 0.0f, 1.0f, 0.0f, 255u, 2u);
+    /* Friendly / Narrative NPCs with distinct unarmed / coat / trader silhouettes */
+    g->cellmate_id = spawn_unit(g, 4.0f, 10.0f, MK_TEAM_NEUTRAL, MK_MESH_CIVILIAN, 30.0f, 0.0f, 1.0f, 0.0f, 255u, 2u);
     if (g->cellmate_id != UINT32_MAX) g->world.yaw[g->cellmate_id] = 0.0f;
-    g->nila_npc_id = spawn_unit(g, 25.0f, 51.0f, MK_TEAM_NEUTRAL, MK_MESH_RANGER, 44.0f, 0.0f, 1.0f, 0.0f, 255u, 2u);
+    g->nila_npc_id = spawn_unit(g, 25.0f, 51.0f, MK_TEAM_NEUTRAL, MK_MESH_CIVILIAN, 44.0f, 0.0f, 1.0f, 0.0f, 255u, 2u);
     if (g->nila_npc_id != UINT32_MAX) g->world.yaw[g->nila_npc_id] = -2.35f;
-    g->voss_id  = spawn_unit(g, 30.0f,  3.0f, MK_TEAM_NEUTRAL, MK_MESH_RANGER, 40.0f, 0.0f, 1.0f, 0.0f, 255u, 2u);
+    g->voss_id  = spawn_unit(g, 30.0f,  3.0f, MK_TEAM_NEUTRAL, MK_MESH_TRADER, 40.0f, 0.0f, 1.0f, 0.0f, 255u, 2u);
     if (g->voss_id != UINT32_MAX) g->world.yaw[g->voss_id] = 0.78f;
-    g->pip_id   = spawn_unit(g, 36.0f,  6.0f, MK_TEAM_NEUTRAL, MK_MESH_RANGER, 30.0f, 0.0f, 1.0f, 0.0f, 255u, 2u);
+    g->pip_id   = spawn_unit(g, 36.0f,  6.0f, MK_TEAM_NEUTRAL, MK_MESH_CIVILIAN, 30.0f, 0.0f, 1.0f, 0.0f, 255u, 2u);
     g->shard_id = spawn_unit(g, 55.5f, 43.0f, MK_TEAM_NEUTRAL, MK_MESH_MARKER, 99.0f, 0.0f, 1.0f, 0.0f, 255u, 3u);
 
     /* Encounter 0: two initial combatants; two reserves arrive on round 3. */
@@ -742,16 +742,17 @@ static void show_info(MwGame *g, const char *kicker, const char *title, const ch
 void mw_game_show_dossier(MwGame *g) {
     if (!g) return;
     if (g->info_open) { mw_game_close_info(g); return; }
-    show_info(g, "WHO'S WHO · VERKH HARBOR", "Your Drive & Both Sides",
-              "YOUR DRIVE: Rigged District Four vote count plus clinic logs showing the charter cut winter deaths.\n\n"
-              "CONCORD: Solis's harbor government. Wants the drive burned.\n"
-              "VAELOR: Armed anti-AI rebels. Want only the vote-rigging leaked.\n\n"
-              "TOMAS: Dock mechanic locked in Cell 2. Jammed your latch.\n"
-              "KESS: Jailer selling you to the highest bidder.\n"
-              "TAREK: Vaelor bomber (heavy rifle).\n"
-              "MAREN: Concord clinic medic (heals +10 HP).\n"
-              "VOSS: Smuggler hiding behind the west Market awnings.\n"
-              "DREN: Pier captain holding Kestrel-9.");
+    show_info(g, "NOTES · VERKH HARBOR", "What You Remember",
+              "DRIVE: District Four vote count + winter clinic logs on one glass drive.\n"
+              "SKIFF: Kestrel-9 lifts off at 05:00 from the east Sky-Dock.\n\n"
+              "CONCORD: Harbor authority (wants the drive burned).\n"
+              "VAELOR: Red-scarf rebels (want only the vote file leaked).\n\n"
+              "TOMAS: Locked in Cell 2.\n"
+              "KESS: Block B warden, keys on her belt.\n"
+              "TAREK: Red scarf, heavy rifle.\n"
+              "MAREN: Teal clinic coat, med satchel.\n"
+              "VOSS: Wide hat behind the west Market awnings.\n"
+              "DREN: Pier captain on Kestrel-9's channel.");
 }
 
 static void start_encounter(MwGame *g, int enc_id) {
@@ -886,7 +887,7 @@ static void apply_scene_consequences(MwGame *g, MwSceneId sid) {
             }
         } else if (f & MW_FLAG_ALLY_MAREN) {
             if (g->maren_id == UINT32_MAX) {
-                g->maren_id = spawn_unit(g, 13.0f, 22.0f, MK_TEAM_SQUAD, MK_MESH_RANGER,
+                g->maren_id = spawn_unit(g, 13.0f, 22.0f, MK_TEAM_SQUAD, MK_MESH_MEDIC,
                                          40.0f + (float)g->max_hp_bonus, 13.0f + (float)g->dmg_bonus, 10.0f, 9.0f, 255u, 0u);
             } else {
                 g->world.team[g->maren_id] = MK_TEAM_SQUAD;
@@ -1209,7 +1210,7 @@ static void spawn_breach_pair(MwGame *g) {
         changed = 1;
     }
     if (g->maren_id == UINT32_MAX && !(g->story.flags & (MW_FLAG_ALLY_TAREK | MW_FLAG_WENT_SOLO | MW_FLAG_MAREN_LEFT))) {
-        g->maren_id = spawn_unit(g, 13.0f, 22.0f, MK_TEAM_NEUTRAL, MK_MESH_RANGER,
+        g->maren_id = spawn_unit(g, 13.0f, 22.0f, MK_TEAM_NEUTRAL, MK_MESH_MEDIC,
                                  40.0f + (float)g->max_hp_bonus, 13.0f + (float)g->dmg_bonus, 10.0f, 9.0f, 255u, 2u);
         if (g->maren_id != UINT32_MAX) g->world.yaw[g->maren_id] = -1.85f;
         changed = 1;
@@ -1493,16 +1494,18 @@ static int trigger_interact(MwGame *g, uint32_t idx) {
             it->used = 1u;
             g->story.flags |= MW_FLAG_CELL_UNLOCKED;
             open_oran_cell_gate(g);
+            if (g->oran_id != UINT32_MAX && g->oran_id < g->world.entity_count) {
+                g->world.mesh_id[g->oran_id] = MK_MESH_RANGER;
+            }
             spawn_vfx_ring(g, 6.5f, 5.5f, 0.2f, 0xFF68E8FFu);
             spawn_popup(g, it->wx, it->wy, mk_sample_ground_z(&g->world, it->wx, it->wy) + 1.0f,
                         "CELL UNLOCKED", 0xFF68E8FFu);
             push_sound(g, MW_SND_SHIFT);
-            show_info(g, "CELL 1 · DRAIN STASH", "Drive Recovered, Latch Open",
-                      "You pull the District Four glass drive and your short pistol from the drain pipe. "
-                      "It still holds both files: the rigged vote count and the clinic logs.\n\n"
-                      "Inside the wet breaker box, the magnetic latch clicks dead from the pump surge. "
-                      "Your cell bars slide open. Tomas in Cell 2 is still locked behind his manual bolt.");
-            set_log(g, "Cell 1 unlocked! Talk to Tomas in Cell 2 or head east toward Kess.");
+            show_info(g, "CELL 1 · DRAIN STASH", "Drive & Pistol Recovered",
+                      "You pull the District Four glass drive and your short pistol from the dry drain pipe.\n\n"
+                      "Inside the damp breaker box, the mag-latch clicks dead. Your gate slides open. "
+                      "Tomas's padlock across the rail is still shut.");
+            set_log(g, "Cell 1 unlocked! Check on Tomas or move east toward Kess.");
             g->save_dirty = 1;
             return 1;
         case MW_INT_MEDCACHE:
@@ -1555,6 +1558,7 @@ static int trigger_interact(MwGame *g, uint32_t idx) {
             if (g->nila_npc_id != UINT32_MAX && g->nila_npc_id < g->world.entity_count &&
                 (g->world.flags[g->nila_npc_id] & MK_ENT_ALIVE)) {
                 uint32_t nid = g->nila_npc_id;
+                g->world.mesh_id[nid] = MK_MESH_RANGER;
                 g->world.team[nid] = MK_TEAM_SQUAD;
                 g->world.flags[nid] |= MK_ENT_HAS_VISION;
                 g->world.cold[nid].max_hp = 44.0f + (float)g->max_hp_bonus;
@@ -1571,10 +1575,10 @@ static int trigger_interact(MwGame *g, uint32_t idx) {
             }
             update_entity_tints(g);
             push_sound(g, MW_SND_HEAL);
-            show_info(g, "CAGE OPEN · ALLY JOINED", "Nila · Relay Tech",
-                      "Nila rubs her wrists as the cage bars drop. \"Bram locked me in here for helping Tomas "
-                      "copy shift logs. Grabbed my EMP coil on the way in, though. Point me at a guard and "
-                      "I'll strip 6 AP right off his rig.\"");
+            show_info(g, "CAGE OPEN · ALLY JOINED", "Nila · Power Tech",
+                      "Nila tests her wrist clasp against the hinge and picks her EMP rig off the hook. "
+                      "\"Tell Bram I left his breaker wired right. Point me at a guard and I'll drop 6 AP "
+                      "straight off his vest.\"");
             g->save_dirty = 1;
             return 1;
         case MW_INT_VOSS:
@@ -1586,9 +1590,9 @@ static int trigger_interact(MwGame *g, uint32_t idx) {
                     if (g->world.team[i] == MK_TEAM_SQUAD) g->world.cold[i].damage += 5.0f;
                 }
                 push_sound(g, MW_SND_UI_CONFIRM);
-                show_info(g, "VOSS · SMUGGLER (UPGRADED)", "Hot Coils (+5 DMG)",
-                          "\"Keep your voice down. Two patrols are watching the east bridge. Good cell, though. "
-                          "I swapped the rails on your sidearms (+5 DMG). Bring one more cell if you want vests.\"");
+                show_info(g, "VOSS · UNDER THE AWNING", "Hot Coils (+5 DMG)",
+                          "Voss glances toward the canal bridge before soldering the cell onto your rail. "
+                          "\"Keep it tucked. +5 DMG. One more cell buys you plates if the bridge doesn't seal first.\"");
                 g->save_dirty = 1;
             } else if (g->salvage > 0u && g->voss_tier == 1u) {
                 g->salvage--;
@@ -1601,38 +1605,36 @@ static int trigger_interact(MwGame *g, uint32_t idx) {
                     }
                 }
                 push_sound(g, MW_SND_HEAL);
-                show_info(g, "VOSS · SMUGGLER (UPGRADED)", "Lined Vests (+15 Max HP)",
-                          "\"Best armor I haven't packed yet. Full patch and +15 Max HP for your whole crew. "
-                          "Now get out before curfew shuts this alley too.\"");
+                show_info(g, "VOSS · UNDER THE AWNING", "Lined Vests (+15 Max HP)",
+                          "\"Last plates out of my pack. Full patch, +15 Max HP. Now move before patrols check receipts.\"");
                 g->save_dirty = 1;
             } else if (g->voss_tier >= 2u) {
-                show_info(g, "VOSS · SMUGGLER", "Cart's Packed",
-                          "\"That's everything I can sell without losing my cart. Go catch Kestrel-9 before 05:00.\"");
+                show_info(g, "VOSS · UNDER THE AWNING", "Packed Up",
+                          "\"That's all I'm pulling tonight. Catch Kestrel-9 before 05:00.\"");
             } else {
-                show_info(g, "VOSS · SMUGGLER", "Waiting Out Curfew",
-                          "\"Don't draw eyes over here. Concord locked the bridges before I could pack up, so I'm "
-                          "sitting tight behind these awnings. You're the relay tech? Find me a dead battery cell "
-                          "in the Foundry, east alley, or Yards and I'll solder better coils onto your guns.\"");
+                show_info(g, "VOSS · UNDER THE AWNING", "Keep Low",
+                          "He stays crouched behind the canvas, counting copper cells in his pack. "
+                          "\"No receipts, no bridge. Bring a salvage cell from the Foundry, alley, or Yards "
+                          "and I'll rewind your coils.\"");
             }
             return 1;
         case MW_INT_PIP:
-            show_info(g, "SUNKEN MARKET · DOCK KID", "Pip",
-                      "\"My mom works the ferry office and hates that Solis dropped those votes. My dad runs "
-                      "the water pump and says he remembers fighting over dirty buckets before Solis took over. "
-                      "They yell about it every dinner.\"");
+            show_info(g, "SUNKEN MARKET · RUNNER", "Pip",
+                      "Pip watches boots crossing the stone bridge, shoulders hunched inside an oversized coat. "
+                      "\"Red scarves left something under the east red awning. If morning shift finds it, "
+                      "I'm clearing out before sunrise.\"");
             return 1;
         case MW_INT_CELLMATE:
             if (!(g->story.flags & MW_FLAG_CELL_OPENED)) {
                 g->story.flags |= MW_FLAG_CELL_OPENED;
                 g->story.conscience += 1;
-                show_info(g, "CELL 2 · BEHIND BARS", "Tomas · Dock Mechanic",
-                          "Tomas grips his locked bars. \"I tripped the north pump switch when the guards stepped "
-                          "out, so your mag-latch popped. Mine's on the manual padlock and Kess wears the key.\n\n"
-                          "Don't waste time on me. Vaelor tapped the north wall an hour ago. Deal with Kess, "
-                          "then check that wall before the whole block floods.\"");
+                show_info(g, "CELL 2 · BEHIND BARS", "Tomas",
+                          "Tomas doesn't hold eye contact for long. \"North pump breaker's blown. That should "
+                          "have killed your latch. My padlock key's on Kess, so don't burn daylight here.\n\n"
+                          "Get past her and watch the north wall. Somebody tapped it an hour ago.\"");
             } else {
-                show_info(g, "CELL 2 · BEHIND BARS", "Tomas · Dock Mechanic",
-                          "\"Manual key's on Kess's belt. Check the north wall once she's out of your way.\"");
+                show_info(g, "CELL 2 · BEHIND BARS", "Tomas",
+                          "\"Don't hang around my door. Kess wears the key; north wall's your way out.\"");
             }
             return 1;
         case MW_INT_SKIFF:
@@ -2994,19 +2996,28 @@ int mw_game_load_file(MwGame *g, const char *path) {
             g->unit_reserve[id] = e->reserve;
             g->unit_stance[id] = e->stance;
             if (e->role == 2u && e->team == MK_TEAM_NEUTRAL) {
-                if (fabsf(e->px - 3.5f) < 1.0f && fabsf(e->py - 10.5f) < 1.0f) g->cellmate_id = id;
-                if (fabsf(e->px - 25.5f) < 1.0f && fabsf(e->py - 51.5f) < 1.0f) g->nila_npc_id = id;
+                if (fabsf(e->px - 4.0f) < 1.5f && fabsf(e->py - 10.5f) < 1.2f) g->cellmate_id = id;
+                if (fabsf(e->px - 25.5f) < 1.2f && fabsf(e->py - 51.5f) < 1.2f) g->nila_npc_id = id;
             }
         }
     }
     if (g->cellmate_id == UINT32_MAX && g->world.entity_count < MW_MAX_ENTITIES) {
-        g->cellmate_id = spawn_unit(g, 3.0f, 10.0f, MK_TEAM_NEUTRAL, MK_MESH_RANGER, 30.0f, 0.0f, 1.0f, 0.0f, 255u, 2u);
+        g->cellmate_id = spawn_unit(g, 4.0f, 10.0f, MK_TEAM_NEUTRAL, MK_MESH_CIVILIAN, 30.0f, 0.0f, 1.0f, 0.0f, 255u, 2u);
         if (g->cellmate_id != UINT32_MAX) g->world.yaw[g->cellmate_id] = 0.0f;
     }
     if (g->nila_npc_id == UINT32_MAX && g->nila_id == UINT32_MAX && g->world.entity_count < MW_MAX_ENTITIES) {
-        g->nila_npc_id = spawn_unit(g, 25.0f, 51.0f, MK_TEAM_NEUTRAL, MK_MESH_RANGER, 44.0f, 0.0f, 1.0f, 0.0f, 255u, 2u);
+        g->nila_npc_id = spawn_unit(g, 25.0f, 51.0f, MK_TEAM_NEUTRAL, MK_MESH_CIVILIAN, 44.0f, 0.0f, 1.0f, 0.0f, 255u, 2u);
         if (g->nila_npc_id != UINT32_MAX) g->world.yaw[g->nila_npc_id] = -2.35f;
     }
+    if (g->oran_id < g->world.entity_count) {
+        g->world.mesh_id[g->oran_id] = (g->story.flags & MW_FLAG_CELL_UNLOCKED) ? MK_MESH_RANGER : MK_MESH_CIVILIAN;
+    }
+    if (g->cellmate_id < g->world.entity_count) g->world.mesh_id[g->cellmate_id] = MK_MESH_CIVILIAN;
+    if (g->nila_npc_id < g->world.entity_count && g->nila_id != g->nila_npc_id) g->world.mesh_id[g->nila_npc_id] = MK_MESH_CIVILIAN;
+    if (g->nila_id < g->world.entity_count) g->world.mesh_id[g->nila_id] = MK_MESH_RANGER;
+    if (g->voss_id < g->world.entity_count) g->world.mesh_id[g->voss_id] = MK_MESH_TRADER;
+    if (g->pip_id < g->world.entity_count) g->world.mesh_id[g->pip_id] = MK_MESH_CIVILIAN;
+    if (g->maren_id < g->world.entity_count) g->world.mesh_id[g->maren_id] = MK_MESH_MEDIC;
     g->world.tactical = b.tactical;
     for (uint32_t i = 0u; i < 16u; ++i) {
         g->crumb_x[i] = g->world.px[g->oran_id];
@@ -3384,6 +3395,18 @@ static int project_world_point_raw(const MK_Camera3D *cam, float wx, float wy, f
     return 1;
 }
 
+static int project_world_point_unclamped(const MK_Camera3D *cam, float wx, float wy, float wz,
+                                         float *out_sx, float *out_sy) {
+    const float *m = cam->view_proj;
+    float cx = m[0] * wx + m[4] * wy + m[8]  * wz + m[12];
+    float cy = m[1] * wx + m[5] * wy + m[9]  * wz + m[13];
+    float cw = m[3] * wx + m[7] * wy + m[11] * wz + m[15];
+    if (cw <= 0.1f) return 0;
+    *out_sx = 0.5f + 0.5f * (cx / cw);
+    *out_sy = 0.5f - 0.5f * (cy / cw);
+    return 1;
+}
+
 uint32_t mw_game_build_cones(const MwGame *g, MwConeScreen *out, uint32_t max_out) {
     uint32_t cnt = 0u;
     int opening_show = 0;
@@ -3514,6 +3537,93 @@ uint32_t mw_game_build_rings(const MwGame *g, MwRingScreen *out, uint32_t max_ou
     return cnt;
 }
 
+static void eval_edge_cover(const MK_World *w, int32_t tx, int32_t ty, uint8_t out_edge[4]) {
+    /* Corner order in mw_game_build_cursor: 0=(tx,ty), 1=(tx+1,ty), 2=(tx+1,ty+1), 3=(tx,ty+1)
+     * Edge 0->1 borders (tx, ty-1), 1->2 borders (tx+1, ty), 2->3 borders (tx, ty+1), 3->0 borders (tx-1, ty) */
+    static const int dx[4] = { 0,  1, 0, -1 };
+    static const int dy[4] = { -1, 0, 1,  0 };
+    for (int i = 0; i < 4; ++i) {
+        uint8_t t = mk_get_tile(w, tx + dx[i], ty + dy[i]);
+        if (t & MK_TILE_HIGH_COVER)     out_edge[i] = 2u;
+        else if (t & MK_TILE_LOW_COVER) out_edge[i] = 1u;
+        else                            out_edge[i] = 0u;
+    }
+}
+
+static void find_los_stop(const MK_World *w, float x0, float y0, float z0,
+                          float x1, float y1, float z1, float *hx, float *hy, float *hz) {
+    float dx = x1 - x0, dy = y1 - y0;
+    float dist = sqrtf(dx * dx + dy * dy);
+    int steps = (int)(dist / 0.20f) + 1;
+    if (steps < 2) steps = 2;
+    if (steps > 96) steps = 96;
+    for (int s = 1; s <= steps; ++s) {
+        float t = (float)s / (float)steps;
+        float px = x0 + dx * t, py = y0 + dy * t;
+        uint8_t tf = mk_get_tile(w, (int32_t)floorf(px), (int32_t)floorf(py));
+        if ((tf & MK_TILE_HIGH_COVER) || !mk_has_los_3d(w, x0, y0, z0, px, py, z0 + (z1 - z0) * t)) {
+            float pt = (float)(s > 1 ? s - 1 : 0) / (float)steps;
+            *hx = x0 + dx * pt; *hy = y0 + dy * pt; *hz = z0 + (z1 - z0) * pt;
+            return;
+        }
+    }
+    *hx = x1; *hy = y1; *hz = z1;
+}
+
+static void eval_directional_cover(const MK_World *w, float ax, float ay, float tx, float ty,
+                                   uint8_t *out_cov, uint8_t *out_flank) {
+    static const int OX[4] = { 1, -1, 0, 0 };
+    static const int OY[4] = { 0,  0, 1, -1 };
+    int32_t itx = (int32_t)floorf(tx), ity = (int32_t)floorf(ty);
+    float dx = ax - tx, dy = ay - ty, dist = sqrtf(dx * dx + dy * dy);
+    int any = 0, best = 0;
+    for (int d = 0; d < 4; ++d) {
+        uint8_t t = mk_get_tile(w, itx + OX[d], ity + OY[d]);
+        int tier = (t & MK_TILE_HIGH_COVER) ? 2 : ((t & MK_TILE_LOW_COVER) ? 1 : 0);
+        if (tier > 0) {
+            any = 1;
+            if (dist > 1e-4f && ((dx * (float)OX[d] + dy * (float)OY[d]) / dist) > 0.35f && tier > best) {
+                best = tier;
+            }
+        }
+    }
+    *out_cov = (uint8_t)best;
+    *out_flank = (any && best == 0) ? 1u : 0u;
+}
+
+static void push_sight_line(const MwGame *g, MwCursorScreen *out,
+                            float fx, float fy, float fz, uint32_t en, float range, uint8_t primary) {
+    float ex, ey, ez, dx, dy, dist;
+    float hx, hy, hz;
+    uint8_t clear, cov = 0u, flank = 0u;
+    MwSightLine *sl;
+    if (out->sight_count >= MW_MAX_SIGHT_LINES || en >= g->world.entity_count) return;
+    ex = g->world.px[en]; ey = g->world.py[en]; ez = g->world.pz[en];
+    dx = ex - fx; dy = ey - fy;
+    dist = sqrtf(dx * dx + dy * dy);
+    clear = (dist <= range + 0.05f && mk_has_los_3d(&g->world, fx, fy, fz, ex, ey, ez)) ? 1u : 0u;
+    if (clear) {
+        hx = ex; hy = ey; hz = ez;
+        eval_directional_cover(&g->world, fx, fy, ex, ey, &cov, &flank);
+    } else if (mk_has_los_3d(&g->world, fx, fy, fz, ex, ey, ez)) {
+        /* Clear LoS but out of range: stop segment at weapon range */
+        float frac = (dist > 1e-4f) ? (range / dist) : 1.0f;
+        hx = fx + dx * frac; hy = fy + dy * frac; hz = fz + (ez - fz) * frac;
+    } else {
+        find_los_stop(&g->world, fx, fy, fz, ex, ey, ez, &hx, &hy, &hz);
+    }
+    sl = &out->sight[out->sight_count];
+    if (!project_world_point_unclamped(&g->world.cam, fx, fy, fz + 0.92f, &sl->x0, &sl->y0) ||
+        !project_world_point_unclamped(&g->world.cam, hx, hy, hz + 0.92f, &sl->x1, &sl->y1)) {
+        return;
+    }
+    sl->clear = clear;
+    sl->flank = flank;
+    sl->cov_tier = cov;
+    sl->primary = primary;
+    out->sight_count++;
+}
+
 int mw_game_build_cursor(MwGame *g, MwCursorScreen *out) {
     uint32_t act, en;
     int32_t tx, ty, ax, ay;
@@ -3543,35 +3653,56 @@ int mw_game_build_cursor(MwGame *g, MwCursorScreen *out) {
     }
 
     out->active = 1;
+    eval_edge_cover(&g->world, tx, ty, out->edge_cov);
     out->cover_tier = (uint8_t)eval_tile_cover_tier(&g->world, tx, ty);
     en = find_enemy_at(g, tx, ty);
     if (en != UINT32_MAX) {
         MwShotInfo si;
+        push_sight_line(g, out, g->world.px[act], g->world.py[act], g->world.pz[act],
+                        en, g->world.cold[act].weapon_range, 1u);
         if (mw_game_calc_shot(g, act, en, g->atk_mode, &si) && si.has_los && si.in_range) {
             out->action = MW_TILEACT_FIRE;
             out->affordable = (ap >= si.ap_cost) ? 1u : 0u;
             out->argb = out->affordable ? 0xFFFF5252u : 0xFFFF9840u;
-            snprintf(out->label, sizeof(out->label), out->affordable ? "%.0f%% · %.0fAP" : "%.0f%% NO AP",
-                     si.hit_chance * 100.0f, si.ap_cost);
+            if (!out->affordable) {
+                snprintf(out->label, sizeof(out->label), "%.0f%% · NO AP", si.hit_chance * 100.0f);
+            } else if (si.target_braced) {
+                snprintf(out->label, sizeof(out->label), "%.0f%% · BRACED", si.hit_chance * 100.0f);
+            } else if (si.flanked) {
+                snprintf(out->label, sizeof(out->label), "%.0f%% · FLANK!", si.hit_chance * 100.0f);
+            } else if (si.cover_tier == 2) {
+                snprintf(out->label, sizeof(out->label), "%.0f%% · -45%% FULL", si.hit_chance * 100.0f);
+            } else if (si.cover_tier == 1) {
+                snprintf(out->label, sizeof(out->label), "%.0f%% · -25%% COV", si.hit_chance * 100.0f);
+            } else {
+                snprintf(out->label, sizeof(out->label), "%.0f%% · OPEN %.0fAP", si.hit_chance * 100.0f, si.ap_cost);
+            }
         } else {
             out->action = MW_TILEACT_NOLOS;
             out->affordable = 0u;
             out->argb = 0xFFFF8848u;
-            snprintf(out->label, sizeof(out->label), si.has_los ? "OUT RNG" : "NO LOS");
+            snprintf(out->label, sizeof(out->label), si.has_los ? "OUT OF RANGE" : "NO LOS · WALL");
         }
         return 1;
     }
 
     if (tx == ax && ty == ay) {
         out->action = MW_TILEACT_BRACE;
+        for (uint32_t i = 0u; i < g->world.entity_count; ++i) {
+            if ((g->world.flags[i] & MK_ENT_ALIVE) && g->world.team[i] == MK_TEAM_ENEMY && g->unit_reserve[i] == 0u) {
+                push_sight_line(g, out, g->world.px[act], g->world.py[act], g->world.pz[act],
+                                i, g->world.cold[act].weapon_range, 0u);
+            }
+        }
         if (g->unit_stance[act] & MW_ST_BRACE) {
             out->affordable = 0u;
             out->argb = 0xFF70D8FFu;
-            snprintf(out->label, sizeof(out->label), "BRACED");
+            snprintf(out->label, sizeof(out->label), out->cover_tier > 0u ? "BRACED +COV" : "BRACED -25%%");
         } else {
             out->affordable = (ap >= MW_BRACE_AP_COST) ? 1u : 0u;
             out->argb = out->affordable ? 0xFF70D8FFu : 0xFFFF9840u;
-            snprintf(out->label, sizeof(out->label), out->affordable ? "[B] BRACE 2AP" : "NO AP");
+            snprintf(out->label, sizeof(out->label),
+                     out->affordable ? (out->cover_tier > 0u ? "[B] BRACE -35%%" : "[B] BRACE -25%%") : "NO AP");
         }
         return 1;
     }
@@ -3580,7 +3711,7 @@ int mw_game_build_cursor(MwGame *g, MwCursorScreen *out) {
         out->action = MW_TILEACT_BLOCKED;
         out->affordable = 0u;
         out->argb = 0xFFFF6848u;
-        snprintf(out->label, sizeof(out->label), "BLOCKED");
+        snprintf(out->label, sizeof(out->label), (tflags & MK_TILE_HIGH_COVER) ? "FULL WALL" : "LOW COVER");
         return 1;
     }
 
@@ -3606,6 +3737,16 @@ int mw_game_build_cursor(MwGame *g, MwCursorScreen *out) {
             out->argb = 0xFFFF6848u;
             snprintf(out->label, sizeof(out->label), "NO PATH");
             return 1;
+        }
+        /* Preview LoS sightlines from this candidate destination tile to active enemies */
+        {
+            float fx = (float)tx + 0.5f, fy = (float)ty + 0.5f;
+            float fz = mk_sample_ground_z(&g->world, fx, fy);
+            for (uint32_t i = 0u; i < g->world.entity_count; ++i) {
+                if ((g->world.flags[i] & MK_ENT_ALIVE) && g->world.team[i] == MK_TEAM_ENEMY && g->unit_reserve[i] == 0u) {
+                    push_sight_line(g, out, fx, fy, fz, i, g->world.cold[act].weapon_range, 0u);
+                }
+            }
         }
         /* Build projected move polyline starting at active unit */
         {
@@ -3634,12 +3775,13 @@ int mw_game_build_cursor(MwGame *g, MwCursorScreen *out) {
             out->action = MW_TILEACT_COVER;
             out->affordable = 1u;
             out->argb = 0xFFFFDC68u;
-            snprintf(out->label, sizeof(out->label), out->cover_tier == 2u ? "FULL %.1fAP" : "LOW %.1fAP", cost);
+            snprintf(out->label, sizeof(out->label),
+                     out->cover_tier == 2u ? "FULL -45%% · %.1fAP" : "LOW -25%% · %.1fAP", cost);
         } else {
             out->action = MW_TILEACT_MOVE;
             out->affordable = 1u;
             out->argb = 0xFF56F090u;
-            snprintf(out->label, sizeof(out->label), "MOVE %.1fAP", cost);
+            snprintf(out->label, sizeof(out->label), "OPEN · %.1fAP", cost);
         }
     }
     return 1;
