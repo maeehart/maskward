@@ -594,7 +594,7 @@ static void test_staged_opening_and_role_ai(void) {
     g.world.pz[g.oran_id] = mk_sample_ground_z(&g.world, 35.5f, 7.5f);
     g.world.px[uid] = 35.5f; g.world.py[uid] = 12.5f;
     g.world.pz[uid] = mk_sample_ground_z(&g.world, 35.5f, 12.5f);
-    g.anim_px[uid] = 35.5f; g.anim_py[uid] = 12.5f;
+    mk_anim_snap_pose(&g.world, uid);
     g.unit_role[uid] = MW_ROLE_SUPPRESSOR;
     g.world.cold[uid].ap = g.world.cold[uid].max_ap = 8.0f;
     g.world.cold[g.oran_id].ap = 10.0f;
@@ -730,7 +730,7 @@ static void test_v012_anim_and_props(void) {
     begin_cistern_fight(&g);
     for (int t = 0; t < 12; ++t) mw_game_tick(&g, 0.04f);
     assert(mw_game_activate_brace(&g));
-    mw_game_tick(&g, 0.02f);
+    for (int t = 0; t < 10; ++t) mw_game_tick(&g, 0.02f);
     for (uint32_t i = 0u; i < g.world.instance_count; ++i) {
         if (g.world.instances[i].entity_id == g.oran_id) {
             uint16_t hq = g.world.instances[i].height_q8;
@@ -811,7 +811,7 @@ static void test_v013_coherence_key_and_smooth_combat(void) {
         int saw_mid = 0, saw_stride = 0;
         assert(act == g.oran_id);
         g.world.px[act] = 12.5f; g.world.py[act] = 16.5f;
-        g.anim_px[act] = 12.5f; g.anim_py[act] = 16.5f;
+        mk_anim_snap_pose(&g.world, act);
         g.goal_tx = 12; g.goal_ty = 19; /* 3 tiles north */
         g.selected_enemy = UINT32_MAX;
         assert(mw_game_cursor_confirm(&g));
@@ -833,6 +833,96 @@ static void test_v013_coherence_key_and_smooth_combat(void) {
     mw_game_destroy(&g);
 }
 
+static void test_v014_biomechanical_movement_and_aim(void) {
+    MwGame g;
+    uint32_t oid, kess;
+    assert(mw_game_init(&g, 16.0f / 9.0f, 1414u));
+    skip_to_explore(&g);
+    assert(g.phase == MW_PHASE_EXPLORE);
+    oid = g.oran_id;
+    kess = g.kess_id;
+
+    /* Drain stash interact triggers MK_ANIM_HEAL_USE reach */
+    g.world.px[oid] = 3.6f; g.world.py[oid] = 3.0f;
+    mk_anim_snap_pose(&g.world, oid);
+    mw_game_tick(&g, 0.02f);
+    assert(mw_game_interact(&g));
+    mw_game_close_info(&g);
+    mw_game_tick(&g, 0.02f);
+    assert(g.world.anim[oid].active_clip == MK_ANIM_HEAL_USE);
+
+    /* Free movement advances distance-locked gait_phase with zero slip */
+    for (int i = 0; i < 30; ++i) mw_game_tick(&g, 0.02f);
+    g.world.px[oid] = 9.0f; g.world.py[oid] = 5.5f;
+    mk_anim_snap_pose(&g.world, oid);
+    {
+        float expected_phase = 0.0f;
+        for (int i = 0; i < 20; ++i) {
+            float old_x = g.world.px[oid], old_y = g.world.py[oid];
+            float ds, stride;
+            mw_game_set_move_input(&g, 1.0f, 0.0f);
+            mw_game_tick(&g, 0.02f);
+            ds = sqrtf((g.world.px[oid] - old_x) * (g.world.px[oid] - old_x) +
+                       (g.world.py[oid] - old_y) * (g.world.py[oid] - old_y));
+            stride = mk_anim_stride_cycle(g.world.anim[oid].stride_q) * g.world.anim[oid].scale;
+            expected_phase = fmodf(expected_phase + ds / stride, 1.0f);
+        }
+        assert(fabsf(g.world.anim[oid].gait_phase - expected_phase) < 1e-4f);
+    }
+    assert(g.world.anim[oid].active_clip == MK_ANIM_JOG || g.world.anim[oid].active_clip == MK_ANIM_WALK);
+    assert(g.world.anim[oid].move_speed > 2.5f);
+    mw_game_set_move_input(&g, 0.0f, 0.0f);
+
+    /* Enter Kess combat: selecting enemy aims torso directly at Kess while feet stay planted */
+    g.world.px[oid] = 16.0f; g.world.py[oid] = 10.5f;
+    mk_anim_snap_pose(&g.world, oid);
+    for (int i = 0; i < 25 && g.phase == MW_PHASE_EXPLORE; ++i) mw_game_tick(&g, 0.04f);
+    mw_game_skip_cine(&g);
+    mw_game_advance_story(&g);
+    mw_game_choose_dialogue(&g, 1); /* CHALLENGE -> Combat! */
+    mw_game_advance_story(&g);
+    mw_game_skip_cine(&g);
+    assert(g.phase == MW_PHASE_COMBAT);
+
+    /* Face south while aiming east at Kess -> upper-body torso twists onto Kess */
+    g.world.px[oid] = 13.5f; g.world.py[oid] = 10.5f;
+    g.world.yaw[oid] = -1.1f;
+    mk_anim_snap_pose(&g.world, oid);
+    g.selected_enemy = kess;
+    for (int i = 0; i < 10; ++i) mw_game_tick(&g, 0.02f);
+    assert(g.world.anim[oid].active_clip == MK_ANIM_AIM);
+    assert(fabsf(g.world.anim[oid].torso_twist) > 0.25f);
+
+    /* Brace transitions cleanly into tactical one-knee crouch */
+    assert(mw_game_activate_brace(&g));
+    for (int i = 0; i < 25; ++i) mw_game_tick(&g, 0.02f);
+    assert(g.world.anim[oid].active_clip == MK_ANIM_CROUCH && g.world.anim[oid].crouch_w > 0.75f);
+
+    /* SHIFT drives a real game action; save/load must not resurrect transient pose state. */
+    {
+        const char *sp = "build/mw14_anim_save.bin";
+        MwGame loaded;
+        g.shift_charges = 1u;
+        g.disguised_turns = 0u;
+        g.world.cold[oid].ap = 10.0f;
+        assert(mw_game_activate_shift(&g));
+        mw_game_tick(&g, 0.02f);
+        assert(g.world.anim[oid].active_clip == MK_ANIM_DASH);
+        assert(mw_game_save_file(&g, sp));
+        assert(mw_game_init(&loaded, 16.0f / 9.0f, 1415u));
+        assert(mw_game_load_file(&loaded, sp));
+        remove(sp);
+        assert(loaded.world.anim[loaded.oran_id].action_clip == 0u);
+        /* Load finalization takes one 16 ms tick: saved BRACE may begin a fresh blend,
+           but the old 0.8+ crouch/action/movement history must never be resurrected. */
+        assert(loaded.world.anim[loaded.oran_id].crouch_w < 0.25f);
+        assert(loaded.world.anim[loaded.oran_id].move_speed == 0.0f);
+        mw_game_destroy(&loaded);
+    }
+
+    mw_game_destroy(&g);
+}
+
 int main(void) {
     test_world_scale_and_connectivity();
     test_opening_cine_and_close_only_cones();
@@ -843,6 +933,7 @@ int main(void) {
     test_harbor_compact_ending();
     test_v012_anim_and_props();
     test_v013_coherence_key_and_smooth_combat();
-    printf("ALL MASKWARD v0.13.0 TESTS PASSED (clean footsteps, coherent Act I cast/walkouts, Cell 2 key unlock, smooth non-teleporting combat walk)\n");
+    test_v014_biomechanical_movement_and_aim();
+    printf("ALL MASKWARD v0.14.0 TESTS PASSED (zero-slip biomechanical IK, live torso aim tracking, tactical kneel crouch, rich action clips)\n");
     return 0;
 }

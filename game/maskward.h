@@ -450,12 +450,7 @@ typedef struct MwGame {
     int          alert_inter_idx;
     int          cellmate_called;
 
-    /* v0.12 Natural articulated GPU animation state (transient, excluded from MWSV v3) */
-    float        anim_phase[MW_MAX_ENTITIES];
-    float        anim_amp[MW_MAX_ENTITIES];
-    float        anim_fire_t[MW_MAX_ENTITIES];
-    float        anim_px[MW_MAX_ENTITIES];
-    float        anim_py[MW_MAX_ENTITIES];
+    /* v0.14 Biomechanical zero-slip animation is owned directly by MK_World.anim */
 
     /* v0.13 Smooth tile-by-tile combat locomotion for both squad & enemies (transient) */
     struct {

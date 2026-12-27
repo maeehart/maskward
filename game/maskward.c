@@ -251,24 +251,96 @@ static void update_entity_tints(MwGame *g) {
     g->entity_tints_dirty = 1;
 }
 
-static uint16_t pack_unit_anim(float phase_rad, float amp01, uint32_t act) {
-    float norm = fmodf(phase_rad, 2.0f * MK_PI_F);
-    uint32_t ph8, amp6;
-    if (norm < 0.0f) norm += 2.0f * MK_PI_F;
-    ph8  = (uint32_t)(norm * (256.0f / (2.0f * MK_PI_F))) & 255u;
-    amp6 = (uint32_t)(clampf(amp01, 0.0f, 1.0f) * 63.0f + 0.5f);
-    if (amp6 > 63u) amp6 = 63u;
-    if (act == 0u && amp6 == 1u && ph8 == 0u) ph8 = 1u;
-    return (uint16_t)(((act & 3u) << 14) | (amp6 << 8) | ph8);
+static float find_nearest_team_aim(const MK_World *w, uint32_t self, uint8_t target_team, float max_dist, int *found) {
+    float best_d2 = max_dist * max_dist;
+    float best_ang = w->yaw[self];
+    int hit = 0;
+    for (uint32_t j = 0u; j < w->entity_count; ++j) {
+        float dx, dy, d2;
+        if (j == self || (w->flags[j] & (MK_ENT_ACTIVE | MK_ENT_ALIVE)) != (MK_ENT_ACTIVE | MK_ENT_ALIVE)) continue;
+        if (w->team[j] != target_team) continue;
+        dx = w->px[j] - w->px[self];
+        dy = w->py[j] - w->py[self];
+        d2 = dx * dx + dy * dy;
+        if (d2 > 0.04f && d2 < best_d2) {
+            best_d2 = d2;
+            best_ang = atan2f(dy, dx);
+            hit = 1;
+        }
+    }
+    if (found) *found = hit;
+    return best_ang;
 }
 
-/* Wrapper keeping ALL alive guards/NPCs rendered inside the frustum even when FoW rays are blocked by a pillar */
+/* Wrapper feeding biomechanical stances/aim into iso-engine and keeping FoW-bypassed NPCs/guards rendered cleanly */
 static void step_world(MwGame *g, float dt) {
     MK_World *w = &g->world;
+    uint32_t act_u = (g->phase == MW_PHASE_COMBAT) ? mk_tactical_active_unit(w) : UINT32_MAX;
+
+    if (g->dren_id != UINT32_MAX && g->dren_id < w->entity_count) {
+        mk_anim_set_scale(w, g->dren_id, 1.16f);
+    }
+
+    for (uint32_t i = 0u; i < w->entity_count && i < MW_MAX_ENTITIES; ++i) {
+        uint8_t fl = w->flags[i];
+        uint8_t tm = w->team[i];
+        if ((fl & (MK_ENT_ACTIVE | MK_ENT_ALIVE)) != (MK_ENT_ACTIVE | MK_ENT_ALIVE)) continue;
+        if (tm == MK_TEAM_PROJECTILE) continue;
+
+        if (g->phase == MW_PHASE_COMBAT) {
+            int braced = (g->unit_stance[i] & MW_ST_BRACE) ? 1 : 0;
+            if (tm == MK_TEAM_SQUAD) {
+                int aimed = 0;
+                if (i == act_u) {
+                    if (g->selected_enemy != UINT32_MAX && g->selected_enemy < w->entity_count &&
+                        (w->flags[g->selected_enemy] & MK_ENT_ALIVE)) {
+                        float dx = w->px[g->selected_enemy] - w->px[i];
+                        float dy = w->py[g->selected_enemy] - w->py[i];
+                        if (dx * dx + dy * dy > 0.04f) {
+                            mk_anim_set_aim(w, i, atan2f(dy, dx));
+                            aimed = 1;
+                        }
+                    } else if (g->cursor_active) {
+                        float dx = ((float)g->cursor_tx + 0.5f) - w->px[i];
+                        float dy = ((float)g->cursor_ty + 0.5f) - w->py[i];
+                        if (dx * dx + dy * dy > 0.36f) {
+                            mk_anim_set_aim(w, i, atan2f(dy, dx));
+                            aimed = 1;
+                        }
+                    }
+                }
+                if (!aimed) {
+                    int found = 0;
+                    float ang = find_nearest_team_aim(w, i, MK_TEAM_ENEMY, 18.0f, &found);
+                    if (found) mk_anim_set_aim(w, i, ang);
+                }
+                mk_anim_set_stance(w, i, braced ? MK_STANCE_CROUCH : (aimed ? MK_STANCE_AIM : MK_STANCE_COMBAT));
+            } else if (tm == MK_TEAM_ENEMY) {
+                int found = 0;
+                float ang = find_nearest_team_aim(w, i, MK_TEAM_SQUAD, 20.0f, &found);
+                if (found) mk_anim_set_aim(w, i, ang);
+                mk_anim_set_stance(w, i, braced ? MK_STANCE_CROUCH : MK_STANCE_COMBAT);
+            } else {
+                mk_anim_set_stance(w, i, MK_STANCE_CALM);
+            }
+        } else {
+            mk_anim_set_stance(w, i, (tm == MK_TEAM_ENEMY) ? MK_STANCE_COMBAT : MK_STANCE_CALM);
+            if (i == g->oran_id && g->phase == MW_PHASE_EXPLORE &&
+                fabsf(w->vx[i]) < 0.1f && fabsf(w->vy[i]) < 0.1f &&
+                g->nearest_interact >= 0 && (uint32_t)g->nearest_interact < g->interact_count) {
+                const MwInteract *it = &g->interacts[g->nearest_interact];
+                float dx = it->wx - w->px[i], dy = it->wy - w->py[i];
+                if (dx * dx + dy * dy > 0.16f && dx * dx + dy * dy < 9.0f) {
+                    mk_anim_set_aim(w, i, atan2f(dy, dx));
+                }
+            }
+        }
+    }
+
     mk_step_fused_soa(w, dt);
     for (uint32_t i = 0u; i < w->entity_count; ++i) {
         uint8_t fl = w->flags[i];
-        float norm;
+        float norm, yaw_use;
         int32_t q;
         MK_Instance *inst;
         if ((fl & (MK_ENT_ACTIVE | MK_ENT_ALIVE)) != (MK_ENT_ACTIVE | MK_ENT_ALIVE)) continue;
@@ -302,7 +374,8 @@ static void step_world(MwGame *g, float dt) {
                                        w->radius[i] + w->cam.cull_radius_pad)) {
             continue;
         }
-        norm = fmodf(w->yaw[i], 2.0f * MK_PI_F);
+        yaw_use = (w->anim && w->anim[i].initialized >= 2u) ? w->anim[i].legs_yaw : w->yaw[i];
+        norm = fmodf(yaw_use, 2.0f * MK_PI_F);
         if (norm < 0.0f) norm += 2.0f * MK_PI_F;
         norm /= (2.0f * MK_PI_F);
         q = (int32_t)(norm * 65536.0f);
@@ -310,70 +383,14 @@ static void step_world(MwGame *g, float dt) {
         inst->wx         = w->px[i];
         inst->wy         = w->py[i];
         inst->wz         = w->pz[i];
-        inst->scale      = (i == g->dren_id) ? 1.16f : 1.0f;
+        inst->scale      = (w->anim && w->anim[i].initialized >= 2u) ? w->anim[i].scale
+                         : ((i == g->dren_id) ? 1.16f : 1.0f);
         inst->yaw_u16    = (uint16_t)(q & 0xFFFF);
         inst->mesh_id    = w->mesh_id[i];
         inst->flags_team = (uint16_t)((uint16_t)fl | ((uint16_t)w->team[i] << 8));
-        inst->height_q8  = 256u;
+        inst->height_q8  = (w->anim && w->anim[i].initialized >= 2u) ? w->anim[i].packed_h : 256u;
         inst->rgba_tint  = 0xFFD0C8C0u;
         inst->entity_id  = i;
-    }
-
-    /* Update real per-entity planar velocity -> articulated GPU locomotion / breathing / crouch / recoil */
-    for (uint32_t i = 0u; i < w->entity_count && i < MW_MAX_ENTITIES; ++i) {
-        if (!(w->flags[i] & MK_ENT_ALIVE)) continue;
-        float dx = w->px[i] - g->anim_px[i];
-        float dy = w->py[i] - g->anim_py[i];
-        float spd = (dt > 1e-4f) ? (sqrtf(dx * dx + dy * dy) / dt) : 0.0f;
-        float target_amp;
-        if (spd > 12.0f) spd = 0.0f; /* ignore spawn/teleport jumps */
-        g->anim_px[i] = w->px[i];
-        g->anim_py[i] = w->py[i];
-        target_amp = clampf(spd / 4.2f, 0.0f, 1.0f);
-        {
-            float blend = clampf(dt * ((target_amp > g->anim_amp[i]) ? 12.0f : 8.5f), 0.0f, 1.0f);
-            g->anim_amp[i] += (target_amp - g->anim_amp[i]) * blend;
-            if (g->anim_amp[i] < 0.01f && target_amp == 0.0f) g->anim_amp[i] = 0.0f;
-        }
-        if (g->anim_amp[i] > 0.10f) {
-            g->anim_phase[i] += dt * (3.4f + g->anim_amp[i] * 7.6f);
-        } else {
-            g->anim_phase[i] += dt * 1.55f;
-        }
-        if (g->anim_phase[i] > 12.5663706f) g->anim_phase[i] -= 12.5663706f;
-        if (g->anim_fire_t[i] > 0.0f) {
-            g->anim_fire_t[i] = fmaxf(0.0f, g->anim_fire_t[i] - dt);
-        }
-    }
-
-    /* Pack GPU animation state + boss scale into emitted instances */
-    for (uint32_t k = 0u; k < w->instance_count; ++k) {
-        uint32_t id = w->instances[k].entity_id;
-        uint16_t mid = w->instances[k].mesh_id;
-        if (id >= w->entity_count || id >= MW_MAX_ENTITIES) continue;
-        if (id == g->dren_id) {
-            w->instances[k].scale = 1.16f;
-        }
-        if (mid == MK_MESH_RANGER || mid == MK_MESH_ENEMY ||
-            mid == MK_MESH_CIVILIAN || mid == MK_MESH_MEDIC || mid == MK_MESH_TRADER) {
-            uint32_t act = 0u;
-            float amp = 4.0f / 63.0f; /* idle breathing (amp6=4 <= 8 -> preserves shadow cache!) */
-            float ph  = g->anim_phase[id];
-            if (g->anim_fire_t[id] > 0.0f) {
-                float u = clampf(g->anim_fire_t[id] / 0.28f, 0.0f, 1.0f);
-                act = 2u;
-                amp = 0.35f + 0.65f * u;
-                ph  = (1.0f - u) * MK_PI_F * 0.5f;
-            } else if (g->anim_amp[id] > 0.10f) {
-                act = 0u;
-                amp = fmaxf(0.20f, g->anim_amp[id]);
-            } else if (g->phase == MW_PHASE_COMBAT &&
-                       ((g->unit_stance[id] & MW_ST_BRACE) || (w->flags[id] & MK_ENT_IN_COVER))) {
-                act = 1u;
-                amp = (g->unit_stance[id] & MW_ST_BRACE) ? 0.92f : 0.56f;
-            }
-            w->instances[k].height_q8 = pack_unit_anim(ph, amp, act);
-        }
     }
 }
 
@@ -398,11 +415,7 @@ static uint32_t spawn_unit(MwGame *g, float gx, float gy, uint8_t team, uint16_t
         g->unit_role[id]         = role;
         g->unit_reserve[id]      = 0u;
         g->unit_stance[id]       = 0u;
-        g->anim_phase[id]        = (float)id * 1.37f;
-        g->anim_amp[id]          = 0.0f;
-        g->anim_fire_t[id]       = 0.0f;
-        g->anim_px[id]           = wx;
-        g->anim_py[id]           = wy;
+        mk_anim_snap_pose(w, id);
     }
     return id;
 }
@@ -760,11 +773,6 @@ static void reset_world_and_campaign(MwGame *g, uint32_t seed) {
     g->alert_active = 0.0f;
     g->alert_inter_idx = -1;
     g->cellmate_called = 0;
-    memset(g->anim_phase, 0, sizeof(g->anim_phase));
-    memset(g->anim_amp, 0, sizeof(g->anim_amp));
-    memset(g->anim_fire_t, 0, sizeof(g->anim_fire_t));
-    memset(g->anim_px, 0, sizeof(g->anim_px));
-    memset(g->anim_py, 0, sizeof(g->anim_py));
     memset(&g->combat_move, 0, sizeof(g->combat_move));
 
     mk_world_reset(&g->world);
@@ -1660,6 +1668,7 @@ static int trigger_interact(MwGame *g, uint32_t idx) {
             open_oran_cell_gate(g);
             if (g->oran_id != UINT32_MAX && g->oran_id < g->world.entity_count) {
                 g->world.mesh_id[g->oran_id] = MK_MESH_RANGER;
+                mk_anim_trigger(&g->world, g->oran_id, MK_ANIM_HEAL_USE, 0.52f);
             }
             spawn_vfx_ring(g, 6.5f, 5.5f, 0.2f, 0xFF68E8FFu);
             spawn_popup(g, it->wx, it->wy, mk_sample_ground_z(&g->world, it->wx, it->wy) + 1.0f,
@@ -1674,6 +1683,7 @@ static int trigger_interact(MwGame *g, uint32_t idx) {
             return 1;
         case MW_INT_MEDCACHE:
             it->used = 1u;
+            if (g->oran_id != UINT32_MAX) mk_anim_trigger(&g->world, g->oran_id, MK_ANIM_HEAL_USE, 0.50f);
             heal_squad(g, 26.0f);
             spawn_popup(g, it->wx, it->wy, mk_sample_ground_z(&g->world, it->wx, it->wy), "+26 HP SQUAD", 0xFF68F088u);
             push_sound(g, MW_SND_HEAL);
@@ -1682,6 +1692,7 @@ static int trigger_interact(MwGame *g, uint32_t idx) {
             return 1;
         case MW_INT_SALVAGE:
             it->used = 1u;
+            if (g->oran_id != UINT32_MAX) mk_anim_trigger(&g->world, g->oran_id, MK_ANIM_HEAL_USE, 0.48f);
             g->salvage += 1u;
             spawn_popup(g, it->wx, it->wy, mk_sample_ground_z(&g->world, it->wx, it->wy), "+1 SALVAGE", 0xFFFFD870u);
             push_sound(g, MW_SND_UI_CONFIRM);
@@ -1690,6 +1701,7 @@ static int trigger_interact(MwGame *g, uint32_t idx) {
             return 1;
         case MW_INT_VALVE:
             it->used = 1u;
+            if (g->oran_id != UINT32_MAX) mk_anim_trigger(&g->world, g->oran_id, MK_ANIM_HEAL_USE, 0.55f);
             g->story.flags |= MW_FLAG_STEAM_VENTED;
             mw_world_setup_lights(&g->world, (g->story.scenes_done_mask & (1u << MW_SCENE_BREACH)) ? 1 : 0,
                                   (g->story.flags & MW_FLAG_SHARD_PURGED) ? 1 : 0, 1);
@@ -1702,6 +1714,7 @@ static int trigger_interact(MwGame *g, uint32_t idx) {
             return 1;
         case MW_INT_OVERRIDE:
             it->used = 1u;
+            if (g->oran_id != UINT32_MAX) mk_anim_trigger(&g->world, g->oran_id, MK_ANIM_HEAL_USE, 0.55f);
             g->story.flags |= MW_FLAG_VAULT_OVERRIDE;
             for (uint32_t i = 0u; i < g->world.entity_count; ++i) {
                 if (g->unit_enc[i] == 3u && (g->world.flags[i] & MK_ENT_ALIVE)) {
@@ -1716,6 +1729,7 @@ static int trigger_interact(MwGame *g, uint32_t idx) {
             return 1;
         case MW_INT_NILA:
             it->used = 1u;
+            if (g->oran_id != UINT32_MAX) mk_anim_trigger(&g->world, g->oran_id, MK_ANIM_HEAL_USE, 0.52f);
             g->story.flags |= MW_FLAG_ALLY_NILA;
             g->story.conscience += 1;
             open_nila_cage(g);
@@ -1794,6 +1808,7 @@ static int trigger_interact(MwGame *g, uint32_t idx) {
                           "\"Door's open and I can breathe again. Don't burn your launch window on me — "
                           "catch Kestrel-9 before 05:00.\"");
             } else if (g->story.flags & MW_FLAG_CELL2_KEY) {
+                if (g->oran_id != UINT32_MAX) mk_anim_trigger(&g->world, g->oran_id, MK_ANIM_HEAL_USE, 0.52f);
                 g->story.flags |= MW_FLAG_CELL_OPENED;
                 g->story.conscience += 2;
                 g->salvage += 1u;
@@ -1802,12 +1817,11 @@ static int trigger_interact(MwGame *g, uint32_t idx) {
                     g->world.px[g->cellmate_id] = 7.4f;
                     g->world.py[g->cellmate_id] = 10.5f;
                     g->world.pz[g->cellmate_id] = mk_sample_ground_z(&g->world, 7.4f, 10.5f);
-                    g->anim_px[g->cellmate_id]  = 7.4f;
-                    g->anim_py[g->cellmate_id]  = 10.5f;
                     if (g->oran_id != UINT32_MAX) {
                         g->world.yaw[g->cellmate_id] = atan2f(g->world.py[g->oran_id] - 10.5f,
                                                               g->world.px[g->oran_id] - 7.4f);
                     }
+                    mk_anim_snap_pose(&g->world, g->cellmate_id);
                 }
                 it->wx = 7.4f; it->wy = 10.5f;
                 snprintf(it->label, sizeof(it->label), "TOMAS");
@@ -2309,7 +2323,10 @@ static int execute_shot(MwGame *g, uint32_t att, uint32_t tgt, MwAttackMode mode
     if (!mw_game_calc_shot(g, att, tgt, mode, &si) || !si.valid || !si.has_los || !si.in_range) return 0;
 
     g->world.yaw[att] = atan2f(g->world.py[tgt] - g->world.py[att], g->world.px[tgt] - g->world.px[att]);
-    if (att < MW_MAX_ENTITIES) g->anim_fire_t[att] = 0.28f;
+    mk_anim_set_aim(&g->world, att, g->world.yaw[att]);
+    mk_anim_trigger(&g->world, att,
+                    (mode == MW_ATK_SUPPRESS) ? MK_ANIM_FIRE_BURST : MK_ANIM_FIRE_SNAP,
+                    (mode == MW_ATK_SUPPRESS) ? 0.44f : 0.30f);
     beam_col = is_ambush ? 0xFF55E0FFu
              : (mode == MW_ATK_SUPPRESS ? 0xFF44FF88u
              : (mode == MW_ATK_AIMED ? 0xFF88FFFFu : 0xFF44B8FFu));
@@ -2348,6 +2365,9 @@ static int execute_shot(MwGame *g, uint32_t att, uint32_t tgt, MwAttackMode mode
     }
     g->world.hp[tgt] -= dmg;
     g->unit_flash[tgt] = 0.18f;
+    if (g->world.hp[tgt] > 0.0f) {
+        mk_anim_trigger(&g->world, tgt, MK_ANIM_FLINCH, is_crit ? 0.34f : 0.26f);
+    }
     g->cam_shake = is_crit ? 0.36f : 0.18f;
     spawn_vfx_sparks(g, g->world.px[tgt], g->world.py[tgt], g->world.pz[tgt],
                      is_crit ? 0xFF40D8FFu : 0xFF48A0FFu, is_crit ? 10 : 6);
@@ -2443,6 +2463,11 @@ int mw_game_activate_med(MwGame *g) {
     if (best == UINT32_MAX) { set_log(g, "No injured ally within 5 tiles of Maren."); return 0; }
     g->world.cold[act].ap -= MW_MED_AP_COST;
     g->world.hp[best] = fminf(g->world.cold[best].max_hp, g->world.hp[best] + 12.0f);
+    if (best != g->maren_id) {
+        g->world.yaw[g->maren_id] = atan2f(g->world.py[best] - g->world.py[g->maren_id],
+                                           g->world.px[best] - g->world.px[g->maren_id]);
+    }
+    mk_anim_trigger(&g->world, g->maren_id, MK_ANIM_HEAL_USE, 0.56f);
     spawn_popup(g, g->world.px[best], g->world.py[best], g->world.pz[best], "+12 HP", 0xFF68F088u);
     push_sound(g, MW_SND_HEAL);
     set_log(g, "Maren applies field Med-Patch (+12 HP).");
@@ -2472,11 +2497,16 @@ int mw_game_activate_emp(MwGame *g) {
     }
     if (tgt == UINT32_MAX) { set_log(g, "No guard within 9.5 tiles for EMP."); return 0; }
     g->world.cold[act].ap -= MW_EMP_AP_COST;
+    g->world.yaw[g->nila_id] = atan2f(g->world.py[tgt] - g->world.py[g->nila_id],
+                                      g->world.px[tgt] - g->world.px[g->nila_id]);
+    mk_anim_set_aim(&g->world, g->nila_id, g->world.yaw[g->nila_id]);
+    mk_anim_trigger(&g->world, g->nila_id, MK_ANIM_THROW, 0.54f);
     g->world.hp[tgt] -= 6.0f;
     g->world.cold[tgt].ap -= 6.0f;
     if (g->world.cold[tgt].ap < 0.0f) g->world.cold[tgt].ap = 0.0f;
     g->unit_stance[tgt] |= MW_ST_SUPPRESS;
     g->unit_flash[tgt] = 0.25f;
+    if (g->world.hp[tgt] > 0.0f) mk_anim_trigger(&g->world, tgt, MK_ANIM_FLINCH, 0.34f);
     spawn_vfx_tracer(g, g->world.px[g->nila_id], g->world.py[g->nila_id], g->world.pz[g->nila_id],
                      g->world.px[tgt], g->world.py[tgt], g->world.pz[tgt], 0xFFFFE850u, 0.0f);
     spawn_vfx_ring(g, g->world.px[tgt], g->world.py[tgt], g->world.pz[tgt], 0xFFFFE850u);
@@ -2506,6 +2536,7 @@ int mw_game_activate_shift(MwGame *g) {
     g->world.hp[oid] -= MW_SHIFT_HP_COST;
     g->shift_charges--;
     g->disguised_turns = 2u;
+    mk_anim_trigger(&g->world, oid, MK_ANIM_DASH, 0.44f);
     spawn_vfx_ring(g, g->world.px[oid], g->world.py[oid], g->world.pz[oid], 0xFFF8D860u);
     spawn_popup(g, g->world.px[oid], g->world.py[oid], g->world.pz[oid], "SHIFT -6HP", 0xFF70D8FFu);
     push_sound(g, MW_SND_SHIFT);
@@ -3343,11 +3374,7 @@ int mw_game_load_file(MwGame *g, const char *path) {
             g->unit_role[id] = e->role;
             g->unit_reserve[id] = e->reserve;
             g->unit_stance[id] = e->stance;
-            g->anim_phase[id] = (float)id * 1.37f;
-            g->anim_amp[id] = 0.0f;
-            g->anim_fire_t[id] = 0.0f;
-            g->anim_px[id] = e->px;
-            g->anim_py[id] = e->py;
+            mk_anim_snap_pose(&g->world, id);
             if (e->role == 2u && e->team == MK_TEAM_NEUTRAL) {
                 if (e->px >= 2.5f && e->px <= 9.0f && fabsf(e->py - 10.5f) < 1.5f) g->cellmate_id = id;
                 if (fabsf(e->px - 25.5f) < 1.2f && fabsf(e->py - 51.5f) < 1.2f) g->nila_npc_id = id;
