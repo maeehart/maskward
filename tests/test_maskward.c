@@ -1101,6 +1101,49 @@ static void test_v016_guard_zone_rounds(void) {
     mw_game_destroy(&g);
 }
 
+static void test_v017_architectural_cover_styles(void) {
+    MwGame g;
+    assert(mw_game_init(&g, 16.0f / 9.0f, 1701u));
+    #define TSTYLE(x,y) ((uint8_t)(g.tile_colors[(uint32_t)(y) * MW_MAP_W + (uint32_t)(x)] >> 24))
+    /* Zone 1: Salt Cistern */
+    assert(TSTYLE(2, 2)  == MK_TSTYLE_BUNK);
+    assert(TSTYLE(3, 2)  == MK_TSTYLE_DRAIN_STASH);
+    assert(TSTYLE(2, 11) == MK_TSTYLE_BUNK);
+    assert(TSTYLE(6, 5)  == MK_TSTYLE_BARS);
+    assert(TSTYLE(10, 3) == MK_TSTYLE_PUMP);
+    assert(TSTYLE(18, 9) == MK_TSTYLE_SANDBAG_WALL);
+    assert(TSTYLE(9, 19) == MK_TSTYLE_PALLET);
+    assert(TSTYLE(18, 6) == MK_TSTYLE_PILLAR);
+    assert(TSTYLE(8, 17) == MK_TSTYLE_CONSOLE);
+    assert(TSTYLE(21,22) == MK_TSTYLE_MEDCHEST);
+    /* Zone 2: Rust Foundry */
+    assert(TSTYLE(8, 49) == MK_TSTYLE_STEAM_VALVE);
+    assert(TSTYLE(13,36) == MK_TSTYLE_FORGE_MACH);
+    assert(TSTYLE(27,34) == MK_TSTYLE_SALVAGE);
+    assert(TSTYLE(21,52) == MK_TSTYLE_BARS);
+    /* Zone 3: Sunken Market */
+    assert(TSTYLE(30, 5) == MK_TSTYLE_STALL);
+    assert(TSTYLE(31, 5) == MK_TSTYLE_STALL);
+    assert(TSTYLE(46, 9) == MK_TSTYLE_SANDBAG_WALL);
+    assert(TSTYLE(52, 7) == MK_TSTYLE_SALVAGE);
+    /* Zone 4: Archive Vault */
+    assert(TSTYLE(37,34) == MK_TSTYLE_SERVER_RACK);
+    assert(TSTYLE(57,43) == MK_TSTYLE_ARCHON_CORE);
+    assert(TSTYLE(40,36) == MK_TSTYLE_CONSOLE);
+    /* Zone 5: Cargo Yards */
+    assert(TSTYLE(62, 6) == MK_TSTYLE_CONTAINER);
+    assert(TSTYLE(67,20) == MK_TSTYLE_CONTAINER);
+    assert(TSTYLE(65,14) == MK_TSTYLE_PALLET);
+    assert(TSTYLE(77,13) == MK_TSTYLE_BLAST_SHIELD);
+    /* Zone 6: Sky-Dock Pier */
+    assert(TSTYLE(67,36) == MK_TSTYLE_BLAST_SHIELD);
+    assert(TSTYLE(67,41) == MK_TSTYLE_PILLAR);
+    /* Walkable floor remains default 0xFF (AUTO) after weathering */
+    assert(TSTYLE(3, 4)  == MK_TSTYLE_AUTO);
+    #undef TSTYLE
+    mw_game_destroy(&g);
+}
+
 int main(void) {
     test_world_scale_and_connectivity();
     test_opening_cine_and_close_only_cones();
@@ -1114,6 +1157,7 @@ int main(void) {
     test_v014_biomechanical_movement_and_aim();
     test_v015_directional_cover_and_labels();
     test_v016_guard_zone_rounds();
-    printf("ALL MASKWARD v0.16.0 TESTS PASSED (detail palettes, directional cover, visible per-round guard zones, lean/flanks, biomechanical IK, save/load)\n");
+    test_v017_architectural_cover_styles();
+    printf("ALL MASKWARD v0.17.0 TESTS PASSED (realistic 7.3-head humanoids, purposeful MK_TSTYLE architectural cover, guard zones, directional cover, biomechanical IK, save/load)\n");
     return 0;
 }

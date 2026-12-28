@@ -2,9 +2,31 @@
 
 **A branching-narrative tactical escape game** built in freestanding C99 on top of [`monokernel-iso`](https://github.com/maeehart/monokernel-iso) (included as the `engine/` git submodule).
 
-*Current milestone: **v0.16.0 — Visible Per-Round Guard Zones, Directional Cover & Detail-Preserving Character Palettes***
+*Current milestone: **v0.17.0 — Realistic 7.3-Head Humanoid Models & Purposeful Zone Architecture (`MK_TSTYLE_*`)***
 
 > **Original IP notice:** *Maskward* is a completely original sci-fi setting, cast, and script. It explores the broad genre question of whether humanity should yield self-rule to benevolent superintelligent AIs — with zero borrowed characters, factions, locations, terminology, or text.
+
+## Live Phone Verification (v0.17.0 · Mali-G57 MC2 · 2388×1080 · 102–119.5 fps)
+
+| Live Moto G Power: Salt Cistern Opening (`119.5 fps`) | Cargo Yards: Unified Corrugated ISO Containers & Crane Blast Shields |
+|---|---|
+| ![v0.17 live cistern](docs/phone_v017_cistern.png) | ![v0.17 yards](docs/v017_biome_yards.png) |
+
+| Archive Vault: Server Cabinets & Archon Core Spire | Sunken Market: Paired Bazaar Awning & Merchant Handcarts | Rust Foundry: Catwalk Machinery & Steam Valve |
+|---|---|---|
+| ![v0.17 vault](docs/v017_biome_vault.png) | ![v0.17 market](docs/v017_biome_market.png) | ![v0.17 foundry](docs/v017_biome_foundry.png) |
+
+- **Realistic 7.3-head humanoids (`monokernel-iso ac44df4`):** Rebuilt all five humanoid meshes (`Ranger`, `Enemy`, `Civilian`, `Medic`, `Trader`) to ~1.68 m anatomical adult proportions (`hip=0.84 m`, `L1=L2=0.38 m`) with sculpted heads (jaw, chin, nose, brows, eyes, mouth, ears, hair/bun/beard), multi-part combat/work boots, tucked shoulders with zero detached ball joints, open-front split field trenchcoats/dusters showing striding legs underneath, FAST ballistic helmet + SAPI plate carrier + mag pouches (Ranger), and faceted riot helmet + respirator canisters + ceramic cuirass (Enemy).
+- **Natural material contrast (`aJoint.w` bit 2):** Skin, hair, bare hands, boots, leather belts/holsters/satchels, hats, and packs preserve natural material colors while primary armor/jackets take team hue with a harmonious desaturated slate trim (no complementary-color smudge bands).
+- **Zero "strange cubicles" — purposeful zone architecture (`MK_TSTYLE_*`):** Tagged every cover element across all six districts in [`world_gen.c`](game/world_gen.c) (preserving style bytes across weathering) and inherited surrounding walkable floor colors under every prop (`sample_neighbor_floor_rgb()`):
+  - **Salt Cistern:** steel detention bunks in Cell 1 & Cell 2, recessed drain grate & breaker riser, cylindrical basin water pumps, concrete-and-sandbag warden barricades, slatted cargo pallets, steel-flanged columns, CRT console, med-chest, and iron cell bars.
+  - **Rust Foundry:** spoked red steam-valve manifold, cooling pump, riveted catwalk furnace/transformer housings, flanged smelter pillars, salvage fuel-cell rack, and Nila's iron cage bars.
+  - **Sunken Market:** connected wide bazaar awning stall, wheeled wooden merchant handcarts (replacing isolated 1×1 stalls), and Canal Bridge sandbag checkpoints.
+  - **Archive Vault:** 24 obsidian server rack cabinets with glowing cyan blade LEDs, angled CRT consoles, and the glowing Solis Archon Core spire.
+  - **Cargo Yards:** multi-tile unified corrugated steel ISO shipping containers with corner twist-lock castings, harbor freight pallets, and crane-deck blast shields.
+  - **Sky-Dock Pier:** angled yellow-rimmed blast deflectors and armored deck pylons framing Captain Dren's landing apron.
+- **Verified on-device:** Built ARM64 APK (`589 KiB`, `libmaskward.so` `540 KiB`, SHA-256 `8fc3cb37137d07d17d8572f3cc840e0fd2fb60acd6f2ab75f827c01d7e8c55d6`), installed as `versionCode 19` / `versionName 0.17.0` on Moto G Power (`ZL83284JKJ`, Mali-G57 MC2, `2388×1080`). Runtime logged `Initialized v0.17.0: ARM / Mali-G57 MC2 | map=84x56 | ready=1` with `101.7–119.5 fps` and zero GL errors.
+- **Automated & trickle verification:** Strict `-std=c99 -Wall -Wextra -Werror -Wpedantic` builds, unit tests (including `test_v017_architectural_cover_styles()`), ASan/UBSan, all 4 GPU shader profiles (`generic`, `mali_g57`, `intel_uhd`, `amd_igpu`), all 6 Maskward biomes, plus [`astral-breach`](../astral-breach) and [`snowball`](../snowball) headless renders all pass with `err=0x0`.
 
 ## Live Phone Verification (v0.16.0 · Mali-G57 MC2 · 2388×1080 · 109–120 fps, scene-dependent)
 

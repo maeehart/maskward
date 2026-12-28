@@ -82,12 +82,20 @@ static uint32_t water_col_for_tide(uint32_t tide) {
 }
 
 static void build_zone_cistern(MK_World *w, uint32_t *tc, MwWorldData *wd, uint32_t tide) {
-    const uint32_t floor_dry = MW_RGBA(126, 120, 108);
-    const uint32_t floor_cell = MW_RGBA(94, 92, 92);
+    const uint32_t floor_dry    = MW_RGBA(126, 120, 108);
+    const uint32_t floor_cell   = MW_RGBA(94, 92, 92);
     const uint32_t floor_breach = MW_RGBA(112, 96, 94);
-    const uint32_t wall_stone = MW_RGBA(82, 86, 94);
-    const uint32_t wall_north = MW_RGBA(102, 72, 74);
-    const uint32_t crate_wood = MW_RGBA(146, 104, 62);
+    const uint32_t wall_stone   = MW_RGBA(82, 86, 94);
+    const uint32_t wall_north   = MW_RGBA(102, 72, 74);
+    const uint32_t col_pillar   = MW_RGBA_ST(86, 90, 98, MK_TSTYLE_PILLAR);
+    const uint32_t col_bars     = MW_RGBA_ST(70, 78, 92, MK_TSTYLE_BARS);
+    const uint32_t col_bunk     = MW_RGBA_ST(108, 114, 126, MK_TSTYLE_BUNK);
+    const uint32_t col_drain    = MW_RGBA_ST(114, 106, 96, MK_TSTYLE_DRAIN_STASH);
+    const uint32_t col_pump     = MW_RGBA_ST(74, 118, 144, MK_TSTYLE_PUMP);
+    const uint32_t col_sandbag  = MW_RGBA_ST(142, 124, 94, MK_TSTYLE_SANDBAG_WALL);
+    const uint32_t col_pallet   = MW_RGBA_ST(146, 108, 66, MK_TSTYLE_PALLET);
+    const uint32_t col_console  = MW_RGBA_ST(78, 146, 186, MK_TSTYLE_CONSOLE);
+    const uint32_t col_med      = MW_RGBA_ST(72, 178, 110, MK_TSTYLE_MEDCHEST);
     const uint32_t wcol = water_col_for_tide(tide);
 
     fill_rect(w, tc, wd, 1, 1, 24, 27, MK_TILE_WALKABLE, 0.0f, floor_dry, MW_ZONE_CISTERN);
@@ -97,17 +105,17 @@ static void build_zone_cistern(MK_World *w, uint32_t *tc, MwWorldData *wd, uint3
     fill_rect(w, tc, wd, 1, 1, 6, 12, MK_TILE_WALKABLE, 0.0f, floor_cell, MW_ZONE_CISTERN);
     for (int32_t y = 1; y <= 12; ++y) {
         if (y == 4 || y == 5 || y == 6 || y == 7 || y == 10) {
-            set_cell(w, tc, wd, 6, y, MK_TILE_LOW_COVER, 0.0f, MW_RGBA(66, 74, 88), MW_ZONE_CISTERN); /* Locked iron cell bars */
+            set_cell(w, tc, wd, 6, y, MK_TILE_LOW_COVER, 0.0f, col_bars, MW_ZONE_CISTERN); /* Locked iron cell bars */
         } else {
             set_cell(w, tc, wd, 6, y, MK_TILE_HIGH_COVER, 0.0f, wall_stone, MW_ZONE_CISTERN);
         }
     }
     fill_rect(w, tc, wd, 1, 8, 5, 8, MK_TILE_HIGH_COVER, 0.0f, wall_stone, MW_ZONE_CISTERN);
-    fill_rect(w, tc, wd, 2, 8, 4, 8, MK_TILE_LOW_COVER, 0.0f, MW_RGBA(78, 86, 98), MW_ZONE_CISTERN); /* Low barred cell rail */
+    fill_rect(w, tc, wd, 2, 8, 4, 8, MK_TILE_LOW_COVER, 0.0f, col_bars, MW_ZONE_CISTERN); /* Low barred cell rail */
     fill_rect(w, tc, wd, 1, 13, 6, 13, MK_TILE_HIGH_COVER, 0.0f, wall_stone, MW_ZONE_CISTERN); /* Seal Cell 2 north wall */
-    set_cell(w, tc, wd, 2, 2, MK_TILE_LOW_COVER, 0.0f, crate_wood, MW_ZONE_CISTERN);
-    set_cell(w, tc, wd, 3, 2, MK_TILE_LOW_COVER, 0.0f, MW_RGBA(186, 134, 64), MW_ZONE_CISTERN); /* Loose drain grate & lockbox */
-    set_cell(w, tc, wd, 2, 11, MK_TILE_LOW_COVER, 0.0f, crate_wood, MW_ZONE_CISTERN);
+    set_cell(w, tc, wd, 2, 2, MK_TILE_LOW_COVER, 0.0f, col_bunk, MW_ZONE_CISTERN);   /* Cell 1 steel detention bunk */
+    set_cell(w, tc, wd, 3, 2, MK_TILE_LOW_COVER, 0.0f, col_drain, MW_ZONE_CISTERN);  /* Loose drain grate & breaker box */
+    set_cell(w, tc, wd, 2, 11, MK_TILE_LOW_COVER, 0.0f, col_bunk, MW_ZONE_CISTERN);  /* Cell 2 steel detention bunk */
 
     /* Flooded central salt basin */
     for (int32_t y = 5; y <= 13; ++y) {
@@ -119,39 +127,45 @@ static void build_zone_cistern(MK_World *w, uint32_t *tc, MwWorldData *wd, uint3
         }
     }
 
-    /* Tactical cistern pillars & crates */
-    set_cell(w, tc, wd, 10, 3, MK_TILE_LOW_COVER, 0.0f, crate_wood, MW_ZONE_CISTERN);
-    set_cell(w, tc, wd, 15, 3, MK_TILE_LOW_COVER, 0.0f, crate_wood, MW_ZONE_CISTERN);
-    set_cell(w, tc, wd, 18, 6, MK_TILE_HIGH_COVER, 0.0f, wall_stone, MW_ZONE_CISTERN);
-    set_cell(w, tc, wd, 18, 9, MK_TILE_LOW_COVER, 0.0f, crate_wood, MW_ZONE_CISTERN);
-    set_cell(w, tc, wd, 18, 12, MK_TILE_HIGH_COVER, 0.0f, wall_stone, MW_ZONE_CISTERN);
-    set_cell(w, tc, wd, 21, 5, MK_TILE_LOW_COVER, 0.0f, crate_wood, MW_ZONE_CISTERN);
-    set_cell(w, tc, wd, 21, 10, MK_TILE_LOW_COVER, 0.0f, crate_wood, MW_ZONE_CISTERN);
-    set_cell(w, tc, wd, 13, 15, MK_TILE_LOW_COVER, 0.0f, crate_wood, MW_ZONE_CISTERN);
-    set_cell(w, tc, wd, 19, 17, MK_TILE_LOW_COVER, 0.0f, crate_wood, MW_ZONE_CISTERN);
-    set_cell(w, tc, wd, 7, 17, MK_TILE_HIGH_COVER, 0.0f, wall_stone, MW_ZONE_CISTERN);
-    set_cell(w, tc, wd, 8, 17, MK_TILE_LOW_COVER, 0.0f, MW_RGBA(78, 146, 186), MW_ZONE_CISTERN); /* Log: Notice 411 console */
-    set_cell(w, tc, wd, 16, 19, MK_TILE_HIGH_COVER, 0.0f, wall_stone, MW_ZONE_CISTERN);
-    set_cell(w, tc, wd, 9, 19, MK_TILE_LOW_COVER, 0.0f, crate_wood, MW_ZONE_CISTERN);
-    set_cell(w, tc, wd, 3, 18, MK_TILE_LOW_COVER, 0.0f, crate_wood, MW_ZONE_CISTERN);
-    set_cell(w, tc, wd, 4, 23, MK_TILE_LOW_COVER, 0.0f, crate_wood, MW_ZONE_CISTERN);
-    set_cell(w, tc, wd, 21, 22, MK_TILE_LOW_COVER, 0.0f, MW_RGBA(72, 178, 110), MW_ZONE_CISTERN); /* Med-cache crate */
-    set_cell(w, tc, wd, 21, 23, MK_TILE_LOW_COVER, 0.0f, crate_wood, MW_ZONE_CISTERN);
+    /* Tactical cistern water pumps, sandbag guard posts, flanged columns, and cargo pallets */
+    set_cell(w, tc, wd, 10, 3, MK_TILE_LOW_COVER, 0.0f, col_pump, MW_ZONE_CISTERN);
+    set_cell(w, tc, wd, 15, 3, MK_TILE_LOW_COVER, 0.0f, col_pump, MW_ZONE_CISTERN);
+    set_cell(w, tc, wd, 18, 6, MK_TILE_HIGH_COVER, 0.0f, col_pillar, MW_ZONE_CISTERN);
+    set_cell(w, tc, wd, 18, 9, MK_TILE_LOW_COVER, 0.0f, col_sandbag, MW_ZONE_CISTERN);
+    set_cell(w, tc, wd, 18, 12, MK_TILE_HIGH_COVER, 0.0f, col_pillar, MW_ZONE_CISTERN);
+    set_cell(w, tc, wd, 21, 5, MK_TILE_LOW_COVER, 0.0f, col_sandbag, MW_ZONE_CISTERN);
+    set_cell(w, tc, wd, 21, 10, MK_TILE_LOW_COVER, 0.0f, col_sandbag, MW_ZONE_CISTERN);
+    set_cell(w, tc, wd, 13, 15, MK_TILE_LOW_COVER, 0.0f, col_pump, MW_ZONE_CISTERN);
+    set_cell(w, tc, wd, 19, 17, MK_TILE_LOW_COVER, 0.0f, col_sandbag, MW_ZONE_CISTERN);
+    set_cell(w, tc, wd, 7, 17, MK_TILE_HIGH_COVER, 0.0f, col_pillar, MW_ZONE_CISTERN);
+    set_cell(w, tc, wd, 8, 17, MK_TILE_LOW_COVER, 0.0f, col_console, MW_ZONE_CISTERN); /* Log: Notice 411 console */
+    set_cell(w, tc, wd, 16, 19, MK_TILE_HIGH_COVER, 0.0f, col_pillar, MW_ZONE_CISTERN);
+    set_cell(w, tc, wd, 9, 19, MK_TILE_LOW_COVER, 0.0f, col_pallet, MW_ZONE_CISTERN);
+    set_cell(w, tc, wd, 3, 18, MK_TILE_LOW_COVER, 0.0f, col_pallet, MW_ZONE_CISTERN);
+    set_cell(w, tc, wd, 4, 23, MK_TILE_LOW_COVER, 0.0f, col_pallet, MW_ZONE_CISTERN);
+    set_cell(w, tc, wd, 21, 22, MK_TILE_LOW_COVER, 0.0f, col_med, MW_ZONE_CISTERN); /* Med-cache crate */
+    set_cell(w, tc, wd, 21, 23, MK_TILE_LOW_COVER, 0.0f, col_pallet, MW_ZONE_CISTERN);
 
     /* North breach alcove (where Tarek & Maren burst through!) */
     fill_rect(w, tc, wd, 8, 21, 17, 27, MK_TILE_WALKABLE, 0.0f, floor_breach, MW_ZONE_CISTERN);
     fill_rect(w, tc, wd, 7, 21, 7, 26, MK_TILE_HIGH_COVER, 0.0f, wall_north, MW_ZONE_CISTERN);
     fill_rect(w, tc, wd, 18, 21, 18, 26, MK_TILE_HIGH_COVER, 0.0f, wall_north, MW_ZONE_CISTERN);
-    set_cell(w, tc, wd, 9, 24, MK_TILE_LOW_COVER, 0.0f, crate_wood, MW_ZONE_CISTERN);
-    set_cell(w, tc, wd, 16, 24, MK_TILE_LOW_COVER, 0.0f, crate_wood, MW_ZONE_CISTERN);
+    set_cell(w, tc, wd, 9, 24, MK_TILE_LOW_COVER, 0.0f, col_sandbag, MW_ZONE_CISTERN);
+    set_cell(w, tc, wd, 16, 24, MK_TILE_LOW_COVER, 0.0f, col_sandbag, MW_ZONE_CISTERN);
 }
 
 static void build_zone_foundry(MK_World *w, uint32_t *tc, MwWorldData *wd) {
-    const uint32_t floor_iron = MW_RGBA(94, 72, 62);
-    const uint32_t floor_cat  = MW_RGBA(118, 92, 76);
-    const uint32_t wall_rust  = MW_RGBA(88, 52, 46);
-    const uint32_t slag_glow  = MW_RGBA(182, 74, 34);
-    const uint32_t cover_mach = MW_RGBA(126, 82, 52);
+    const uint32_t floor_iron  = MW_RGBA(94, 72, 62);
+    const uint32_t floor_cat   = MW_RGBA(118, 92, 76);
+    const uint32_t wall_rust   = MW_RGBA(88, 52, 46);
+    const uint32_t slag_glow   = MW_RGBA(182, 74, 34);
+    const uint32_t col_pillar  = MW_RGBA_ST(92, 58, 50, MK_TSTYLE_PILLAR);
+    const uint32_t col_mach    = MW_RGBA_ST(126, 82, 52, MK_TSTYLE_FORGE_MACH);
+    const uint32_t col_pump    = MW_RGBA_ST(96, 84, 76, MK_TSTYLE_PUMP);
+    const uint32_t col_valve   = MW_RGBA_ST(198, 116, 56, MK_TSTYLE_STEAM_VALVE);
+    const uint32_t col_salvage = MW_RGBA_ST(206, 166, 62, MK_TSTYLE_SALVAGE);
+    const uint32_t col_console = MW_RGBA_ST(78, 146, 186, MK_TSTYLE_CONSOLE);
+    const uint32_t col_bars    = MW_RGBA_ST(68, 76, 90, MK_TSTYLE_BARS);
 
     fill_rect(w, tc, wd, 1, 30, 30, 54, MK_TILE_WALKABLE, 0.0f, floor_iron, MW_ZONE_FOUNDRY);
     wall_border(w, tc, wd, 0, 29, 31, 55, wall_rust, MW_ZONE_FOUNDRY);
@@ -169,42 +183,47 @@ static void build_zone_foundry(MK_World *w, uint32_t *tc, MwWorldData *wd) {
     /* Ramp down west toward Steam Valve */
     fill_rect(w, tc, wd, 11, 47, 11, 49, MK_TILE_WALKABLE, 0.36f, floor_cat, MW_ZONE_FOUNDRY);
 
-    /* Machinery pillars & crates */
-    set_cell(w, tc, wd, 3, 35, MK_TILE_HIGH_COVER, 0.0f, wall_rust, MW_ZONE_FOUNDRY);
-    set_cell(w, tc, wd, 3, 36, MK_TILE_LOW_COVER, 0.0f, MW_RGBA(78, 146, 186), MW_ZONE_FOUNDRY); /* Log: Quota console */
-    set_cell(w, tc, wd, 3, 44, MK_TILE_HIGH_COVER, 0.0f, wall_rust, MW_ZONE_FOUNDRY);
-    set_cell(w, tc, wd, 7, 48, MK_TILE_LOW_COVER, 0.0f, cover_mach, MW_ZONE_FOUNDRY);
-    set_cell(w, tc, wd, 8, 49, MK_TILE_LOW_COVER, 0.0f, MW_RGBA(198, 116, 56), MW_ZONE_FOUNDRY); /* Steam valve housing */
-    set_cell(w, tc, wd, 13, 36, MK_TILE_LOW_COVER, 0.72f, cover_mach, MW_ZONE_FOUNDRY);
-    set_cell(w, tc, wd, 17, 36, MK_TILE_LOW_COVER, 0.72f, cover_mach, MW_ZONE_FOUNDRY);
-    set_cell(w, tc, wd, 13, 42, MK_TILE_LOW_COVER, 0.72f, cover_mach, MW_ZONE_FOUNDRY);
-    set_cell(w, tc, wd, 17, 42, MK_TILE_LOW_COVER, 0.72f, cover_mach, MW_ZONE_FOUNDRY);
-    set_cell(w, tc, wd, 15, 39, MK_TILE_HIGH_COVER, 0.72f, wall_rust, MW_ZONE_FOUNDRY);
-    set_cell(w, tc, wd, 22, 48, MK_TILE_HIGH_COVER, 0.0f, wall_rust, MW_ZONE_FOUNDRY);
-    set_cell(w, tc, wd, 27, 47, MK_TILE_LOW_COVER, 0.0f, cover_mach, MW_ZONE_FOUNDRY);
-    set_cell(w, tc, wd, 27, 34, MK_TILE_LOW_COVER, 0.0f, MW_RGBA(206, 166, 62), MW_ZONE_FOUNDRY); /* Salvage cell crate */
-    set_cell(w, tc, wd, 27, 36, MK_TILE_LOW_COVER, 0.0f, cover_mach, MW_ZONE_FOUNDRY);
-    set_cell(w, tc, wd, 7, 31, MK_TILE_LOW_COVER, 0.0f, cover_mach, MW_ZONE_FOUNDRY);
-    set_cell(w, tc, wd, 22, 31, MK_TILE_LOW_COVER, 0.0f, cover_mach, MW_ZONE_FOUNDRY);
+    /* Industrial smelter pillars, riveted forge machinery, steam manifold, and salvage rack */
+    set_cell(w, tc, wd, 3, 35, MK_TILE_HIGH_COVER, 0.0f, col_pillar, MW_ZONE_FOUNDRY);
+    set_cell(w, tc, wd, 3, 36, MK_TILE_LOW_COVER, 0.0f, col_console, MW_ZONE_FOUNDRY); /* Log: Quota console */
+    set_cell(w, tc, wd, 3, 44, MK_TILE_HIGH_COVER, 0.0f, col_pillar, MW_ZONE_FOUNDRY);
+    set_cell(w, tc, wd, 7, 48, MK_TILE_LOW_COVER, 0.0f, col_pump, MW_ZONE_FOUNDRY);
+    set_cell(w, tc, wd, 8, 49, MK_TILE_LOW_COVER, 0.0f, col_valve, MW_ZONE_FOUNDRY); /* Steam valve manifold */
+    set_cell(w, tc, wd, 13, 36, MK_TILE_LOW_COVER, 0.72f, col_mach, MW_ZONE_FOUNDRY);
+    set_cell(w, tc, wd, 17, 36, MK_TILE_LOW_COVER, 0.72f, col_mach, MW_ZONE_FOUNDRY);
+    set_cell(w, tc, wd, 13, 42, MK_TILE_LOW_COVER, 0.72f, col_mach, MW_ZONE_FOUNDRY);
+    set_cell(w, tc, wd, 17, 42, MK_TILE_LOW_COVER, 0.72f, col_mach, MW_ZONE_FOUNDRY);
+    set_cell(w, tc, wd, 15, 39, MK_TILE_HIGH_COVER, 0.72f, col_pillar, MW_ZONE_FOUNDRY);
+    set_cell(w, tc, wd, 22, 48, MK_TILE_HIGH_COVER, 0.0f, col_pillar, MW_ZONE_FOUNDRY);
+    set_cell(w, tc, wd, 27, 47, MK_TILE_LOW_COVER, 0.0f, col_mach, MW_ZONE_FOUNDRY);
+    set_cell(w, tc, wd, 27, 34, MK_TILE_LOW_COVER, 0.0f, col_salvage, MW_ZONE_FOUNDRY); /* Salvage fuel cell rack */
+    set_cell(w, tc, wd, 27, 36, MK_TILE_LOW_COVER, 0.0f, col_mach, MW_ZONE_FOUNDRY);
+    set_cell(w, tc, wd, 7, 31, MK_TILE_LOW_COVER, 0.0f, col_mach, MW_ZONE_FOUNDRY);
+    set_cell(w, tc, wd, 22, 31, MK_TILE_LOW_COVER, 0.0f, col_mach, MW_ZONE_FOUNDRY);
 
     /* Nila's locked holding cage (north-east corner, sealed on all 4 sides) */
     fill_rect(w, tc, wd, 22, 50, 29, 54, MK_TILE_WALKABLE, 0.0f, floor_cat, MW_ZONE_FOUNDRY);
     fill_rect(w, tc, wd, 21, 49, 30, 49, MK_TILE_HIGH_COVER, 0.0f, wall_rust, MW_ZONE_FOUNDRY); /* South cage wall */
     set_cell(w, tc, wd, 21, 50, MK_TILE_HIGH_COVER, 0.0f, wall_rust, MW_ZONE_FOUNDRY);
     set_cell(w, tc, wd, 21, 51, MK_TILE_HIGH_COVER, 0.0f, wall_rust, MW_ZONE_FOUNDRY);
-    set_cell(w, tc, wd, 21, 52, MK_TILE_LOW_COVER, 0.0f, MW_RGBA(66, 74, 88), MW_ZONE_FOUNDRY); /* Locked cage bars */
-    set_cell(w, tc, wd, 21, 53, MK_TILE_LOW_COVER, 0.0f, MW_RGBA(66, 74, 88), MW_ZONE_FOUNDRY); /* Locked cage bars */
+    set_cell(w, tc, wd, 21, 52, MK_TILE_LOW_COVER, 0.0f, col_bars, MW_ZONE_FOUNDRY); /* Locked cage bars */
+    set_cell(w, tc, wd, 21, 53, MK_TILE_LOW_COVER, 0.0f, col_bars, MW_ZONE_FOUNDRY); /* Locked cage bars */
     set_cell(w, tc, wd, 21, 54, MK_TILE_HIGH_COVER, 0.0f, wall_rust, MW_ZONE_FOUNDRY);
 }
 
 static void build_zone_market(MK_World *w, uint32_t *tc, MwWorldData *wd, uint32_t tide) {
-    const uint32_t sand      = MW_RGBA(146, 128, 98);
-    const uint32_t plaza     = MW_RGBA(162, 142, 110);
-    const uint32_t wall_s    = MW_RGBA(112, 92, 74);
-    const uint32_t stall_red = MW_RGBA(172, 68, 56);
-    const uint32_t stall_gld = MW_RGBA(168, 128, 52);
-    const uint32_t bridge    = MW_RGBA(134, 130, 122);
-    const uint32_t wcol      = water_col_for_tide(tide);
+    const uint32_t sand        = MW_RGBA(146, 128, 98);
+    const uint32_t plaza       = MW_RGBA(162, 142, 110);
+    const uint32_t wall_s      = MW_RGBA(112, 92, 74);
+    const uint32_t col_pillar  = MW_RGBA_ST(116, 98, 78, MK_TSTYLE_PILLAR);
+    const uint32_t stall_red   = MW_RGBA_ST(172, 68, 56, MK_TSTYLE_STALL);
+    const uint32_t stall_gld   = MW_RGBA_ST(168, 128, 52, MK_TSTYLE_STALL);
+    const uint32_t col_sandbag = MW_RGBA_ST(148, 130, 98, MK_TSTYLE_SANDBAG_WALL);
+    const uint32_t col_console = MW_RGBA_ST(78, 146, 186, MK_TSTYLE_CONSOLE);
+    const uint32_t col_med     = MW_RGBA_ST(72, 178, 110, MK_TSTYLE_MEDCHEST);
+    const uint32_t col_salvage = MW_RGBA_ST(206, 166, 62, MK_TSTYLE_SALVAGE);
+    const uint32_t bridge      = MW_RGBA(134, 130, 122);
+    const uint32_t wcol        = water_col_for_tide(tide);
 
     fill_rect(w, tc, wd, 27, 1, 56, 27, MK_TILE_WALKABLE, 0.0f, sand, MW_ZONE_MARKET);
     wall_border(w, tc, wd, 26, 0, 57, 28, wall_s, MW_ZONE_MARKET);
@@ -224,34 +243,35 @@ static void build_zone_market(MK_World *w, uint32_t *tc, MwWorldData *wd, uint32
     fill_rect(w, tc, wd, 40, 8, 43, 10, MK_TILE_WALKABLE, 0.16f, bridge, MW_ZONE_MARKET);
     fill_rect(w, tc, wd, 40, 19, 43, 21, MK_TILE_WALKABLE, 0.16f, bridge, MW_ZONE_MARKET);
 
-    /* Bazaar stalls & canopies */
+    /* Connected 2-tile bazaar awning stall + wheeled wooden merchant handcarts + bridge checkpoints */
     set_cell(w, tc, wd, 30, 5, MK_TILE_LOW_COVER, 0.0f, stall_red, MW_ZONE_MARKET);
     set_cell(w, tc, wd, 31, 5, MK_TILE_LOW_COVER, 0.0f, stall_gld, MW_ZONE_MARKET);
     set_cell(w, tc, wd, 34, 9, MK_TILE_LOW_COVER, 0.0f, stall_gld, MW_ZONE_MARKET);
     set_cell(w, tc, wd, 34, 16, MK_TILE_LOW_COVER, 0.0f, stall_red, MW_ZONE_MARKET);
     set_cell(w, tc, wd, 37, 13, MK_TILE_LOW_COVER, 0.0f, stall_gld, MW_ZONE_MARKET);
-    set_cell(w, tc, wd, 32, 22, MK_TILE_HIGH_COVER, 0.0f, wall_s, MW_ZONE_MARKET);
-    set_cell(w, tc, wd, 33, 20, MK_TILE_LOW_COVER, 0.0f, MW_RGBA(78, 146, 186), MW_ZONE_MARKET); /* Log: Voted Yes console */
+    set_cell(w, tc, wd, 32, 22, MK_TILE_HIGH_COVER, 0.0f, col_pillar, MW_ZONE_MARKET);
+    set_cell(w, tc, wd, 33, 20, MK_TILE_LOW_COVER, 0.0f, col_console, MW_ZONE_MARKET); /* Log: Voted Yes console */
     set_cell(w, tc, wd, 36, 23, MK_TILE_LOW_COVER, 0.0f, stall_red, MW_ZONE_MARKET);
-    /* East bank cover for Canal Bridge firefight */
-    set_cell(w, tc, wd, 46, 9, MK_TILE_LOW_COVER, 0.0f, stall_red, MW_ZONE_MARKET);
-    set_cell(w, tc, wd, 46, 13, MK_TILE_HIGH_COVER, 0.0f, wall_s, MW_ZONE_MARKET);
-    set_cell(w, tc, wd, 46, 19, MK_TILE_LOW_COVER, 0.0f, stall_gld, MW_ZONE_MARKET);
-    set_cell(w, tc, wd, 50, 11, MK_TILE_LOW_COVER, 0.0f, stall_gld, MW_ZONE_MARKET);
-    set_cell(w, tc, wd, 50, 16, MK_TILE_HIGH_COVER, 0.0f, wall_s, MW_ZONE_MARKET);
-    set_cell(w, tc, wd, 52, 5, MK_TILE_LOW_COVER, 0.0f, MW_RGBA(72, 178, 110), MW_ZONE_MARKET); /* Med-cache crate */
-    set_cell(w, tc, wd, 52, 7, MK_TILE_LOW_COVER, 0.0f, MW_RGBA(206, 166, 62), MW_ZONE_MARKET); /* Dead-drop crate */
+    /* East bank sandbag checkpoints & archway columns for Canal Bridge firefight */
+    set_cell(w, tc, wd, 46, 9, MK_TILE_LOW_COVER, 0.0f, col_sandbag, MW_ZONE_MARKET);
+    set_cell(w, tc, wd, 46, 13, MK_TILE_HIGH_COVER, 0.0f, col_pillar, MW_ZONE_MARKET);
+    set_cell(w, tc, wd, 46, 19, MK_TILE_LOW_COVER, 0.0f, col_sandbag, MW_ZONE_MARKET);
+    set_cell(w, tc, wd, 50, 11, MK_TILE_LOW_COVER, 0.0f, col_sandbag, MW_ZONE_MARKET);
+    set_cell(w, tc, wd, 50, 16, MK_TILE_HIGH_COVER, 0.0f, col_pillar, MW_ZONE_MARKET);
+    set_cell(w, tc, wd, 52, 5, MK_TILE_LOW_COVER, 0.0f, col_med, MW_ZONE_MARKET);     /* Med-cache chest */
+    set_cell(w, tc, wd, 52, 7, MK_TILE_LOW_COVER, 0.0f, col_salvage, MW_ZONE_MARKET); /* Dead-drop salvage rack */
     set_cell(w, tc, wd, 53, 7, MK_TILE_LOW_COVER, 0.0f, stall_red, MW_ZONE_MARKET);
     set_cell(w, tc, wd, 53, 21, MK_TILE_LOW_COVER, 0.0f, stall_gld, MW_ZONE_MARKET);
     set_cell(w, tc, wd, 49, 4, MK_TILE_LOW_COVER, 0.0f, stall_red, MW_ZONE_MARKET);
 }
 
 static void build_zone_vault(MK_World *w, uint32_t *tc, MwWorldData *wd) {
-    const uint32_t marble  = MW_RGBA(66, 78, 102);
-    const uint32_t aisle   = MW_RGBA(94, 114, 146);
-    const uint32_t wall_ob = MW_RGBA(44, 54, 78);
-    const uint32_t server  = MW_RGBA(56, 122, 184);
-    const uint32_t console = MW_RGBA(82, 152, 206);
+    const uint32_t marble      = MW_RGBA(66, 78, 102);
+    const uint32_t aisle       = MW_RGBA(94, 114, 146);
+    const uint32_t wall_ob     = MW_RGBA(44, 54, 78);
+    const uint32_t col_server  = MW_RGBA_ST(56, 122, 184, MK_TSTYLE_SERVER_RACK);
+    const uint32_t col_console = MW_RGBA_ST(82, 152, 206, MK_TSTYLE_CONSOLE);
+    const uint32_t col_core    = MW_RGBA_ST(120, 210, 240, MK_TSTYLE_ARCHON_CORE);
 
     fill_rect(w, tc, wd, 33, 30, 60, 54, MK_TILE_WALKABLE, 0.0f, marble, MW_ZONE_VAULT);
     wall_border(w, tc, wd, 32, 29, 61, 55, wall_ob, MW_ZONE_VAULT);
@@ -260,73 +280,81 @@ static void build_zone_vault(MK_World *w, uint32_t *tc, MwWorldData *wd) {
     fill_rect(w, tc, wd, 43, 30, 49, 52, MK_TILE_WALKABLE, 0.0f, aisle, MW_ZONE_VAULT);
     fill_rect(w, tc, wd, 34, 41, 59, 45, MK_TILE_WALKABLE, 0.0f, aisle, MW_ZONE_VAULT);
 
-    /* Tall glowing sapphire server monolith stacks */
+    /* Tall glowing sapphire server monolith cabinets */
     for (int32_t y = 34; y <= 38; y += 2) {
-        set_cell(w, tc, wd, 37, y, MK_TILE_HIGH_COVER, 0.0f, server, MW_ZONE_VAULT);
-        set_cell(w, tc, wd, 41, y, MK_TILE_HIGH_COVER, 0.0f, server, MW_ZONE_VAULT);
-        set_cell(w, tc, wd, 51, y, MK_TILE_HIGH_COVER, 0.0f, server, MW_ZONE_VAULT);
-        set_cell(w, tc, wd, 55, y, MK_TILE_HIGH_COVER, 0.0f, server, MW_ZONE_VAULT);
+        set_cell(w, tc, wd, 37, y, MK_TILE_HIGH_COVER, 0.0f, col_server, MW_ZONE_VAULT);
+        set_cell(w, tc, wd, 41, y, MK_TILE_HIGH_COVER, 0.0f, col_server, MW_ZONE_VAULT);
+        set_cell(w, tc, wd, 51, y, MK_TILE_HIGH_COVER, 0.0f, col_server, MW_ZONE_VAULT);
+        set_cell(w, tc, wd, 55, y, MK_TILE_HIGH_COVER, 0.0f, col_server, MW_ZONE_VAULT);
     }
     for (int32_t y = 48; y <= 52; y += 2) {
-        set_cell(w, tc, wd, 37, y, MK_TILE_HIGH_COVER, 0.0f, server, MW_ZONE_VAULT);
-        set_cell(w, tc, wd, 41, y, MK_TILE_HIGH_COVER, 0.0f, server, MW_ZONE_VAULT);
-        set_cell(w, tc, wd, 51, y, MK_TILE_HIGH_COVER, 0.0f, server, MW_ZONE_VAULT);
-        set_cell(w, tc, wd, 55, y, MK_TILE_HIGH_COVER, 0.0f, server, MW_ZONE_VAULT);
+        set_cell(w, tc, wd, 37, y, MK_TILE_HIGH_COVER, 0.0f, col_server, MW_ZONE_VAULT);
+        set_cell(w, tc, wd, 41, y, MK_TILE_HIGH_COVER, 0.0f, col_server, MW_ZONE_VAULT);
+        set_cell(w, tc, wd, 51, y, MK_TILE_HIGH_COVER, 0.0f, col_server, MW_ZONE_VAULT);
+        set_cell(w, tc, wd, 55, y, MK_TILE_HIGH_COVER, 0.0f, col_server, MW_ZONE_VAULT);
     }
 
-    /* Low tactical glass/data consoles */
-    set_cell(w, tc, wd, 40, 36, MK_TILE_LOW_COVER, 0.0f, MW_RGBA(78, 146, 186), MW_ZONE_VAULT); /* Log: Casualties console */
-    set_cell(w, tc, wd, 40, 50, MK_TILE_LOW_COVER, 0.0f, MW_RGBA(78, 146, 186), MW_ZONE_VAULT); /* Log: Oran File console */
-    set_cell(w, tc, wd, 44, 34, MK_TILE_LOW_COVER, 0.0f, console, MW_ZONE_VAULT);
-    set_cell(w, tc, wd, 48, 34, MK_TILE_LOW_COVER, 0.0f, console, MW_ZONE_VAULT);
-    set_cell(w, tc, wd, 44, 39, MK_TILE_LOW_COVER, 0.0f, console, MW_ZONE_VAULT);
-    set_cell(w, tc, wd, 48, 39, MK_TILE_LOW_COVER, 0.0f, console, MW_ZONE_VAULT);
-    set_cell(w, tc, wd, 46, 47, MK_TILE_LOW_COVER, 0.0f, console, MW_ZONE_VAULT);
+    /* Low tactical CRT archive data terminals */
+    set_cell(w, tc, wd, 40, 36, MK_TILE_LOW_COVER, 0.0f, col_console, MW_ZONE_VAULT); /* Log: Casualties console */
+    set_cell(w, tc, wd, 40, 50, MK_TILE_LOW_COVER, 0.0f, col_console, MW_ZONE_VAULT); /* Log: Oran File console */
+    set_cell(w, tc, wd, 44, 34, MK_TILE_LOW_COVER, 0.0f, col_console, MW_ZONE_VAULT);
+    set_cell(w, tc, wd, 48, 34, MK_TILE_LOW_COVER, 0.0f, col_console, MW_ZONE_VAULT);
+    set_cell(w, tc, wd, 44, 39, MK_TILE_LOW_COVER, 0.0f, col_console, MW_ZONE_VAULT);
+    set_cell(w, tc, wd, 48, 39, MK_TILE_LOW_COVER, 0.0f, col_console, MW_ZONE_VAULT);
+    set_cell(w, tc, wd, 46, 47, MK_TILE_LOW_COVER, 0.0f, col_console, MW_ZONE_VAULT);
 
-    /* Mind Shard dais in the east wing */
+    /* Solis Archon Core spire on east wing dais */
     fill_rect(w, tc, wd, 53, 41, 58, 45, MK_TILE_WALKABLE, 0.36f, aisle, MW_ZONE_VAULT);
-    set_cell(w, tc, wd, 57, 43, MK_TILE_HIGH_COVER, 0.36f, MW_RGBA(120, 210, 240), MW_ZONE_VAULT);
+    set_cell(w, tc, wd, 57, 43, MK_TILE_HIGH_COVER, 0.36f, col_core, MW_ZONE_VAULT);
 }
 
 static void build_zone_yards(MK_World *w, uint32_t *tc, MwWorldData *wd) {
-    const uint32_t slate   = MW_RGBA(74, 80, 88);
-    const uint32_t deck    = MW_RGBA(96, 102, 112);
-    const uint32_t wall_yd = MW_RGBA(60, 66, 74);
-    const uint32_t cont_oc = MW_RGBA(164, 104, 48);
-    const uint32_t cont_cr = MW_RGBA(146, 56, 52);
-    const uint32_t cont_bl = MW_RGBA(58, 92, 118);
+    const uint32_t slate       = MW_RGBA(74, 80, 88);
+    const uint32_t deck        = MW_RGBA(96, 102, 112);
+    const uint32_t wall_yd     = MW_RGBA(60, 66, 74);
+    const uint32_t cont_oc     = MW_RGBA_ST(164, 104, 48, MK_TSTYLE_CONTAINER);
+    const uint32_t cont_cr     = MW_RGBA_ST(146, 56, 52, MK_TSTYLE_CONTAINER);
+    const uint32_t cont_bl     = MW_RGBA_ST(58, 92, 118, MK_TSTYLE_CONTAINER);
+    const uint32_t pal_oc      = MW_RGBA_ST(156, 108, 56, MK_TSTYLE_PALLET);
+    const uint32_t pal_bl      = MW_RGBA_ST(68, 96, 122, MK_TSTYLE_PALLET);
+    const uint32_t pal_cr      = MW_RGBA_ST(142, 68, 60, MK_TSTYLE_PALLET);
+    const uint32_t col_shield  = MW_RGBA_ST(92, 104, 120, MK_TSTYLE_BLAST_SHIELD);
+    const uint32_t col_console = MW_RGBA_ST(78, 146, 186, MK_TSTYLE_CONSOLE);
+    const uint32_t col_med     = MW_RGBA_ST(72, 178, 110, MK_TSTYLE_MEDCHEST);
+    const uint32_t col_salvage = MW_RGBA_ST(206, 166, 62, MK_TSTYLE_SALVAGE);
 
     fill_rect(w, tc, wd, 59, 1, 82, 27, MK_TILE_WALKABLE, 0.0f, slate, MW_ZONE_YARDS);
     wall_border(w, tc, wd, 58, 0, 83, 28, wall_yd, MW_ZONE_YARDS);
 
-    /* Shipping container multi-lane maze */
+    /* Unified corrugated steel ISO shipping containers + harbor freight pallets */
     fill_rect(w, tc, wd, 62, 6, 63, 9, MK_TILE_HIGH_COVER, 0.0f, cont_oc, MW_ZONE_YARDS);
     fill_rect(w, tc, wd, 62, 17, 63, 20, MK_TILE_HIGH_COVER, 0.0f, cont_bl, MW_ZONE_YARDS);
     fill_rect(w, tc, wd, 67, 10, 68, 13, MK_TILE_HIGH_COVER, 0.0f, cont_cr, MW_ZONE_YARDS);
     fill_rect(w, tc, wd, 67, 20, 69, 21, MK_TILE_LOW_COVER, 0.0f, cont_oc, MW_ZONE_YARDS);
     fill_rect(w, tc, wd, 71, 4, 72, 6, MK_TILE_LOW_COVER, 0.0f, cont_bl, MW_ZONE_YARDS);
-    set_cell(w, tc, wd, 63, 22, MK_TILE_LOW_COVER, 0.0f, MW_RGBA(78, 146, 186), MW_ZONE_YARDS); /* Log: Manifest console */
-    set_cell(w, tc, wd, 65, 22, MK_TILE_LOW_COVER, 0.0f, MW_RGBA(72, 178, 110), MW_ZONE_YARDS); /* Med-cache crate */
-    set_cell(w, tc, wd, 65, 14, MK_TILE_LOW_COVER, 0.0f, cont_oc, MW_ZONE_YARDS);
-    set_cell(w, tc, wd, 69, 16, MK_TILE_LOW_COVER, 0.0f, cont_bl, MW_ZONE_YARDS);
-    set_cell(w, tc, wd, 73, 18, MK_TILE_LOW_COVER, 0.0f, cont_cr, MW_ZONE_YARDS);
-    set_cell(w, tc, wd, 75, 9, MK_TILE_LOW_COVER, 0.0f, cont_oc, MW_ZONE_YARDS);
-    set_cell(w, tc, wd, 77, 5, MK_TILE_LOW_COVER, 0.0f, MW_RGBA(206, 166, 62), MW_ZONE_YARDS); /* Salvage cell crate */
+    set_cell(w, tc, wd, 63, 22, MK_TILE_LOW_COVER, 0.0f, col_console, MW_ZONE_YARDS); /* Log: Manifest console */
+    set_cell(w, tc, wd, 65, 22, MK_TILE_LOW_COVER, 0.0f, col_med, MW_ZONE_YARDS);     /* Med-cache chest */
+    set_cell(w, tc, wd, 65, 14, MK_TILE_LOW_COVER, 0.0f, pal_oc, MW_ZONE_YARDS);
+    set_cell(w, tc, wd, 69, 16, MK_TILE_LOW_COVER, 0.0f, pal_bl, MW_ZONE_YARDS);
+    set_cell(w, tc, wd, 73, 18, MK_TILE_LOW_COVER, 0.0f, pal_cr, MW_ZONE_YARDS);
+    set_cell(w, tc, wd, 75, 9, MK_TILE_LOW_COVER, 0.0f, pal_oc, MW_ZONE_YARDS);
+    set_cell(w, tc, wd, 77, 5, MK_TILE_LOW_COVER, 0.0f, col_salvage, MW_ZONE_YARDS);  /* Salvage fuel rack */
 
     /* Elevated sniper crane deck along east edge (high-ground bonus!) */
     fill_rect(w, tc, wd, 76, 12, 76, 17, MK_TILE_WALKABLE, 0.36f, deck, MW_ZONE_YARDS);
     fill_rect(w, tc, wd, 77, 11, 80, 18, MK_TILE_WALKABLE, 0.72f, deck, MW_ZONE_YARDS);
     fill_rect(w, tc, wd, 77, 19, 80, 20, MK_TILE_WALKABLE, 0.36f, deck, MW_ZONE_YARDS);
-    set_cell(w, tc, wd, 77, 13, MK_TILE_LOW_COVER, 0.72f, cont_cr, MW_ZONE_YARDS);
-    set_cell(w, tc, wd, 77, 16, MK_TILE_LOW_COVER, 0.72f, cont_bl, MW_ZONE_YARDS);
+    set_cell(w, tc, wd, 77, 13, MK_TILE_LOW_COVER, 0.72f, col_shield, MW_ZONE_YARDS);
+    set_cell(w, tc, wd, 77, 16, MK_TILE_LOW_COVER, 0.72f, col_shield, MW_ZONE_YARDS);
 }
 
 static void build_zone_skydock(MK_World *w, uint32_t *tc, MwWorldData *wd) {
-    const uint32_t steel   = MW_RGBA(102, 112, 126);
-    const uint32_t deck_hi = MW_RGBA(120, 132, 148);
-    const uint32_t wall_dk = MW_RGBA(66, 74, 88);
-    const uint32_t blast   = MW_RGBA(82, 92, 108);
-    const uint32_t pad     = MW_RGBA(44, 186, 142);
+    const uint32_t steel      = MW_RGBA(102, 112, 126);
+    const uint32_t deck_hi    = MW_RGBA(120, 132, 148);
+    const uint32_t wall_dk    = MW_RGBA(66, 74, 88);
+    const uint32_t col_shield = MW_RGBA_ST(92, 104, 120, MK_TSTYLE_BLAST_SHIELD);
+    const uint32_t col_pylon  = MW_RGBA_ST(84, 94, 110, MK_TSTYLE_PILLAR);
+    const uint32_t pad        = MW_RGBA(44, 186, 142);
 
     fill_rect(w, tc, wd, 63, 30, 82, 54, MK_TILE_WALKABLE, 0.36f, steel, MW_ZONE_SKYDOCK);
     wall_border(w, tc, wd, 62, 29, 83, 55, wall_dk, MW_ZONE_SKYDOCK);
@@ -341,17 +369,17 @@ static void build_zone_skydock(MK_World *w, uint32_t *tc, MwWorldData *wd) {
         }
     }
 
-    /* Blast shields framing Captain Dren's boss arena */
-    set_cell(w, tc, wd, 67, 36, MK_TILE_LOW_COVER, 0.36f, blast, MW_ZONE_SKYDOCK);
-    set_cell(w, tc, wd, 67, 41, MK_TILE_HIGH_COVER, 0.36f, blast, MW_ZONE_SKYDOCK);
-    set_cell(w, tc, wd, 67, 46, MK_TILE_HIGH_COVER, 0.36f, blast, MW_ZONE_SKYDOCK);
-    set_cell(w, tc, wd, 67, 50, MK_TILE_LOW_COVER, 0.36f, blast, MW_ZONE_SKYDOCK);
-    set_cell(w, tc, wd, 71, 35, MK_TILE_LOW_COVER, 0.36f, blast, MW_ZONE_SKYDOCK);
-    set_cell(w, tc, wd, 71, 39, MK_TILE_LOW_COVER, 0.36f, blast, MW_ZONE_SKYDOCK);
-    set_cell(w, tc, wd, 71, 45, MK_TILE_LOW_COVER, 0.36f, blast, MW_ZONE_SKYDOCK);
-    set_cell(w, tc, wd, 71, 49, MK_TILE_LOW_COVER, 0.36f, blast, MW_ZONE_SKYDOCK);
-    set_cell(w, tc, wd, 74, 38, MK_TILE_LOW_COVER, 0.72f, blast, MW_ZONE_SKYDOCK);
-    set_cell(w, tc, wd, 74, 48, MK_TILE_LOW_COVER, 0.72f, blast, MW_ZONE_SKYDOCK);
+    /* Angled steel blast deflectors & armored deck pylons framing Captain Dren's boss arena */
+    set_cell(w, tc, wd, 67, 36, MK_TILE_LOW_COVER, 0.36f, col_shield, MW_ZONE_SKYDOCK);
+    set_cell(w, tc, wd, 67, 41, MK_TILE_HIGH_COVER, 0.36f, col_pylon, MW_ZONE_SKYDOCK);
+    set_cell(w, tc, wd, 67, 46, MK_TILE_HIGH_COVER, 0.36f, col_pylon, MW_ZONE_SKYDOCK);
+    set_cell(w, tc, wd, 67, 50, MK_TILE_LOW_COVER, 0.36f, col_shield, MW_ZONE_SKYDOCK);
+    set_cell(w, tc, wd, 71, 35, MK_TILE_LOW_COVER, 0.36f, col_shield, MW_ZONE_SKYDOCK);
+    set_cell(w, tc, wd, 71, 39, MK_TILE_LOW_COVER, 0.36f, col_shield, MW_ZONE_SKYDOCK);
+    set_cell(w, tc, wd, 71, 45, MK_TILE_LOW_COVER, 0.36f, col_shield, MW_ZONE_SKYDOCK);
+    set_cell(w, tc, wd, 71, 49, MK_TILE_LOW_COVER, 0.36f, col_shield, MW_ZONE_SKYDOCK);
+    set_cell(w, tc, wd, 74, 38, MK_TILE_LOW_COVER, 0.72f, col_shield, MW_ZONE_SKYDOCK);
+    set_cell(w, tc, wd, 74, 48, MK_TILE_LOW_COVER, 0.72f, col_shield, MW_ZONE_SKYDOCK);
 }
 
 static void build_zone_links(MK_World *w, uint32_t *tc, MwWorldData *wd) {
@@ -378,6 +406,7 @@ static uint32_t hash_xy(int32_t x, int32_t y) {
 }
 
 static uint32_t weather_rgb(uint32_t col, int32_t x, int32_t y, int amp, int damp) {
+    uint32_t style_mask = col & 0xFF000000u;
     uint32_t h = hash_xy(x, y);
     int r = (int)(col & 0xFFu);
     int g = (int)((col >> 8) & 0xFFu);
@@ -395,7 +424,8 @@ static uint32_t weather_rgb(uint32_t col, int32_t x, int32_t y, int amp, int dam
     if (r < 0) r = 0; else if (r > 255) r = 255;
     if (g < 0) g = 0; else if (g > 255) g = 255;
     if (b < 0) b = 0; else if (b > 255) b = 255;
-    return MW_RGBA(r, g, b);
+    if (style_mask == 0u) style_mask = 0xFF000000u;
+    return style_mask | ((uint32_t)b << 16) | ((uint32_t)g << 8) | (uint32_t)r;
 }
 
 static void apply_weathering(const MK_World *w, uint32_t *tc, const MwWorldData *wd) {

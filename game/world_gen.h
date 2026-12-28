@@ -13,6 +13,7 @@ extern "C" {
 #define MW_MAP_H  56u
 #define MW_MAP_SZ (MW_MAP_W * MW_MAP_H)
 #define MW_RGBA(r,g,b) (0xFF000000u | ((uint32_t)(b) << 16) | ((uint32_t)(g) << 8) | (uint32_t)(r))
+#define MW_RGBA_ST(r,g,b,st) MK_TILE_RGBA_STYLE((r),(g),(b),(st))
 
 typedef enum MwZoneId {
     MW_ZONE_CISTERN = 0, /* Flooded Holding Cells & Salt Cistern */
