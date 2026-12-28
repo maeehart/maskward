@@ -398,12 +398,29 @@ static void step_world(MwGame *g, float dt) {
             }
             mk_anim_set_stance(w, i, (tm == MK_TEAM_ENEMY) ? MK_STANCE_COMBAT : MK_STANCE_CALM);
             if (i == g->oran_id && g->phase == MW_PHASE_EXPLORE &&
-                fabsf(w->vx[i]) < 0.1f && fabsf(w->vy[i]) < 0.1f &&
                 g->nearest_interact >= 0 && (uint32_t)g->nearest_interact < g->interact_count) {
                 const MwInteract *it = &g->interacts[g->nearest_interact];
                 float dx = it->wx - w->px[i], dy = it->wy - w->py[i];
-                if (dx * dx + dy * dy > 0.16f && dx * dx + dy * dy < 9.0f) {
-                    mk_anim_set_aim(w, i, atan2f(dy, dx));
+                float d2 = dx * dx + dy * dy;
+                if (d2 > 0.16f && d2 < 14.44f) {
+                    float poi_ang = atan2f(dy, dx);
+                    /* Exploration is position-driven; world velocity can remain zero.
+                     * Use measured displacement from the shared animation controller. */
+                    float moving = (w->anim && w->anim[i].initialized >= 2u)
+                        ? (w->anim[i].move_speed > 0.16f)
+                        : (w->vx[i] * w->vx[i] + w->vy[i] * w->vy[i] > 0.04f);
+                    if (!moving) {
+                        /* Standing near POI: calm head-look (no gun aiming!) */
+                        mk_anim_set_aim(w, i, poi_ang);
+                    } else {
+                        /* Strolling past POI: glance toward it only if ahead/beside (+/-110 deg) */
+                        float diff = poi_ang - w->yaw[i];
+                        while (diff >  3.14159265f) diff -= 6.28318530f;
+                        while (diff < -3.14159265f) diff += 6.28318530f;
+                        if (fabsf(diff) < 1.92f) {
+                            mk_anim_set_aim(w, i, poi_ang);
+                        }
+                    }
                 }
             }
         }

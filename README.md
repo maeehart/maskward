@@ -2,9 +2,22 @@
 
 **A branching-narrative tactical escape game** built in freestanding C99 on top of [`monokernel-iso`](https://github.com/maeehart/monokernel-iso) (included as the `engine/` git submodule).
 
-*Current milestone: **v0.18.0 — Welded 2-Bone Arm IK, Solid Torso Joints, Deep Cover Crouch, Crouched Combat Movement, Dive-to-Cover & Low-Cover Parkour Vault***
+*Current milestone: **v0.19.0 — Calm POI Head-Look, Detailed Humanoids & Measured CPU/GPU Optimization***
 
 > **Original IP notice:** *Maskward* is a completely original sci-fi setting, cast, and script. It explores the broad genre question of whether humanity should yield self-rule to benevolent superintelligent AIs — with zero borrowed characters, factions, locations, terminology, or text.
+
+## v0.19.0 — Calm Exploration & Verified Performance (Mali-G57 MC2 · 119 fps in Cell 1)
+
+| Pre-Armor Civilian Details | Armed Low-Ready POI Glance |
+|---|---|
+| ![v0.19 civilian](docs/phone_v019_civilian.png) | ![v0.19 armed POI](docs/phone_v019_armed_poi.png) |
+
+- **Connected, detailed humanoids (`monokernel-iso f16b236`):** Refined the pre-armor civilian torso, open collar/lapels, flush undershirt, flap pockets, rolled cuffs, natural forearms, wristwatch, and sculpted hands, alongside the existing welded two-bone arm IK and solid torso joints. Close-ups verify connected shoulders/arms rather than detached parts.
+- **Calm POI head-look, not gun pointing:** Nearby points of interest now produce a restrained head glance with subtle shoulder follow while the weapon stays in relaxed low-ready carry. Moving characters only glance toward POIs ahead/beside them; a POI behind does not override forward look direction.
+- **Position-driven bug fixed:** Exploration does not reliably set `world.vx/vy`, so the interrupted change could never enter its strolling branch. It now uses the animation controller's measured displacement speed. `test_v019_calm_poi_head_look()` covers both standing glances and the moving-behind case.
+- **Two optimization passes:** Cheaper animation math, FoW dirty checks, shadow/prepass reductions, terrain chunk culling, vertex-shader fidelity work, branchless water effects, tile-coherent light-prefix early-out, and deferred offscreen animation updates for large crowds.
+- **Fresh alternating N100 A/B:** Median frame time improved **8.7%** in Astral opening (`8.834 → 8.063 ms`), **8.5%** in sector 10 wave 3 (`9.143 → 8.367 ms`), and **13.0%** in Snowball (`8.732 → 7.601 ms`). Hardest-wave median is about `119.5 fps`, so no unconditional 120 fps claim is made there. Full method and runs: [`../iso-engine/docs/OPTIMIZATION_2026_12_28.md`](../iso-engine/docs/OPTIMIZATION_2026_12_28.md).
+- **Verified on-device & automated:** Installed `versionCode 21` / `versionName 0.19.0`, APK SHA-256 `4077c5cad497a3dc0e38b593531e3f05ca3bd84c669e55c7b8e16e2481bc0d8c`. Cell 1 remains about `119 fps`. Strict C99 tests, the new POI regression, ASan/UBSan, all six biomes, all four shader profiles, and ARM64 packaging pass with `err=0x0`.
 
 ## v0.18.0 — Seamless Rigging & Tactical Acrobatic Movement (Mali-G57 MC2 · 119.5–119.8 fps)
 

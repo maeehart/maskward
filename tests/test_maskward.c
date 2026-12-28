@@ -1249,6 +1249,46 @@ static void test_v018_crouch_dive_and_vault(void) {
     mw_game_destroy(&g);
 }
 
+static void test_v019_calm_poi_head_look(void) {
+    MwGame g;
+    uint32_t oid;
+    int poi = -1;
+    float expected;
+    assert(mw_game_init(&g, 16.0f / 9.0f, 1919u));
+    skip_to_explore(&g);
+    oid = g.oran_id;
+    for (uint32_t i = 0u; i < g.interact_count; ++i) {
+        if (g.interacts[i].kind == MW_INT_CELL_GATE) { poi = (int)i; break; }
+    }
+    assert(poi >= 0);
+    mw_game_set_move_input(&g, 0.0f, 0.0f);
+    g.walk_goal_active = 0;
+
+    /* Standing near a POI: calm head-look turns toward it without combat stance. */
+    g.world.px[oid] = 3.6f; g.world.py[oid] = 3.0f;
+    g.world.yaw[oid] = 0.0f;
+    g.world.vx[oid] = g.world.vy[oid] = 0.0f;
+    mk_anim_snap_pose(&g.world, oid);
+    g.nearest_interact = poi;
+    mw_game_tick(&g, 0.02f);
+    expected = atan2f(g.interacts[poi].wy - 3.0f, g.interacts[poi].wx - 3.6f);
+    assert(fabsf(g.world.anim[oid].aim_yaw - expected) < 0.02f);
+    assert(g.world.anim[oid].stance == MK_STANCE_CALM);
+
+    /* Moving with the POI behind: position-driven speed must suppress the glance.
+     * The old world.vx/vy check was always zero and incorrectly turned the head. */
+    g.world.px[oid] = 4.5f; g.world.py[oid] = 2.5f;
+    g.world.yaw[oid] = 0.0f;
+    g.world.vx[oid] = g.world.vy[oid] = 0.0f;
+    mk_anim_snap_pose(&g.world, oid);
+    g.world.anim[oid].move_speed = 3.0f;
+    g.nearest_interact = poi;
+    mw_game_tick(&g, 0.02f);
+    assert(g.world.anim[oid].move_speed > 0.16f);
+    assert(fabsf(g.world.anim[oid].aim_yaw) < 0.02f);
+    mw_game_destroy(&g);
+}
+
 int main(void) {
     test_world_scale_and_connectivity();
     test_opening_cine_and_close_only_cones();
@@ -1264,6 +1304,7 @@ int main(void) {
     test_v016_guard_zone_rounds();
     test_v017_architectural_cover_styles();
     test_v018_crouch_dive_and_vault();
-    printf("ALL MASKWARD v0.18.0 TESTS PASSED (2-bone arm IK, solid torso joints, deep cover crouch, crouched combat, cover dive & low-cover vault, guard zones, save/load)\n");
+    test_v019_calm_poi_head_look();
+    printf("ALL MASKWARD v0.19.0 TESTS PASSED (arm IK, cover crouch/dive/vault, guard zones, calm position-driven POI head-look, save/load)\n");
     return 0;
 }
