@@ -2,9 +2,16 @@
 
 **A branching-narrative tactical escape game** built in freestanding C99 on top of [`monokernel-iso`](https://github.com/maeehart/monokernel-iso) (included as the `engine/` git submodule).
 
-*Current milestone: **v0.17.0 — Realistic 7.3-Head Humanoid Models & Purposeful Zone Architecture (`MK_TSTYLE_*`)***
+*Current milestone: **v0.18.0 — Welded 2-Bone Arm IK, Solid Torso Joints, Deep Cover Crouch, Crouched Combat Movement, Dive-to-Cover & Low-Cover Parkour Vault***
 
 > **Original IP notice:** *Maskward* is a completely original sci-fi setting, cast, and script. It explores the broad genre question of whether humanity should yield self-rule to benevolent superintelligent AIs — with zero borrowed characters, factions, locations, terminology, or text.
+
+## v0.18.0 — Seamless Rigging & Tactical Acrobatic Movement (Mali-G57 MC2 · 119.5–119.8 fps)
+
+- **Zero disconnected arms or upper torso (`monokernel-iso 631bc46`):** Replaced detached weapon-arm pivots with analytical 2-bone arm IK (`mkArmIK`) keeping shoulders welded to the clavicle and hands locked on rifle grips/tablets in every pose, paired with 9–10 ring lumbar-to-thorax lofts, rigid thoracic bone weighting (`spT = smoothstep(0.0, 0.36, segT)`), overlapping hip/knee/deltoid/elbow spheres, and tucked pauldrons.
+- **Deep cover crouch & crouched combat movement:** Combat units automatically synchronize `MK_ENT_IN_COVER` / `MK_ENT_FULL_COVER` on battle entry, move completion, and reserve arrival — hunkering deeply under low cover (`pelZ = -0.43 m`), peek-aiming when targeting a shot, and advancing crouched (`action2 = 1`) while continuously tracking the nearest threat with their weapon and upper torso.
+- **Headfirst cover dive & parkour vault over low cover:** Marked waist-high tactical cover across all six zones with `MK_TILE_VAULTABLE` (strictly excluding locked prison bars, Nila's cage bars, tall steam valves, roofed market awnings, and shipping containers). Both squad and AI pathfind (`mk_find_path`) and vault athletically (`MK_ANIM_VAULT`, with midpoint Guard Zone ambush checks so enemies cannot leap past overwatch) over sandbags, pallets, pumps, consoles, handcarts, forge machinery, and blast shields — and leap headfirst (`MK_ANIM_DIVE_COVER`) on their final combat step into cover.
+- **Verified on-device & automated:** Built ARM64 APK (`601 KiB`, `libmaskward.so` `551 KiB`, SHA-256 `49b68c53937db7042118c23abca7148f419a5264823e3ff04942cf0a789c2278`), installed as `versionCode 20` / `versionName 0.18.0` on Moto G Power (`ZL83284JKJ`, `119.5–119.8 fps`). Strict C99 build, `test_v018_crouch_dive_and_vault()`, ASan/UBSan, and all 6 biome headless renders pass with `err=0x0`.
 
 ## Live Phone Verification (v0.17.0 · Mali-G57 MC2 · 2388×1080 · 102–119.5 fps)
 

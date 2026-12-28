@@ -328,41 +328,74 @@ static void step_world(MwGame *g, float dt) {
 
         if (g->phase == MW_PHASE_COMBAT) {
             int braced = (g->unit_stance[i] & MW_ST_BRACE) ? 1 : 0;
+            int in_moving = (g->combat_move.active && i == g->combat_move.unit_id) ? 1 : 0;
+            int in_cov;
+            if (!in_moving && (tm == MK_TEAM_SQUAD || tm == MK_TEAM_ENEMY)) {
+                int cov = eval_tile_cover_tier(w, (int32_t)floorf(w->px[i]), (int32_t)floorf(w->py[i]));
+                fl &= (uint8_t)~(MK_ENT_IN_COVER | MK_ENT_FULL_COVER);
+                if (cov >= 1) fl |= MK_ENT_IN_COVER;
+                if (cov >= 2) fl |= MK_ENT_FULL_COVER;
+                w->flags[i] = fl;
+            }
+            in_cov = (fl & MK_ENT_IN_COVER) ? 1 : 0;
             if (tm == MK_TEAM_SQUAD) {
+                int aimed_shot = 0;
                 int aimed = 0;
-                if (i == act_u) {
+                if (!in_moving && i == act_u) {
                     if (g->selected_enemy != UINT32_MAX && g->selected_enemy < w->entity_count &&
                         (w->flags[g->selected_enemy] & MK_ENT_ALIVE)) {
                         float dx = w->px[g->selected_enemy] - w->px[i];
                         float dy = w->py[g->selected_enemy] - w->py[i];
                         if (dx * dx + dy * dy > 0.04f) {
                             mk_anim_set_aim(w, i, atan2f(dy, dx));
-                            aimed = 1;
-                        }
-                    } else if (g->cursor_active) {
-                        float dx = ((float)g->cursor_tx + 0.5f) - w->px[i];
-                        float dy = ((float)g->cursor_ty + 0.5f) - w->py[i];
-                        if (dx * dx + dy * dy > 0.36f) {
-                            mk_anim_set_aim(w, i, atan2f(dy, dx));
+                            aimed_shot = 1;
                             aimed = 1;
                         }
                     }
                 }
                 if (!aimed) {
                     int found = 0;
-                    float ang = find_nearest_team_aim(w, i, MK_TEAM_ENEMY, 18.0f, &found);
-                    if (found) mk_anim_set_aim(w, i, ang);
+                    float ang = find_nearest_team_aim(w, i, MK_TEAM_ENEMY, 22.0f, &found);
+                    if (found) {
+                        mk_anim_set_aim(w, i, ang);
+                        aimed = 1;
+                    } else if (!in_moving && i == act_u && g->cursor_active) {
+                        float dx = ((float)g->cursor_tx + 0.5f) - w->px[i];
+                        float dy = ((float)g->cursor_ty + 0.5f) - w->py[i];
+                        if (dx * dx + dy * dy > 0.36f) {
+                            mk_anim_set_aim(w, i, atan2f(dy, dx));
+                        }
+                    }
                 }
-                mk_anim_set_stance(w, i, braced ? MK_STANCE_CROUCH : (aimed ? MK_STANCE_AIM : MK_STANCE_COMBAT));
+                if (in_moving) {
+                    mk_anim_set_stance(w, i, MK_STANCE_COMBAT);
+                } else if (braced) {
+                    mk_anim_set_stance(w, i, MK_STANCE_CROUCH);
+                } else if (aimed_shot) {
+                    mk_anim_set_stance(w, i, MK_STANCE_AIM);
+                } else if (in_cov) {
+                    mk_anim_set_stance(w, i, MK_STANCE_CROUCH);
+                } else {
+                    mk_anim_set_stance(w, i, MK_STANCE_COMBAT);
+                }
             } else if (tm == MK_TEAM_ENEMY) {
                 int found = 0;
-                float ang = find_nearest_team_aim(w, i, MK_TEAM_SQUAD, 20.0f, &found);
+                float ang = find_nearest_team_aim(w, i, MK_TEAM_SQUAD, 22.0f, &found);
                 if (found) mk_anim_set_aim(w, i, ang);
-                mk_anim_set_stance(w, i, braced ? MK_STANCE_CROUCH : MK_STANCE_COMBAT);
+                if (in_moving) {
+                    mk_anim_set_stance(w, i, MK_STANCE_COMBAT);
+                } else if (braced || in_cov) {
+                    mk_anim_set_stance(w, i, MK_STANCE_CROUCH);
+                } else {
+                    mk_anim_set_stance(w, i, MK_STANCE_COMBAT);
+                }
             } else {
                 mk_anim_set_stance(w, i, MK_STANCE_CALM);
             }
         } else {
+            if (fl & (MK_ENT_IN_COVER | MK_ENT_FULL_COVER)) {
+                w->flags[i] = (uint8_t)(fl & ~(MK_ENT_IN_COVER | MK_ENT_FULL_COVER));
+            }
             mk_anim_set_stance(w, i, (tm == MK_TEAM_ENEMY) ? MK_STANCE_COMBAT : MK_STANCE_CALM);
             if (i == g->oran_id && g->phase == MW_PHASE_EXPLORE &&
                 fabsf(w->vx[i]) < 0.1f && fabsf(w->vy[i]) < 0.1f &&
@@ -817,6 +850,7 @@ static void reset_world_and_campaign(MwGame *g, uint32_t seed) {
     g->alert_inter_idx = -1;
     g->cellmate_called = 0;
     memset(&g->combat_move, 0, sizeof(g->combat_move));
+    memset(&g->explore_vault, 0, sizeof(g->explore_vault));
 
     mk_world_reset(&g->world);
     mw_world_build(&g->world, g->tile_colors, &g->wdata, g->tide_level);
@@ -953,6 +987,7 @@ static void start_encounter(MwGame *g, int enc_id) {
     g->ai_q_head = g->ai_q_tail = 0u;
     g->ai_turn_running = 0;
     memset(&g->combat_move, 0, sizeof(g->combat_move));
+    memset(&g->explore_vault, 0, sizeof(g->explore_vault));
     g->selected_enemy = UINT32_MAX;
     g->goal_tx = -1; g->goal_ty = -1;
     g->cursor_active = 1;
@@ -1958,7 +1993,35 @@ static void update_explore(MwGame *g, float dt) {
     tx = (int32_t)floorf(ox); ty = (int32_t)floorf(oy);
     speed = (mk_get_tile(w, tx, ty) & MK_TILE_DIFFICULT) ? 3.8f : 5.6f;
 
-    if (fabsf(g->move_ix) > 0.06f || fabsf(g->move_iy) > 0.06f) {
+    if (g->explore_vault.active) {
+        float u_t, vdx, vdy;
+        g->explore_vault.t += dt;
+        u_t = clampf(g->explore_vault.t / (g->explore_vault.dur > 1e-4f ? g->explore_vault.dur : 0.44f), 0.0f, 1.0f);
+        ox = g->explore_vault.sx + (g->explore_vault.tx - g->explore_vault.sx) * u_t;
+        oy = g->explore_vault.sy + (g->explore_vault.ty - g->explore_vault.sy) * u_t;
+        vdx = g->explore_vault.tx - g->explore_vault.sx;
+        vdy = g->explore_vault.ty - g->explore_vault.sy;
+        w->px[oid] = ox;
+        w->py[oid] = oy;
+        w->pz[oid] = mk_sample_ground_z(w, ox, oy);
+        if (vdx * vdx + vdy * vdy > 1e-6f) {
+            float tyaw = atan2f(vdy, vdx);
+            float dyaw = wrap_angle_f(tyaw - w->yaw[oid]);
+            w->yaw[oid] = wrap_angle_f(w->yaw[oid] + dyaw * clampf(dt * 18.0f, 0.0f, 1.0f));
+        }
+        if (g->explore_vault.t >= g->explore_vault.dur) {
+            w->px[oid] = g->explore_vault.tx;
+            w->py[oid] = g->explore_vault.ty;
+            w->pz[oid] = mk_sample_ground_z(w, g->explore_vault.tx, g->explore_vault.ty);
+            ox = w->px[oid]; oy = w->py[oid];
+            g->explore_vault.active = 0;
+            if (g->walk_path_idx < g->walk_path_len) g->walk_path_idx++;
+            push_sound(g, MW_SND_MOVE);
+            g->crumb_head = (g->crumb_head + 1u) & 15u;
+            g->crumb_x[g->crumb_head] = ox;
+            g->crumb_y[g->crumb_head] = oy;
+        }
+    } else if (fabsf(g->move_ix) > 0.06f || fabsf(g->move_iy) > 0.06f) {
         /* Camera-relative analog steering */
         float fx = w->cam.target[0] - w->cam.eye[0];
         float fy = w->cam.target[1] - w->cam.eye[1];
@@ -1974,24 +2037,39 @@ static void update_explore(MwGame *g, float dt) {
     } else if (g->walk_goal_active) {
         float gx = g->walk_gx, gy = g->walk_gy;
         while (g->walk_path_idx < g->walk_path_len) {
-            float wx = (float)g->walk_path[g->walk_path_idx * 2u + 0u] + 0.5f;
-            float wy = (float)g->walk_path[g->walk_path_idx * 2u + 1u] + 0.5f;
+            int32_t wtx = g->walk_path[g->walk_path_idx * 2u + 0u];
+            int32_t wty = g->walk_path[g->walk_path_idx * 2u + 1u];
+            float wx = (float)wtx + 0.5f;
+            float wy = (float)wty + 0.5f;
             float pd = sqrtf((wx - ox) * (wx - ox) + (wy - oy) * (wy - oy));
             if (pd < 0.28f) {
                 g->walk_path_idx++;
+            } else if (mk_can_vault_between(w, tx, ty, wtx, wty)) {
+                g->explore_vault.active = 1;
+                g->explore_vault.sx = ox;
+                g->explore_vault.sy = oy;
+                g->explore_vault.tx = wx;
+                g->explore_vault.ty = wy;
+                g->explore_vault.t = 0.0f;
+                g->explore_vault.dur = 0.44f;
+                mk_anim_trigger(w, oid, MK_ANIM_VAULT, 0.44f);
+                push_sound(g, MW_SND_MOVE);
+                break;
             } else {
                 gx = wx; gy = wy;
                 break;
             }
         }
-        float dx = gx - ox, dy = gy - oy;
-        float d = sqrtf(dx * dx + dy * dy);
-        if (g->walk_path_idx >= g->walk_path_len && d < 0.28f) {
-            g->walk_goal_active = 0;
-            g->walk_path_len = 0u; g->walk_path_idx = 0u;
-        } else if (d > 1e-4f) {
-            vx = (dx / d) * speed;
-            vy = (dy / d) * speed;
+        if (!g->explore_vault.active) {
+            float dx = gx - ox, dy = gy - oy;
+            float d = sqrtf(dx * dx + dy * dy);
+            if (g->walk_path_idx >= g->walk_path_len && d < 0.28f) {
+                g->walk_goal_active = 0;
+                g->walk_path_len = 0u; g->walk_path_idx = 0u;
+            } else if (d > 1e-4f) {
+                vx = (dx / d) * speed;
+                vy = (dy / d) * speed;
+            }
         }
     }
 
@@ -2824,26 +2902,52 @@ static void refresh_unit_cover(MwGame *g, uint32_t u) {
     if (cov >= 2) g->world.flags[u] |= MK_ENT_FULL_COVER;
 }
 
-static void start_combat_move(MwGame *g, uint32_t unit_id, const int32_t *path, uint32_t steps, int is_enemy) {
+static void setup_combat_step(MwGame *g, uint32_t u, int32_t ntx, int32_t nty, int is_final_step) {
+    int32_t cur_tx = (int32_t)floorf(g->world.px[u]);
+    int32_t cur_ty = (int32_t)floorf(g->world.py[u]);
     float dx, dy, dist;
+    int is_vault = mk_can_vault_between(&g->world, cur_tx, cur_ty, ntx, nty);
+
+    g->combat_move.sx = g->world.px[u];
+    g->combat_move.sy = g->world.py[u];
+    g->combat_move.tx = (float)ntx + 0.5f;
+    g->combat_move.ty = (float)nty + 0.5f;
+    g->combat_move.step_t = 0.0f;
+    g->combat_move.is_vault_step = is_vault;
+    g->combat_move.mid_ambush_checked = 0;
+
+    dx = g->combat_move.tx - g->combat_move.sx;
+    dy = g->combat_move.ty - g->combat_move.sy;
+    dist = sqrtf(dx * dx + dy * dy);
+    if (is_vault) {
+        g->combat_move.step_dur = 0.44f;
+        mk_anim_trigger(&g->world, u, MK_ANIM_VAULT, 0.44f);
+    } else {
+        g->combat_move.step_dur = fmaxf(0.08f, dist / 5.2f);
+        if (is_final_step && eval_tile_cover_tier(&g->world, ntx, nty) >= 1) {
+            g->combat_move.step_dur = fmaxf(g->combat_move.step_dur, 0.40f);
+            mk_anim_trigger(&g->world, u, MK_ANIM_DIVE_COVER, g->combat_move.step_dur);
+        }
+    }
+}
+
+static void start_combat_move_ex(MwGame *g, uint32_t unit_id, const int32_t *path,
+                                 uint32_t steps, int is_enemy, int final_ends_move) {
     if (!g || unit_id >= g->world.entity_count || !path || steps == 0u) return;
     if (steps > 64u) steps = 64u;
     memset(&g->combat_move, 0, sizeof(g->combat_move));
     g->combat_move.active = 1;
     g->combat_move.is_enemy = is_enemy;
+    g->combat_move.final_ends_move = final_ends_move;
     g->combat_move.unit_id = unit_id;
     g->combat_move.path_len = steps;
     g->combat_move.path_idx = 0u;
     memcpy(g->combat_move.path, path, (size_t)steps * 2u * sizeof(int32_t));
-    g->combat_move.sx = g->world.px[unit_id];
-    g->combat_move.sy = g->world.py[unit_id];
-    g->combat_move.tx = (float)path[0] + 0.5f;
-    g->combat_move.ty = (float)path[1] + 0.5f;
-    dx = g->combat_move.tx - g->combat_move.sx;
-    dy = g->combat_move.ty - g->combat_move.sy;
-    dist = sqrtf(dx * dx + dy * dy);
-    g->combat_move.step_t = 0.0f;
-    g->combat_move.step_dur = fmaxf(0.08f, dist / 5.2f);
+    setup_combat_step(g, unit_id, path[0], path[1], (steps == 1u) ? final_ends_move : 0);
+}
+
+static void start_combat_move(MwGame *g, uint32_t unit_id, const int32_t *path, uint32_t steps, int is_enemy) {
+    start_combat_move_ex(g, unit_id, path, steps, is_enemy, 1);
 }
 
 static void update_combat_move(MwGame *g, float dt) {
@@ -2874,6 +2978,16 @@ static void update_combat_move(MwGame *g, float dt) {
     g->cam_goal[2] = g->world.pz[u] + 0.5f;
     g->follow_cam_dirty = 1;
 
+    if (g->combat_move.is_vault_step && g->combat_move.is_enemy &&
+        !g->combat_move.mid_ambush_checked && u_t >= 0.5f) {
+        g->combat_move.mid_ambush_checked = 1;
+        check_player_ambushes(g, u);
+        if (g->phase != MW_PHASE_COMBAT || !(g->world.flags[u] & MK_ENT_ALIVE)) {
+            g->combat_move.active = 0;
+            return;
+        }
+    }
+
     if (g->combat_move.step_t >= g->combat_move.step_dur) {
         g->world.px[u] = g->combat_move.tx;
         g->world.py[u] = g->combat_move.ty;
@@ -2891,16 +3005,8 @@ static void update_combat_move(MwGame *g, float dt) {
         if (g->combat_move.path_idx < g->combat_move.path_len) {
             int32_t ntx = g->combat_move.path[g->combat_move.path_idx * 2u + 0u];
             int32_t nty = g->combat_move.path[g->combat_move.path_idx * 2u + 1u];
-            float sdx, sdy, sdist;
-            g->combat_move.sx = g->world.px[u];
-            g->combat_move.sy = g->world.py[u];
-            g->combat_move.tx = (float)ntx + 0.5f;
-            g->combat_move.ty = (float)nty + 0.5f;
-            sdx = g->combat_move.tx - g->combat_move.sx;
-            sdy = g->combat_move.ty - g->combat_move.sy;
-            sdist = sqrtf(sdx * sdx + sdy * sdy);
-            g->combat_move.step_t = 0.0f;
-            g->combat_move.step_dur = fmaxf(0.08f, sdist / 5.2f);
+            int is_last = (g->combat_move.path_idx + 1u == g->combat_move.path_len) ? g->combat_move.final_ends_move : 0;
+            setup_combat_step(g, u, ntx, nty, is_last);
         } else {
             g->combat_move.active = 0;
             if (!g->combat_move.is_enemy) {
@@ -2997,15 +3103,26 @@ static void tick_ai_queue(MwGame *g, float dt) {
         uint8_t tile = mk_get_tile(&g->world, st.tx, st.ty);
         int32_t ox_tile = (int32_t)floorf(g->world.px[st.unit_id]);
         int32_t oy_tile = (int32_t)floorf(g->world.py[st.unit_id]);
-        float step_cost = (ox_tile != st.tx && oy_tile != st.ty) ? 1.41421356f : 1.0f;
-        if (tile & MK_TILE_DIFFICULT) step_cost *= 2.0f;
-        if ((tile & MK_TILE_WALKABLE) &&
-            ox_tile >= st.tx - 1 && ox_tile <= st.tx + 1 && oy_tile >= st.ty - 1 && oy_tile <= st.ty + 1 &&
-            (ox_tile != st.tx || oy_tile != st.ty) && !ai_tile_occupied(g, st.unit_id, st.tx, st.ty) &&
+        int is_adj = (ox_tile >= st.tx - 1 && ox_tile <= st.tx + 1 &&
+                      oy_tile >= st.ty - 1 && oy_tile <= st.ty + 1 &&
+                      (ox_tile != st.tx || oy_tile != st.ty)) ? 1 : 0;
+        int is_vault = (!is_adj && mk_can_vault_between(&g->world, ox_tile, oy_tile, st.tx, st.ty)) ? 1 : 0;
+        float step_cost;
+        if (is_vault) {
+            step_cost = 2.15f * ((tile & MK_TILE_DIFFICULT) ? 1.5f : 1.0f);
+        } else {
+            step_cost = (ox_tile != st.tx && oy_tile != st.ty) ? 1.41421356f : 1.0f;
+            if (tile & MK_TILE_DIFFICULT) step_cost *= 2.0f;
+        }
+        if ((tile & MK_TILE_WALKABLE) && (is_adj || is_vault) &&
+            !ai_tile_occupied(g, st.unit_id, st.tx, st.ty) &&
             g->world.cold[st.unit_id].ap + 0.001f >= step_cost) {
             int32_t step_xy[2] = { st.tx, st.ty };
+            int more_moves = (g->ai_q_tail != g->ai_q_head &&
+                              g->ai_q[g->ai_q_tail].op == MW_AI_MOVE_TILE &&
+                              g->ai_q[g->ai_q_tail].unit_id == st.unit_id) ? 1 : 0;
             g->world.cold[st.unit_id].ap = fmaxf(0.0f, g->world.cold[st.unit_id].ap - step_cost);
-            start_combat_move(g, st.unit_id, step_xy, 1u, 1);
+            start_combat_move_ex(g, st.unit_id, step_xy, 1u, 1, more_moves ? 0 : 1);
         }
     } else if (st.op == MW_AI_FIRE) {
         char buf[128], tagged[160];
@@ -3414,6 +3531,7 @@ int mw_game_load_file(MwGame *g, const char *path) {
     g->cellmate_called = 1;
     g->info_open = 0; g->ai_turn_running = 0; g->ai_q_head = g->ai_q_tail = 0u;
     memset(&g->combat_move, 0, sizeof(g->combat_move));
+    memset(&g->explore_vault, 0, sizeof(g->explore_vault));
     g->selected_enemy = UINT32_MAX; g->goal_tx = -1; g->goal_ty = -1;
     g->move_ix = 0.0f; g->move_iy = 0.0f; g->walk_goal_active = 0;
     g->walk_path_len = 0u; g->walk_path_idx = 0u;

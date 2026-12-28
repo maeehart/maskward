@@ -467,6 +467,9 @@ typedef struct MwGame {
     struct {
         int      active;
         int      is_enemy;
+        int      final_ends_move;
+        int      is_vault_step;
+        int      mid_ambush_checked;
         uint32_t unit_id;
         int32_t  path[64 * 2];
         uint32_t path_len;
@@ -476,6 +479,15 @@ typedef struct MwGame {
         float    step_t;
         float    step_dur;
     } combat_move;
+
+    /* v0.18 Smooth athletic vault over waist-high cover during tap-to-walk exploration (transient) */
+    struct {
+        int      active;
+        float    sx, sy;
+        float    tx, ty;
+        float    t;
+        float    dur;
+    } explore_vault;
 } MwGame;
 
 int      mw_game_init(MwGame *g, float aspect, uint32_t seed);

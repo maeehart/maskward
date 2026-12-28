@@ -617,7 +617,7 @@ static void test_staged_opening_and_role_ai(void) {
         for (uint32_t j = 0u; j < g.world.instance_count; ++j) {
             if (g.world.instances[j].entity_id == uid) {
                 uint16_t hq = g.world.instances[j].height_q8;
-                if (((hq >> 8) & 63u) > 12u && ((hq >> 14) & 3u) == 0u) saw_enemy_stride = 1;
+                if (((hq >> 8) & 63u) > 12u && (((hq >> 14) & 3u) <= 2u)) saw_enemy_stride = 1;
             }
         }
         prev_x = g.world.px[uid]; prev_y = g.world.py[uid];
@@ -823,7 +823,7 @@ static void test_v013_coherence_key_and_smooth_combat(void) {
             for (uint32_t j = 0u; j < g.world.instance_count; ++j) {
                 if (g.world.instances[j].entity_id == act) {
                     uint16_t hq = g.world.instances[j].height_q8;
-                    if (((hq >> 8) & 63u) > 12u && ((hq >> 14) & 3u) == 0u) saw_stride = 1;
+                    if (((hq >> 8) & 63u) > 12u && (((hq >> 14) & 3u) <= 1u)) saw_stride = 1;
                 }
             }
         }
@@ -1144,6 +1144,111 @@ static void test_v017_architectural_cover_styles(void) {
     mw_game_destroy(&g);
 }
 
+static void test_v018_crouch_dive_and_vault(void) {
+    MwGame g;
+    uint32_t oid, kess;
+    int32_t path[64 * 2];
+    float cost = 0.0f;
+    uint32_t steps;
+
+    assert(mw_game_init(&g, 16.0f / 9.0f, 1801u));
+
+    /* 1. Prison bars & Nila's cage bars MUST NEVER be vaultable; waist-high tactical cover MUST be vaultable */
+    assert(!mk_can_vault_between(&g.world, 5, 5, 7, 5));     /* Cell 1 iron bars */
+    assert(!mk_can_vault_between(&g.world, 3, 7, 3, 9));     /* Cell 1/2 divider bars */
+    assert(!mk_can_vault_between(&g.world, 20, 52, 22, 52)); /* Nila's locked cage bars */
+    assert(!mk_can_vault_between(&g.world, 7, 49, 9, 49));   /* Tall Foundry steam valve */
+    assert(!mk_can_vault_between(&g.world, 30, 4, 30, 6));   /* Roofed bazaar awning stall */
+    assert(mk_can_vault_between(&g.world, 17, 9, 19, 9));    /* Cistern sandbag barricade */
+    assert(mk_can_vault_between(&g.world, 66, 36, 68, 36));  /* Sky-Dock blast shield */
+
+    /* Pathfinding routes directly over sandbag (18,9) in a single 2-tile vault step */
+    steps = mk_find_path(&g.world, 17, 9, 19, 9, path, 64u, &cost);
+    assert(steps == 1u && path[0] == 19 && path[1] == 9 && cost > 2.0f && cost < 2.3f);
+
+    /* 2. Combat cover crouch, crouched battle movement, vault, and headfirst cover dive */
+    begin_cistern_fight(&g);
+    oid = g.oran_id;
+    kess = g.kess_id;
+    for (uint32_t i = 0u; i < g.world.entity_count; ++i) {
+        if (i != oid && i != kess) g.world.flags[i] &= (uint8_t)~(MK_ENT_ACTIVE | MK_ENT_ALIVE);
+    }
+    g.world.px[kess] = 22.5f; g.world.py[kess] = 9.5f;
+    g.world.pz[kess] = mk_sample_ground_z(&g.world, 22.5f, 9.5f);
+    g.world.cold[kess].max_hp = g.world.hp[kess] = 1000.0f;
+    g.world.cold[oid].ap = g.world.cold[oid].max_ap = 20.0f;
+
+    /* Standing behind Cistern sandbag (17,9) immediately hunkers deep into cover crouch while watching Kess */
+    g.world.px[oid] = 17.5f; g.world.py[oid] = 9.5f;
+    g.world.pz[oid] = mk_sample_ground_z(&g.world, 17.5f, 9.5f);
+    g.world.yaw[oid] = 1.57f; /* Legs facing north while Kess is east */
+    mk_anim_snap_pose(&g.world, oid);
+    g.selected_enemy = UINT32_MAX;
+    for (int i = 0; i < 30; ++i) mw_game_tick(&g, 0.025f);
+    assert((g.world.flags[oid] & MK_ENT_IN_COVER) != 0u);
+    assert(g.world.anim[oid].active_clip == MK_ANIM_CROUCH && g.world.anim[oid].crouch_w > 0.75f);
+
+    /* Vaulting over sandbag (18,9) from (17,9) to (19,9) triggers MK_ANIM_VAULT (wire clip=15, act=2) */
+    {
+        int saw_vault = 0;
+        g.goal_tx = 19; g.goal_ty = 9;
+        assert(mw_game_cursor_confirm(&g));
+        assert(g.combat_move.active && g.combat_move.is_vault_step);
+        for (int i = 0; i < 40 && g.combat_move.active; ++i) {
+            mw_game_tick(&g, 0.025f);
+            if (g.world.anim[oid].active_clip == MK_ANIM_VAULT &&
+                ((g.world.anim[oid].packed_h >> 14) & 3u) == 2u) {
+                saw_vault = 1;
+            }
+        }
+        assert(saw_vault && !g.combat_move.active);
+        assert(fabsf(g.world.px[oid] - 19.5f) < 0.05f && fabsf(g.world.py[oid] - 9.5f) < 0.05f);
+    }
+
+    /* Moving in open combat -> crouched combat movement (act=1) + headfirst dive into cover on final step! */
+    {
+        int saw_crouch_move = 0, saw_dive_cover = 0;
+        g.world.px[oid] = 17.5f; g.world.py[oid] = 13.5f;
+        g.world.pz[oid] = mk_sample_ground_z(&g.world, 17.5f, 13.5f);
+        mk_anim_snap_pose(&g.world, oid);
+        g.world.cold[oid].ap = 20.0f;
+        g.goal_tx = 17; g.goal_ty = 9; /* Open run south -> final step lands in cover behind sandbag (18,9)! */
+        assert(mw_game_cursor_confirm(&g));
+        for (int i = 0; i < 120 && g.combat_move.active; ++i) {
+            mw_game_tick(&g, 0.025f);
+            uint8_t act2 = (uint8_t)((g.world.anim[oid].packed_h >> 14) & 3u);
+            uint8_t cl = g.world.anim[oid].active_clip;
+            if (cl >= MK_ANIM_WALK && cl <= MK_ANIM_BACKPEDAL && act2 == 1u) saw_crouch_move = 1;
+            if (cl == MK_ANIM_DIVE_COVER && act2 == 1u) saw_dive_cover = 1;
+        }
+        assert(saw_crouch_move && saw_dive_cover);
+        for (int i = 0; i < 10; ++i) mw_game_tick(&g, 0.025f);
+        assert((g.world.flags[oid] & MK_ENT_IN_COVER) != 0u && g.world.anim[oid].crouch_w > 0.70f);
+    }
+
+    /* 3. Enemy vaulting over sandbag triggers player Guard Zone overwatch (cannot vault past ambush!) */
+    {
+        g.world.px[oid] = 15.5f; g.world.py[oid] = 9.5f;
+        g.world.pz[oid] = mk_sample_ground_z(&g.world, 15.5f, 9.5f);
+        g.world.px[kess] = 19.5f; g.world.py[kess] = 9.5f;
+        g.world.pz[kess] = mk_sample_ground_z(&g.world, 19.5f, 9.5f);
+        g.world.cold[oid].ap = 10.0f;
+        g.world.cold[oid].weapon_range = 20.0f;
+        g.world.cold[kess].ap = 10.0f;
+        g.cursor_active = 1;
+        g.cursor_tx = 18; g.cursor_ty = 9;
+        assert(mw_game_activate_ambush(&g));
+        queue_one_enemy_step(&g, kess, 17, 9); /* Vault west across sandbag (18,9) */
+        mw_game_tick(&g, 0.03f);
+        assert(g.combat_move.active && g.combat_move.is_vault_step);
+        for (int i = 0; i < 30 && g.combat_move.active; ++i) mw_game_tick(&g, 0.03f);
+        assert(!(g.unit_stance[oid] & MW_ST_AMBUSH));
+        assert(strstr(g.event_log, "AMBUSH") != NULL);
+    }
+
+    mw_game_destroy(&g);
+}
+
 int main(void) {
     test_world_scale_and_connectivity();
     test_opening_cine_and_close_only_cones();
@@ -1158,6 +1263,7 @@ int main(void) {
     test_v015_directional_cover_and_labels();
     test_v016_guard_zone_rounds();
     test_v017_architectural_cover_styles();
-    printf("ALL MASKWARD v0.17.0 TESTS PASSED (realistic 7.3-head humanoids, purposeful MK_TSTYLE architectural cover, guard zones, directional cover, biomechanical IK, save/load)\n");
+    test_v018_crouch_dive_and_vault();
+    printf("ALL MASKWARD v0.18.0 TESTS PASSED (2-bone arm IK, solid torso joints, deep cover crouch, crouched combat, cover dive & low-cover vault, guard zones, save/load)\n");
     return 0;
 }
