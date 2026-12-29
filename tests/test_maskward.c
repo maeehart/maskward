@@ -1289,6 +1289,46 @@ static void test_v019_calm_poi_head_look(void) {
     mw_game_destroy(&g);
 }
 
+static void test_v020_living_world_behaviors(void) {
+    MwGame g;
+    uint32_t oid, voss, tarek, maren, kess;
+    float exp_voss, exp_pair;
+    assert(mw_game_init(&g, 16.0f / 9.0f, 2020u));
+    mw_game_skip_prelude(&g);
+    mw_game_skip_cine(&g);
+    oid = g.oran_id;
+    voss = g.voss_id;
+    tarek = g.tarek_id;
+    maren = g.maren_id;
+    kess = g.kess_id;
+
+    /* 1. Unrecruited Tarek & Maren face each other in quiet conversation when Oran is far away */
+    mw_game_tick(&g, 0.02f);
+    exp_pair = atan2f(g.world.py[maren] - g.world.py[tarek], g.world.px[maren] - g.world.px[tarek]);
+    assert(fabsf(g.world.anim[tarek].aim_yaw - exp_pair) < 0.05f);
+    assert(g.world.anim[tarek].stance == MK_STANCE_CALM);
+
+    /* 2. Approaching Voss turns Voss's calm gaze toward Oran */
+    g.world.px[oid] = g.world.px[voss] + 2.2f;
+    g.world.py[oid] = g.world.py[voss] + 1.4f;
+    mk_anim_snap_pose(&g.world, oid);
+    mw_game_tick(&g, 0.02f);
+    exp_voss = atan2f(g.world.py[oid] - g.world.py[voss], g.world.px[oid] - g.world.px[voss]);
+    assert(fabsf(g.world.anim[voss].aim_yaw - exp_voss) < 0.05f);
+    assert(g.world.anim[voss].stance == MK_STANCE_CALM);
+
+    /* 3. Rising guard suspicion visually telegraphs by raising rifle into MK_STANCE_AIM */
+    g.world.px[oid] = g.world.px[kess] - 3.0f;
+    g.world.py[oid] = g.world.py[kess];
+    mk_anim_snap_pose(&g.world, oid);
+    g.unit_alert[kess] = 0.35f;
+    mw_game_tick(&g, 0.02f);
+    assert(g.world.anim[kess].stance == MK_STANCE_AIM);
+    assert(g.world.anim[kess].active_clip == MK_ANIM_AIM);
+
+    mw_game_destroy(&g);
+}
+
 int main(void) {
     test_world_scale_and_connectivity();
     test_opening_cine_and_close_only_cones();
@@ -1305,6 +1345,7 @@ int main(void) {
     test_v017_architectural_cover_styles();
     test_v018_crouch_dive_and_vault();
     test_v019_calm_poi_head_look();
-    printf("ALL MASKWARD v0.19.0 TESTS PASSED (arm IK, cover crouch/dive/vault, guard zones, calm position-driven POI head-look, save/load)\n");
+    test_v020_living_world_behaviors();
+    printf("ALL MASKWARD v0.20.0 TESTS PASSED (arm IK, cover crouch/dive/vault, guard zones, calm POI head-look, living NPC/guard/companion behaviors, save/load)\n");
     return 0;
 }

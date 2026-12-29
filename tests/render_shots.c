@@ -118,7 +118,7 @@ int main(int argc, char **argv) {
     snprintf(path, sizeof(path), "%s/v06_foundry.ppm", out_dir);
     snap_zone(&g, ren, ov, W, H, "foundry", path, 15.5f, 41.0f, 15.5f, 41.0f, 0.72f, -0.95f, 24.0f);
     snprintf(path, sizeof(path), "%s/v06_market.ppm", out_dir);
-    snap_zone(&g, ren, ov, W, H, "market",  path, 41.5f, 14.0f, 41.5f, 14.0f, 0.0f, -1.20f, 24.0f);
+    snap_zone(&g, ren, ov, W, H, "market",  path, 38.5f, 11.5f, 41.5f, 14.0f, 0.0f, -1.20f, 24.0f);
     snprintf(path, sizeof(path), "%s/v06_vault.ppm", out_dir);
     snap_zone(&g, ren, ov, W, H, "vault",   path, 48.0f, 43.0f, 48.0f, 43.0f, 0.0f, -1.05f, 24.0f);
     snprintf(path, sizeof(path), "%s/v06_yards.ppm", out_dir);

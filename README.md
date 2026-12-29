@@ -2,9 +2,18 @@
 
 **A branching-narrative tactical escape game** built in freestanding C99 on top of [`monokernel-iso`](https://github.com/maeehart/monokernel-iso) (included as the `engine/` git submodule).
 
-*Current milestone: **v0.19.0 — Calm POI Head-Look, Detailed Humanoids & Measured CPU/GPU Optimization***
+*Current milestone: **v0.20.0 — Lifelike Behavior, Organic Motion, Crevice AO, Contact Shadows & Non-MDI Rig Fix***
 
 > **Original IP notice:** *Maskward* is a completely original sci-fi setting, cast, and script. It explores the broad genre question of whether humanity should yield self-rule to benevolent superintelligent AIs — with zero borrowed characters, factions, locations, terminology, or text.
+
+## v0.20.0 — Lifelike Character Behavior & Visual Grounding (Mali-G57 MC2 · 2388×1080)
+
+![v0.20 live Cistern on Moto G Power](docs/phone_v020_cistern.png)
+
+- **Critical non-MDI rig fix (`monokernel-iso 20e4a6d`):** Fixed missing `baseInstance` offset on vertex attribute 8 (`aInstAnim2`) in `bind_inst_attribs_at()`. On non-MDI GPUs including Moto G Power (Mali-G57 MC2) and software GLES, every non-first mesh bucket (`Enemy`, `Civilian`, `Medic`, `Trader`) previously read instance 0's twist/clip/stride packet; all characters now animate with their own exact biomechanical pose.
+- **Organic micro-motion & visual grounding:** Preserved per-actor `seed` across `mk_anim_state_snap()` so squads no longer breathe in lockstep; added slow ~12 s contrapposto weight shifts, saccadic look-and-hold idle glances, asymmetric breathing, live cover-crouch peering, relaxed asymmetric unarmed arm hang, natural foot toe-out, damped head/torso follow (`smooth_aim_yaw`), vestibular head stabilization, centripetal turn-in banking, double-support stop settling, per-vertex crevice AO (`aJoint.z`), material-aware skin/cloth/armor/weapon VS shading with fixed true-emissive gating, and soft FoW-aware analytical ground contact shadows.
+- **Living world behaviors:** Neutral NPCs (Tomas, Voss, Pip, Nila) notice and track Oran on approach while unrecruited Tarek & Maren face each other in quiet conversation; dormant guards use smooth look-pause-look plateau watch sweeps instead of continuous sine oscillation and visibly raise rifles into `MK_STANCE_AIM` as suspicion rises; Oran glances toward spotting guards and nearby NPCs in peripheral view; recruited companions follow in a staggered natural flank formation with damped turns and watch corridors when halted.
+- **Verified on-device & automated:** Installed `versionCode 22` / `versionName 0.20.0` on Moto G Power (`ZL83284JKJ`), APK SHA-256 `649ff3abedf02fc6970560c73342ff3badd479233a109372c82324f27b74b855` (`libmaskward.so` `2a6759420600ea28de9fe37f3993c8084a797d4673562d6094a2e0d8a4e6e8e1`). Runtime logged `Initialized v0.20.0: ARM / Mali-G57 MC2 | map=84x56 | ready=1` with live visual verification. Strict C99 tests (including `test_v020_living_world_behaviors()`), ASan/UBSan, and all six biome renders pass with `err=0x0`.
 
 ## v0.19.0 — Calm Exploration & Verified Performance (Mali-G57 MC2 · 119 fps in Cell 1)
 

@@ -393,33 +393,138 @@ static void step_world(MwGame *g, float dt) {
                 mk_anim_set_stance(w, i, MK_STANCE_CALM);
             }
         } else {
+            uint16_t mid = w->mesh_id[i];
+            int is_guard_npc = (tm == MK_TEAM_ENEMY || (tm == MK_TEAM_NEUTRAL && mid == MK_MESH_ENEMY));
             if (fl & (MK_ENT_IN_COVER | MK_ENT_FULL_COVER)) {
                 w->flags[i] = (uint8_t)(fl & ~(MK_ENT_IN_COVER | MK_ENT_FULL_COVER));
             }
-            mk_anim_set_stance(w, i, (tm == MK_TEAM_ENEMY) ? MK_STANCE_COMBAT : MK_STANCE_CALM);
-            if (i == g->oran_id && g->phase == MW_PHASE_EXPLORE &&
-                g->nearest_interact >= 0 && (uint32_t)g->nearest_interact < g->interact_count) {
-                const MwInteract *it = &g->interacts[g->nearest_interact];
-                float dx = it->wx - w->px[i], dy = it->wy - w->py[i];
-                float d2 = dx * dx + dy * dy;
-                if (d2 > 0.16f && d2 < 14.44f) {
-                    float poi_ang = atan2f(dy, dx);
-                    /* Exploration is position-driven; world velocity can remain zero.
-                     * Use measured displacement from the shared animation controller. */
+            if (is_guard_npc) {
+                /* Guards hold relaxed patrol carry until suspicion rises, then visibly raise weapon to AIM! */
+                if (g->unit_alert[i] > 0.08f && g->oran_id != UINT32_MAX) {
+                    float gx = w->px[g->oran_id] - w->px[i];
+                    float gy = w->py[g->oran_id] - w->py[i];
+                    mk_anim_set_stance(w, i, MK_STANCE_AIM);
+                    if (gx * gx + gy * gy > 0.04f) mk_anim_set_aim(w, i, atan2f(gy, gx));
+                } else {
+                    mk_anim_set_stance(w, i, (tm == MK_TEAM_ENEMY) ? MK_STANCE_COMBAT : MK_STANCE_CALM);
+                    mk_anim_set_aim(w, i, w->yaw[i]);
+                }
+            } else {
+                mk_anim_set_stance(w, i, MK_STANCE_CALM);
+            }
+
+            if (g->phase == MW_PHASE_EXPLORE && g->oran_id != UINT32_MAX &&
+                (w->flags[g->oran_id] & MK_ENT_ALIVE)) {
+                float ox = w->px[g->oran_id], oy = w->py[g->oran_id];
+                if (i == g->oran_id) {
+                    int looked = 0;
                     float moving = (w->anim && w->anim[i].initialized >= 2u)
                         ? (w->anim[i].move_speed > 0.16f)
                         : (w->vx[i] * w->vx[i] + w->vy[i] * w->vy[i] > 0.04f);
-                    if (!moving) {
-                        /* Standing near POI: calm head-look (no gun aiming!) */
-                        mk_anim_set_aim(w, i, poi_ang);
-                    } else {
-                        /* Strolling past POI: glance toward it only if ahead/beside (+/-110 deg) */
-                        float diff = poi_ang - w->yaw[i];
-                        while (diff >  3.14159265f) diff -= 6.28318530f;
-                        while (diff < -3.14159265f) diff += 6.28318530f;
-                        if (fabsf(diff) < 1.92f) {
-                            mk_anim_set_aim(w, i, poi_ang);
+
+                    /* 1. Instinctive tense glance toward any guard actively spotting Oran */
+                    if (g->alert_active > 0.12f) {
+                        uint32_t spot = UINT32_MAX;
+                        float best_al = 0.08f;
+                        for (uint32_t k = 0u; k < w->entity_count && k < MW_MAX_ENTITIES; ++k) {
+                            if (g->unit_alert[k] > best_al) { best_al = g->unit_alert[k]; spot = k; }
                         }
+                        if (spot != UINT32_MAX) {
+                            float dx = w->px[spot] - ox, dy = w->py[spot] - oy;
+                            if (dx * dx + dy * dy > 0.04f) {
+                                mk_anim_set_aim(w, i, atan2f(dy, dx));
+                                if (mid == MK_MESH_RANGER && !moving) mk_anim_set_stance(w, i, MK_STANCE_COMBAT);
+                                looked = 1;
+                            }
+                        }
+                    }
+                    /* 2. Calm head-look toward nearest interactive POI (no gun aiming!) */
+                    if (!looked && g->nearest_interact >= 0 && (uint32_t)g->nearest_interact < g->interact_count) {
+                        const MwInteract *it = &g->interacts[g->nearest_interact];
+                        float dx = it->wx - ox, dy = it->wy - oy;
+                        float d2 = dx * dx + dy * dy;
+                        if (d2 > 0.16f && d2 < 14.44f) {
+                            float poi_ang = atan2f(dy, dx);
+                            if (!moving) {
+                                mk_anim_set_aim(w, i, poi_ang);
+                                looked = 1;
+                            } else {
+                                float diff = wrap_angle_f(poi_ang - w->yaw[i]);
+                                if (fabsf(diff) < 1.92f) {
+                                    mk_anim_set_aim(w, i, poi_ang);
+                                    looked = 1;
+                                }
+                            }
+                        }
+                    }
+                    /* 3. Acknowledge nearby visible NPCs when strolling or standing nearby */
+                    if (!looked) {
+                        float best_d2 = 30.25f; /* 5.5 tiles */
+                        float best_ang = w->yaw[i];
+                        int found_npc = 0;
+                        for (uint32_t k = 0u; k < w->entity_count; ++k) {
+                            float dx, dy, d2, ang;
+                            if (k == i || (w->flags[k] & (MK_ENT_ACTIVE | MK_ENT_ALIVE)) != (MK_ENT_ACTIVE | MK_ENT_ALIVE)) continue;
+                            if (w->team[k] != MK_TEAM_NEUTRAL) continue;
+                            dx = w->px[k] - ox; dy = w->py[k] - oy;
+                            d2 = dx * dx + dy * dy;
+                            if (d2 < 0.25f || d2 >= best_d2) continue;
+                            ang = atan2f(dy, dx);
+                            if (d2 >= 6.25f && fabsf(wrap_angle_f(ang - w->yaw[i])) >= (moving ? 1.65f : 0.85f)) continue;
+                            if (!mk_has_los_3d(w, ox, oy, w->pz[i] + 1.4f, w->px[k], w->py[k], w->pz[k] + 1.4f)) continue;
+                            best_d2 = d2;
+                            best_ang = ang;
+                            found_npc = 1;
+                        }
+                        if (found_npc) mk_anim_set_aim(w, i, best_ang);
+                    }
+                } else if (tm == MK_TEAM_SQUAD) {
+                    /* Recruited companions watch nearby guards or glance naturally toward Oran when halted */
+                    float spd = (w->anim && w->anim[i].initialized >= 2u) ? w->anim[i].move_speed : 0.0f;
+                    if (spd < 0.20f) {
+                        float best_d2 = 100.0f;
+                        float watch_ang = w->yaw[i];
+                        int found_g = 0;
+                        for (uint32_t k = 0u; k < w->entity_count; ++k) {
+                            float dx, dy, d2;
+                            if ((w->flags[k] & (MK_ENT_ACTIVE | MK_ENT_ALIVE)) != (MK_ENT_ACTIVE | MK_ENT_ALIVE)) continue;
+                            if (w->mesh_id[k] != MK_MESH_ENEMY) continue;
+                            dx = w->px[k] - w->px[i]; dy = w->py[k] - w->py[i];
+                            d2 = dx * dx + dy * dy;
+                            if (d2 < best_d2 && mk_has_los_3d(w, w->px[i], w->py[i], w->pz[i] + 1.4f,
+                                                              w->px[k], w->py[k], w->pz[k] + 1.4f)) {
+                                best_d2 = d2;
+                                watch_ang = atan2f(dy, dx);
+                                found_g = 1;
+                            }
+                        }
+                        if (found_g) {
+                            mk_anim_set_aim(w, i, watch_ang);
+                        } else {
+                            float dx = ox - w->px[i], dy = oy - w->py[i];
+                            if (dx * dx + dy * dy > 0.36f) mk_anim_set_aim(w, i, atan2f(dy, dx));
+                        }
+                    }
+                } else if (!is_guard_npc && tm == MK_TEAM_NEUTRAL) {
+                    /* Living neutral NPCs: notice and track Oran on approach; converse with partners when idle */
+                    float dx = ox - w->px[i], dy = oy - w->py[i];
+                    float d2 = dx * dx + dy * dy;
+                    if (d2 > 0.16f && d2 < 31.36f &&
+                        (d2 < 6.25f || mk_has_los_3d(w, w->px[i], w->py[i], w->pz[i] + 1.4f,
+                                                     ox, oy, w->pz[g->oran_id] + 1.4f))) {
+                        mk_anim_set_aim(w, i, atan2f(dy, dx));
+                    } else if ((i == g->tarek_id || i == g->maren_id) &&
+                               g->tarek_id != UINT32_MAX && g->maren_id != UINT32_MAX &&
+                               w->team[g->tarek_id] == MK_TEAM_NEUTRAL && w->team[g->maren_id] == MK_TEAM_NEUTRAL) {
+                        /* Unrecruited Tarek & Maren face each other in quiet camp conversation */
+                        uint32_t partner = (i == g->tarek_id) ? g->maren_id : g->tarek_id;
+                        float pdx = w->px[partner] - w->px[i], pdy = w->py[partner] - w->py[i];
+                        if (pdx * pdx + pdy * pdy > 0.04f) {
+                            mk_anim_set_aim(w, i, atan2f(pdy, pdx));
+                        }
+                    } else if (i == g->cellmate_id) {
+                        /* Tomas watches out through Cell 2 bars toward the hall */
+                        mk_anim_set_aim(w, i, 0.15f);
                     }
                 }
             }
@@ -2163,26 +2268,38 @@ static void update_explore(MwGame *g, float dt) {
         set_log(g, "Tomas calls through the bars of Cell 2. Press [A] to talk.");
     }
 
-    /* Smoothly trail ONLY recruited squad allies behind Oran */
+    /* Smoothly trail ONLY recruited squad allies in a loose natural flank formation behind Oran */
     {
         uint32_t allies[3] = { g->tarek_id, g->maren_id, g->nila_id };
         uint32_t offsets[3] = { 2u, 4u, 6u };
+        const float lat_off[3] = { -0.72f, 0.72f, 0.0f };
+        float oyaw = w->yaw[oid];
+        float perp_x = -sinf(oyaw), perp_y = cosf(oyaw);
         for (int a = 0; a < 3; ++a) {
             uint32_t id = allies[a];
+            uint32_t ci;
+            float gx, gy, tx, ty, dx, dy, d;
             if (id == UINT32_MAX || !(w->flags[id] & MK_ENT_ALIVE) || w->team[id] != MK_TEAM_SQUAD) continue;
-            uint32_t ci = (g->crumb_head + 16u - offsets[a]) & 15u;
-            float gx = g->crumb_x[ci], gy = g->crumb_y[ci];
-            float dx = gx - w->px[id], dy = gy - w->py[id];
-            float d = sqrtf(dx * dx + dy * dy);
-            if (d > 0.35f) {
+            ci = (g->crumb_head + 16u - offsets[a]) & 15u;
+            gx = g->crumb_x[ci];
+            gy = g->crumb_y[ci];
+            tx = gx + perp_x * lat_off[a];
+            ty = gy + perp_y * lat_off[a];
+            if (circle_walkable(w, tx, ty, 0.28f)) { gx = tx; gy = ty; }
+            dx = gx - w->px[id]; dy = gy - w->py[id];
+            d = sqrtf(dx * dx + dy * dy);
+            if (d > 0.38f) {
                 float step = (d > 3.5f ? 6.5f : 5.1f) * dt;
+                float ux, uy, tyaw, dyaw;
                 if (step > d) step = d;
-                float ux = w->px[id] + (dx / d) * step;
-                float uy = w->py[id] + (dy / d) * step;
+                ux = w->px[id] + (dx / d) * step;
+                uy = w->py[id] + (dy / d) * step;
                 if (circle_walkable(w, ux, w->py[id], 0.25f)) w->px[id] = ux;
                 if (circle_walkable(w, w->px[id], uy, 0.25f)) w->py[id] = uy;
                 w->pz[id] = mk_sample_ground_z(w, w->px[id], w->py[id]);
-                w->yaw[id] = atan2f(dy, dx);
+                tyaw = atan2f(dy, dx);
+                dyaw = wrap_angle_f(tyaw - w->yaw[id]);
+                w->yaw[id] = wrap_angle_f(w->yaw[id] + dyaw * clampf(dt * 10.0f, 0.0f, 1.0f));
             }
         }
     }
@@ -2204,7 +2321,7 @@ static void update_explore(MwGame *g, float dt) {
 
     if (g->bark_cooldown > 0.0f) g->bark_cooldown = fmaxf(0.0f, g->bark_cooldown - dt);
 
-    /* Patrol idle watch-sweep on nearby dormant guards + live LoS cone check */
+    /* Patrol idle look-pause-look watch sweep on nearby dormant guards + live LoS cone check */
     uint32_t spotter_uid = UINT32_MAX;
     int spotted_inter = -1;
     int spotted_is_scene = 0;
@@ -2215,8 +2332,13 @@ static void update_explore(MwGame *g, float dt) {
             continue;
         }
         if (g->unit_alert[i] < 0.02f) {
-            g->world.yaw[i] = wrap_angle_f(g->unit_base_yaw[i] +
-                                           sinf(g->sim_time * 0.95f + (float)i * 1.3f) * 0.28f);
+            /* Natural watch-and-pause plateau sweep (dwell ~2.5s per sector instead of continuous oscillation) */
+            float raw = sinf(g->sim_time * 0.48f + (float)i * 1.73f) * 2.15f;
+            float u = clampf(raw, -1.0f, 1.0f);
+            float hold = u * (1.5f - 0.5f * u * u);
+            float tyaw = wrap_angle_f(g->unit_base_yaw[i] + hold * 0.28f);
+            float dyaw = wrap_angle_f(tyaw - g->world.yaw[i]);
+            g->world.yaw[i] = wrap_angle_f(g->world.yaw[i] + dyaw * clampf(dt * 4.5f, 0.0f, 1.0f));
         } else {
             float tyaw = atan2f(oy - g->world.py[i], ox - g->world.px[i]);
             float dyaw = wrap_angle_f(tyaw - g->world.yaw[i]);
