@@ -74,7 +74,7 @@ JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeInit(JNIEnv *en
     g_last_ms = now_ms();
     g_fps_acc = 0.0;
     g_fps_n = 0;
-    LOGI("Initialized v0.20.0: %s | map=%ux%u | ready=%d", g_caps.renderer_str, MW_MAP_W, MW_MAP_H, g_game_ready);
+    LOGI("Initialized v0.21.0: %s | map=%ux%u | ready=%d", g_caps.renderer_str, MW_MAP_W, MW_MAP_H, g_game_ready);
 }
 
 JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeResize(JNIEnv *env, jclass cls, jint w, jint h) {
@@ -446,6 +446,21 @@ JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativePadNextEnemy(JN
     if (g_game_ready) mw_game_cursor_next_enemy(&g_game);
 }
 
+JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativePadPrevEnemy(JNIEnv *env, jclass cls) {
+    (void)env; (void)cls;
+    if (g_game_ready) mw_game_cursor_prev_enemy(&g_game);
+}
+
+JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeCycleSquad(JNIEnv *env, jclass cls) {
+    (void)env; (void)cls;
+    if (g_game_ready) (void)mw_game_cycle_squad_unit(&g_game);
+}
+
+JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeActivateSpecial(JNIEnv *env, jclass cls) {
+    (void)env; (void)cls;
+    if (g_game_ready) (void)mw_game_activate_special(&g_game);
+}
+
 JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeChoose(JNIEnv *env, jclass cls, jint idx) {
     (void)env; (void)cls;
     if (g_game_ready) (void)mw_game_choose_dialogue(&g_game, (uint32_t)idx);
@@ -559,6 +574,12 @@ JNIEXPORT jint JNICALL Java_dev_maskward_game_MainActivity_nativeGetCombatState(
         int nila_alive  = (g_game.nila_id  != UINT32_MAX &&
                            g_game.world.team[g_game.nila_id] == MK_TEAM_SQUAD &&
                            (g_game.world.flags[g_game.nila_id]  & MK_ENT_ALIVE)) ? 1 : 0;
+        int sq_alive = 0, en_alive = 0;
+        for (uint32_t i = 0u; i < g_game.world.entity_count; ++i) {
+            if (!(g_game.world.flags[i] & MK_ENT_ALIVE)) continue;
+            if (g_game.world.team[i] == MK_TEAM_SQUAD) sq_alive++;
+            else if (g_game.world.team[i] == MK_TEAM_ENEMY) en_alive++;
+        }
         st |= ((int)g_game.atk_mode & 3);
         if (mw_game_is_animating(&g_game)) st |= (1 << 2);
         if (act != UINT32_MAX && g_game.world.team[act] == MK_TEAM_SQUAD && ap >= MW_AMBUSH_AP_COST) st |= (1 << 3);
@@ -573,6 +594,8 @@ JNIEXPORT jint JNICALL Java_dev_maskward_game_MainActivity_nativeGetCombatState(
         if (g_save_path[0] != '\0' && mw_game_has_save_file(g_save_path)) st |= (1 << 15);
         if (nila_alive) st |= (1 << 16);
         if (nila_alive && ap >= MW_EMP_AP_COST) st |= (1 << 17);
+        if (sq_alive > 1) st |= (1 << 18);
+        if (en_alive > 0) st |= (1 << 19);
     }
     return (jint)st;
 }

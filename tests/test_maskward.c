@@ -1329,6 +1329,98 @@ static void test_v020_living_world_behaviors(void) {
     mw_game_destroy(&g);
 }
 
+static void test_v021_ui_controls_and_stairs(void) {
+    MwGame g;
+    uint32_t oid, e1, e2;
+    int32_t t1x, t1y, t2x, t2y;
+    assert(mw_game_init(&g, 16.0f / 9.0f, 2121u));
+    /* 1. Controls/field guide is strictly hidden by default and toggles on demand */
+    assert(g.show_help == 0);
+    skip_to_explore(&g);
+    assert(g.show_help == 0);
+    mw_game_toggle_help(&g);
+    assert(g.show_help == 1);
+    mw_game_cursor_cancel(&g);
+    assert(g.show_help == 0);
+
+    /* 2. Continuous stair ground height & stair-climbing animation packing on Foundry stairs */
+    oid = g.oran_id;
+    assert(mk_is_stair_edge(&g.world, 15, 33, 15, 32));
+    assert(!mk_is_stair_edge(&g.world, 15, 32, 15, 33));
+    {
+        float z_lo = mk_sample_ground_z(&g.world, 15.5f, 32.5f);
+        float z_mid = mk_sample_ground_z(&g.world, 15.5f, 32.92f);
+        float z_hi = mk_sample_ground_z(&g.world, 15.5f, 33.5f);
+        assert(fabsf(z_lo - 0.36f) < 0.01f);
+        assert(z_mid > 0.38f && z_mid < 0.70f);
+        assert(fabsf(z_hi - 0.72f) < 0.01f);
+    }
+    g.world.px[oid] = 15.5f; g.world.py[oid] = 32.55f;
+    g.world.pz[oid] = mk_sample_ground_z(&g.world, 15.5f, 32.55f);
+    mk_anim_snap_pose(&g.world, oid);
+    {
+        int saw_climb = 0;
+        for (int i = 0; i < 18; ++i) {
+            g.world.py[oid] += 0.045f;
+            g.world.pz[oid] = mk_sample_ground_z(&g.world, g.world.px[oid], g.world.py[oid]);
+            g.world.yaw[oid] = MK_PI_F * 0.5f;
+            mw_game_tick(&g, 0.025f);
+            if (((g.world.anim[oid].packed_h >> 14) & 3u) == 3u && g.world.anim[oid].climb_slope > 0.18f) {
+                saw_climb = 1;
+            }
+        }
+        assert(saw_climb);
+    }
+
+    /* 3. Promote Maren into squad, enter Cistern combat & verify LB/RB target cycling + live shot-mode preview */
+    g.world.team[g.maren_id] = MK_TEAM_SQUAD;
+    g.world.flags[g.maren_id] |= (MK_ENT_ALIVE | MK_ENT_ACTIVE);
+    g.world.px[oid] = 15.8f; g.world.py[oid] = 10.5f;
+    g.world.pz[oid] = mk_sample_ground_z(&g.world, 15.8f, 10.5f);
+    for (int i = 0; i < 25 && g.phase == MW_PHASE_EXPLORE; ++i) mw_game_tick(&g, 0.04f);
+    if (g.phase == MW_PHASE_CINE) mw_game_skip_cine(&g);
+    assert(g.phase == MW_PHASE_STORY);
+    assert(mw_game_advance_story(&g));
+    assert(mw_game_choose_dialogue(&g, 1));
+    assert(mw_game_advance_story(&g));
+    assert(g.phase == MW_PHASE_COMBAT && g.show_help == 0);
+
+    mw_game_cursor_next_enemy(&g);
+    assert(g.cursor_active == 1 && strstr(g.event_log, "TGT 1/") != NULL);
+    t1x = g.cursor_tx; t1y = g.cursor_ty;
+    mw_game_cursor_next_enemy(&g);
+    assert(strstr(g.event_log, "TGT 2/") != NULL);
+    t2x = g.cursor_tx; t2y = g.cursor_ty;
+    assert(t2x != t1x || t2y != t1y);
+    /* Prev enemy cycles cleanly back to target #1 */
+    mw_game_cursor_prev_enemy(&g);
+    assert(g.cursor_tx == t1x && g.cursor_ty == t1y && strstr(g.event_log, "TGT 1/") != NULL);
+
+    /* Changing attack mode immediately refreshes target preview log */
+    mw_game_set_attack_mode(&g, MW_ATK_AIMED);
+    assert(strstr(g.event_log, "AIMED") != NULL);
+
+    /* 4. Signature skill (L3) & R3 squad cycling */
+    e1 = mk_tactical_active_unit(&g.world);
+    assert(e1 == oid || e1 == g.maren_id);
+    if (e1 != oid) {
+        assert(mw_game_cycle_squad_unit(&g));
+        e1 = mk_tactical_active_unit(&g.world);
+    }
+    assert(e1 == oid);
+    g.world.cold[oid].ap = 10.0f;
+    assert(mw_game_activate_special(&g));
+    assert(g.disguised_turns > 0u);
+
+    assert(mw_game_cycle_squad_unit(&g));
+    e2 = mk_tactical_active_unit(&g.world);
+    assert(e2 == g.maren_id && e2 != e1);
+    assert(mw_game_cycle_squad_unit(&g));
+    assert(mk_tactical_active_unit(&g.world) == oid);
+
+    mw_game_destroy(&g);
+}
+
 int main(void) {
     test_world_scale_and_connectivity();
     test_opening_cine_and_close_only_cones();
@@ -1346,6 +1438,7 @@ int main(void) {
     test_v018_crouch_dive_and_vault();
     test_v019_calm_poi_head_look();
     test_v020_living_world_behaviors();
-    printf("ALL MASKWARD v0.20.0 TESTS PASSED (arm IK, cover crouch/dive/vault, guard zones, calm POI head-look, living NPC/guard/companion behaviors, save/load)\n");
+    test_v021_ui_controls_and_stairs();
+    printf("ALL MASKWARD v0.21.0 TESTS PASSED (upright run/walk swing, 3D stairs, on-demand guide, LB/RB target cycle, squad cycle, signature skill)\n");
     return 0;
 }

@@ -126,6 +126,64 @@ int main(int argc, char **argv) {
     snprintf(path, sizeof(path), "%s/v06_skydock.ppm", out_dir);
     snap_zone(&g, ren, ov, W, H, "skydock", path, 73.0f, 43.0f, 73.0f, 43.0f, 0.36f, -1.05f, 24.0f);
 
+    /* Close-up 1: Oran actively climbing Foundry 3D stairs (mid-stride!) */
+    g.world.px[g.oran_id] = 15.5f; g.world.py[g.oran_id] = 32.35f;
+    g.world.pz[g.oran_id] = mk_sample_ground_z(&g.world, 15.5f, 32.35f);
+    mk_anim_snap_pose(&g.world, g.oran_id);
+    for (int i = 0; i < 14; ++i) {
+        g.world.py[g.oran_id] += 0.045f;
+        g.world.pz[g.oran_id] = mk_sample_ground_z(&g.world, g.world.px[g.oran_id], g.world.py[g.oran_id]);
+        g.world.yaw[g.oran_id] = 1.5708f;
+        mw_game_tick(&g, 0.025f);
+    }
+    snprintf(path, sizeof(path), "%s/v06_stairs_climb.ppm", out_dir);
+    {
+        MK_RenderStats rs;
+        uint32_t ov_n;
+        g.world.cam.target[0] = 15.5f; g.world.cam.target[1] = 33.0f; g.world.cam.target[2] = 0.72f;
+        g.world.cam.yaw = -0.62f; g.world.cam.pitch = 0.56f; g.world.cam.distance = 10.5f;
+        g.follow_cam_dirty = 0;
+        mk_cam_update(&g.world.cam);
+        ov_n = mw_game_build_overlay(&g, ov, 256u);
+        mk_renderer_set_overlay(ren, ov, ov_n);
+        mk_renderer_render(ren, &g.world, W, H, &rs);
+        glFinish();
+        save_ppm(path, W, H);
+        printf("SHOT %-8s | draws=%u tris=%u err=0x%x (act=%u slope=%.2f)\n",
+               "stairs", rs.draw_calls, rs.terrain_tris, glGetError(),
+               (g.world.anim[g.oran_id].packed_h >> 14) & 3u, g.world.anim[g.oran_id].climb_slope);
+    }
+
+    /* Close-up 2: Oran mid-run across Market plaza (upright stride + arm swing check!) */
+    g.world.px[g.oran_id] = 33.2f; g.world.py[g.oran_id] = 12.5f;
+    g.world.pz[g.oran_id] = mk_sample_ground_z(&g.world, 33.2f, 12.5f);
+    mk_anim_snap_pose(&g.world, g.oran_id);
+    for (int i = 0; i < 16; ++i) {
+        g.world.px[g.oran_id] += 0.088f;
+        g.world.pz[g.oran_id] = mk_sample_ground_z(&g.world, g.world.px[g.oran_id], g.world.py[g.oran_id]);
+        g.world.yaw[g.oran_id] = 0.0f;
+        mw_game_tick(&g, 0.025f);
+    }
+    snprintf(path, sizeof(path), "%s/v06_run_closeup.ppm", out_dir);
+    {
+        MK_RenderStats rs;
+        uint32_t ov_n;
+        g.world.cam.target[0] = g.world.px[g.oran_id];
+        g.world.cam.target[1] = g.world.py[g.oran_id];
+        g.world.cam.target[2] = 0.85f;
+        g.world.cam.yaw = -1.35f; g.world.cam.pitch = 0.48f; g.world.cam.distance = 9.5f;
+        g.follow_cam_dirty = 0;
+        mk_cam_update(&g.world.cam);
+        ov_n = mw_game_build_overlay(&g, ov, 256u);
+        mk_renderer_set_overlay(ren, ov, ov_n);
+        mk_renderer_render(ren, &g.world, W, H, &rs);
+        glFinish();
+        save_ppm(path, W, H);
+        printf("SHOT %-8s | draws=%u tris=%u err=0x%x (spd=%.2f clip=%u)\n",
+               "run", rs.draw_calls, rs.terrain_tris, glGetError(),
+               g.world.anim[g.oran_id].move_speed, g.world.anim[g.oran_id].active_clip);
+    }
+
     mk_renderer_destroy(ren);
     mw_game_destroy(&g);
     if (use_fbo) { glDeleteRenderbuffers(1, &col); glDeleteRenderbuffers(1, &dep); glDeleteFramebuffers(1, &fbo); }

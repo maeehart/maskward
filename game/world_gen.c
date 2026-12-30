@@ -76,30 +76,36 @@ static void carve_door(MK_World *w, uint32_t *tc, MwWorldData *wd,
 }
 
 static uint32_t water_col_for_tide(uint32_t tide) {
-    if (tide >= 2u) return MW_RGBA(66, 174, 206);
-    if (tide == 1u) return MW_RGBA(44, 134, 168);
-    return MW_RGBA(26, 86, 112);
+    if (tide >= 2u) return MW_RGBA(76, 194, 224);
+    if (tide == 1u) return MW_RGBA(52, 152, 188);
+    return MW_RGBA(32, 106, 138);
 }
 
 static void build_zone_cistern(MK_World *w, uint32_t *tc, MwWorldData *wd, uint32_t tide) {
-    const uint32_t floor_dry    = MW_RGBA(126, 120, 108);
-    const uint32_t floor_cell   = MW_RGBA(94, 92, 92);
-    const uint32_t floor_breach = MW_RGBA(112, 96, 94);
-    const uint32_t wall_stone   = MW_RGBA(82, 86, 94);
-    const uint32_t wall_north   = MW_RGBA(102, 72, 74);
-    const uint32_t col_pillar   = MW_RGBA_ST(86, 90, 98, MK_TSTYLE_PILLAR);
-    const uint32_t col_bars     = MW_RGBA_ST(70, 78, 92, MK_TSTYLE_BARS);
-    const uint32_t col_bunk     = MW_RGBA_ST(108, 114, 126, MK_TSTYLE_BUNK);
-    const uint32_t col_drain    = MW_RGBA_ST(114, 106, 96, MK_TSTYLE_DRAIN_STASH);
-    const uint32_t col_pump     = MW_RGBA_ST(74, 118, 144, MK_TSTYLE_PUMP);
-    const uint32_t col_sandbag  = MW_RGBA_ST(142, 124, 94, MK_TSTYLE_SANDBAG_WALL);
-    const uint32_t col_pallet   = MW_RGBA_ST(146, 108, 66, MK_TSTYLE_PALLET);
-    const uint32_t col_console  = MW_RGBA_ST(78, 146, 186, MK_TSTYLE_CONSOLE);
-    const uint32_t col_med      = MW_RGBA_ST(72, 178, 110, MK_TSTYLE_MEDCHEST);
+    const uint32_t floor_dry    = MW_RGBA(136, 128, 114);
+    const uint32_t floor_trim   = MW_RGBA(156, 134, 98);
+    const uint32_t floor_cell   = MW_RGBA(88, 96, 108);
+    const uint32_t floor_breach = MW_RGBA(126, 94, 86);
+    const uint32_t wall_stone   = MW_RGBA(82, 92, 104);
+    const uint32_t wall_north   = MW_RGBA(116, 72, 68);
+    const uint32_t col_pillar   = MW_RGBA_ST(92, 98, 108, MK_TSTYLE_PILLAR);
+    const uint32_t col_bars     = MW_RGBA_ST(74, 84, 100, MK_TSTYLE_BARS);
+    const uint32_t col_bunk     = MW_RGBA_ST(114, 120, 132, MK_TSTYLE_BUNK);
+    const uint32_t col_drain    = MW_RGBA_ST(124, 112, 98, MK_TSTYLE_DRAIN_STASH);
+    const uint32_t col_pump     = MW_RGBA_ST(72, 132, 162, MK_TSTYLE_PUMP);
+    const uint32_t col_sandbag  = MW_RGBA_ST(154, 132, 96, MK_TSTYLE_SANDBAG_WALL);
+    const uint32_t col_pallet   = MW_RGBA_ST(162, 114, 66, MK_TSTYLE_PALLET);
+    const uint32_t col_console  = MW_RGBA_ST(78, 158, 204, MK_TSTYLE_CONSOLE);
+    const uint32_t col_med      = MW_RGBA_ST(72, 192, 118, MK_TSTYLE_MEDCHEST);
     const uint32_t wcol = water_col_for_tide(tide);
 
     fill_rect(w, tc, wd, 1, 1, 24, 27, MK_TILE_WALKABLE, 0.0f, floor_dry, MW_ZONE_CISTERN);
     wall_border(w, tc, wd, 0, 0, 25, 28, wall_stone, MW_ZONE_CISTERN);
+
+    /* Weathered sandstone basin curb ring & central service walkway */
+    fill_rect(w, tc, wd, 8, 4, 17, 14, MK_TILE_WALKABLE, 0.0f, floor_trim, MW_ZONE_CISTERN);
+    fill_rect(w, tc, wd, 11, 15, 14, 20, MK_TILE_WALKABLE, 0.0f, floor_trim, MW_ZONE_CISTERN);
+    fill_rect(w, tc, wd, 18, 13, 24, 16, MK_TILE_WALKABLE, 0.0f, floor_trim, MW_ZONE_CISTERN);
 
     /* West holding cells (Oran in Cell 1, Tomas in Cell 2 — both locked behind iron bars!) */
     fill_rect(w, tc, wd, 1, 1, 6, 12, MK_TILE_WALKABLE, 0.0f, floor_cell, MW_ZONE_CISTERN);
@@ -158,33 +164,40 @@ static void build_zone_cistern(MK_World *w, uint32_t *tc, MwWorldData *wd, uint3
 }
 
 static void build_zone_foundry(MK_World *w, uint32_t *tc, MwWorldData *wd) {
-    const uint32_t floor_iron  = MW_RGBA(94, 72, 62);
-    const uint32_t floor_cat   = MW_RGBA(118, 92, 76);
-    const uint32_t wall_rust   = MW_RGBA(88, 52, 46);
-    const uint32_t slag_glow   = MW_RGBA(182, 74, 34);
-    const uint32_t col_pillar  = MW_RGBA_ST(92, 58, 50, MK_TSTYLE_PILLAR);
-    const uint32_t col_mach    = MW_RGBA_ST(126, 82, 52, MK_TSTYLE_FORGE_MACH);
-    const uint32_t col_pump    = MW_RGBA_ST(96, 84, 76, MK_TSTYLE_PUMP);
-    const uint32_t col_valve   = MW_RGBA_ST(198, 116, 56, MK_TSTYLE_STEAM_VALVE);
-    const uint32_t col_salvage = MW_RGBA_ST(206, 166, 62, MK_TSTYLE_SALVAGE);
-    const uint32_t col_console = MW_RGBA_ST(78, 146, 186, MK_TSTYLE_CONSOLE);
-    const uint32_t col_bars    = MW_RGBA_ST(68, 76, 90, MK_TSTYLE_BARS);
+    const uint32_t floor_iron  = MW_RGBA(88, 74, 68);
+    const uint32_t floor_cat   = MW_RGBA(144, 108, 82);
+    const uint32_t floor_step  = MW_RGBA(168, 124, 66);
+    const uint32_t floor_lane  = MW_RGBA(116, 88, 70);
+    const uint32_t wall_rust   = MW_RGBA(104, 58, 48);
+    const uint32_t slag_glow   = MW_RGBA(218, 92, 30);
+    const uint32_t col_pillar  = MW_RGBA_ST(108, 66, 54, MK_TSTYLE_PILLAR);
+    const uint32_t col_mach    = MW_RGBA_ST(142, 92, 54, MK_TSTYLE_FORGE_MACH);
+    const uint32_t col_pump    = MW_RGBA_ST(106, 92, 82, MK_TSTYLE_PUMP);
+    const uint32_t col_valve   = MW_RGBA_ST(214, 122, 54, MK_TSTYLE_STEAM_VALVE);
+    const uint32_t col_salvage = MW_RGBA_ST(222, 178, 64, MK_TSTYLE_SALVAGE);
+    const uint32_t col_console = MW_RGBA_ST(78, 158, 204, MK_TSTYLE_CONSOLE);
+    const uint32_t col_bars    = MW_RGBA_ST(74, 84, 100, MK_TSTYLE_BARS);
 
     fill_rect(w, tc, wd, 1, 30, 30, 54, MK_TILE_WALKABLE, 0.0f, floor_iron, MW_ZONE_FOUNDRY);
     wall_border(w, tc, wd, 0, 29, 31, 55, wall_rust, MW_ZONE_FOUNDRY);
+
+    /* Brushed foundry service apron around slag basins & east conduit lane */
+    fill_rect(w, tc, wd, 4, 33, 11, 45, MK_TILE_WALKABLE, 0.0f, floor_lane, MW_ZONE_FOUNDRY);
+    fill_rect(w, tc, wd, 19, 33, 26, 45, MK_TILE_WALKABLE, 0.0f, floor_lane, MW_ZONE_FOUNDRY);
+    fill_rect(w, tc, wd, 26, 41, 30, 44, MK_TILE_WALKABLE, 0.0f, floor_lane, MW_ZONE_FOUNDRY);
 
     /* Twin recessed furnace slag channels */
     fill_rect(w, tc, wd, 5, 34, 10, 44, (uint8_t)(MK_TILE_WALKABLE | MK_TILE_DIFFICULT), -0.18f, slag_glow, MW_ZONE_FOUNDRY);
     fill_rect(w, tc, wd, 20, 34, 25, 44, (uint8_t)(MK_TILE_WALKABLE | MK_TILE_DIFFICULT), -0.18f, slag_glow, MW_ZONE_FOUNDRY);
 
-    /* Elevated steel inspection catwalk across center */
-    fill_rect(w, tc, wd, 12, 31, 18, 32, MK_TILE_WALKABLE, 0.36f, floor_cat, MW_ZONE_FOUNDRY);
+    /* Elevated steel inspection catwalk across center (amber-trimmed sculpted stair landings!) */
+    fill_rect(w, tc, wd, 12, 31, 18, 32, MK_TILE_WALKABLE, 0.36f, floor_step, MW_ZONE_FOUNDRY);
     fill_rect(w, tc, wd, 12, 33, 18, 45, MK_TILE_WALKABLE, 0.72f, floor_cat, MW_ZONE_FOUNDRY);
-    fill_rect(w, tc, wd, 12, 46, 18, 47, MK_TILE_WALKABLE, 0.36f, floor_cat, MW_ZONE_FOUNDRY);
-    /* Ramp down east toward Archive Vault */
-    fill_rect(w, tc, wd, 19, 39, 19, 43, MK_TILE_WALKABLE, 0.36f, floor_cat, MW_ZONE_FOUNDRY);
-    /* Ramp down west toward Steam Valve */
-    fill_rect(w, tc, wd, 11, 47, 11, 49, MK_TILE_WALKABLE, 0.36f, floor_cat, MW_ZONE_FOUNDRY);
+    fill_rect(w, tc, wd, 12, 46, 18, 47, MK_TILE_WALKABLE, 0.36f, floor_step, MW_ZONE_FOUNDRY);
+    /* Stair landing down east toward Archive Vault */
+    fill_rect(w, tc, wd, 19, 39, 19, 43, MK_TILE_WALKABLE, 0.36f, floor_step, MW_ZONE_FOUNDRY);
+    /* Stair landing down west toward Steam Valve */
+    fill_rect(w, tc, wd, 11, 47, 11, 49, MK_TILE_WALKABLE, 0.36f, floor_step, MW_ZONE_FOUNDRY);
 
     /* Industrial smelter pillars, riveted forge machinery, steam manifold, and salvage rack */
     {
@@ -218,23 +231,30 @@ static void build_zone_foundry(MK_World *w, uint32_t *tc, MwWorldData *wd) {
 }
 
 static void build_zone_market(MK_World *w, uint32_t *tc, MwWorldData *wd, uint32_t tide) {
-    const uint32_t sand        = MW_RGBA(146, 128, 98);
-    const uint32_t plaza       = MW_RGBA(162, 142, 110);
-    const uint32_t wall_s      = MW_RGBA(112, 92, 74);
-    const uint32_t col_pillar  = MW_RGBA_ST(116, 98, 78, MK_TSTYLE_PILLAR);
-    const uint32_t stall_red   = MW_RGBA_ST(172, 68, 56, MK_TSTYLE_STALL);
-    const uint32_t stall_gld   = MW_RGBA_ST(168, 128, 52, MK_TSTYLE_STALL);
-    const uint32_t col_sandbag = MW_RGBA_ST(148, 130, 98, MK_TSTYLE_SANDBAG_WALL);
-    const uint32_t col_console = MW_RGBA_ST(78, 146, 186, MK_TSTYLE_CONSOLE);
-    const uint32_t col_med     = MW_RGBA_ST(72, 178, 110, MK_TSTYLE_MEDCHEST);
-    const uint32_t col_salvage = MW_RGBA_ST(206, 166, 62, MK_TSTYLE_SALVAGE);
-    const uint32_t bridge      = MW_RGBA(134, 130, 122);
+    const uint32_t sand        = MW_RGBA(158, 136, 102);
+    const uint32_t plaza       = MW_RGBA(182, 154, 112);
+    const uint32_t inlay_terra = MW_RGBA(168, 108, 78);
+    const uint32_t inlay_teal  = MW_RGBA(96, 138, 136);
+    const uint32_t wall_s      = MW_RGBA(126, 98, 76);
+    const uint32_t col_pillar  = MW_RGBA_ST(132, 106, 82, MK_TSTYLE_PILLAR);
+    const uint32_t stall_red   = MW_RGBA_ST(194, 68, 54, MK_TSTYLE_STALL);
+    const uint32_t stall_gld   = MW_RGBA_ST(190, 142, 52, MK_TSTYLE_STALL);
+    const uint32_t col_sandbag = MW_RGBA_ST(158, 136, 100, MK_TSTYLE_SANDBAG_WALL);
+    const uint32_t col_console = MW_RGBA_ST(78, 158, 204, MK_TSTYLE_CONSOLE);
+    const uint32_t col_med     = MW_RGBA_ST(72, 192, 118, MK_TSTYLE_MEDCHEST);
+    const uint32_t col_salvage = MW_RGBA_ST(222, 178, 64, MK_TSTYLE_SALVAGE);
+    const uint32_t bridge      = MW_RGBA(154, 148, 136);
     const uint32_t wcol        = water_col_for_tide(tide);
 
     fill_rect(w, tc, wd, 27, 1, 56, 27, MK_TILE_WALKABLE, 0.0f, sand, MW_ZONE_MARKET);
     wall_border(w, tc, wd, 26, 0, 57, 28, wall_s, MW_ZONE_MARKET);
     fill_rect(w, tc, wd, 30, 8, 39, 18, MK_TILE_WALKABLE, 0.0f, plaza, MW_ZONE_MARKET);
     fill_rect(w, tc, wd, 45, 8, 54, 18, MK_TILE_WALKABLE, 0.0f, plaza, MW_ZONE_MARKET);
+    /* Painted bazaar courtyard runner carpets & canal-bank ceramic inlays */
+    fill_rect(w, tc, wd, 32, 11, 36, 14, MK_TILE_WALKABLE, 0.0f, inlay_terra, MW_ZONE_MARKET);
+    fill_rect(w, tc, wd, 33, 12, 35, 13, MK_TILE_WALKABLE, 0.0f, inlay_teal, MW_ZONE_MARKET);
+    fill_rect(w, tc, wd, 47, 12, 52, 15, MK_TILE_WALKABLE, 0.0f, inlay_terra, MW_ZONE_MARKET);
+    fill_rect(w, tc, wd, 48, 13, 51, 14, MK_TILE_WALKABLE, 0.0f, inlay_teal, MW_ZONE_MARKET);
 
     /* North-South Canal splitting the Market */
     for (int32_t y = 1; y <= 27; ++y) {
@@ -245,9 +265,9 @@ static void build_zone_market(MK_World *w, uint32_t *tc, MwWorldData *wd, uint32
             wd->is_water[idx] = 1u;
         }
     }
-    /* Two solid stone bridges across the canal */
-    fill_rect(w, tc, wd, 40, 8, 43, 10, MK_TILE_WALKABLE, 0.16f, bridge, MW_ZONE_MARKET);
-    fill_rect(w, tc, wd, 40, 19, 43, 21, MK_TILE_WALKABLE, 0.16f, bridge, MW_ZONE_MARKET);
+    /* Two solid stone arched bridges across the canal (0.18m height -> sculpted 2-step bridge approaches!) */
+    fill_rect(w, tc, wd, 40, 8, 43, 10, MK_TILE_WALKABLE, 0.18f, bridge, MW_ZONE_MARKET);
+    fill_rect(w, tc, wd, 40, 19, 43, 21, MK_TILE_WALKABLE, 0.18f, bridge, MW_ZONE_MARKET);
 
     /* Connected 2-tile bazaar awning stall (roofed, non-vaultable) + vaultable wooden handcarts & sandbag posts */
     {
@@ -275,19 +295,23 @@ static void build_zone_market(MK_World *w, uint32_t *tc, MwWorldData *wd, uint32
 }
 
 static void build_zone_vault(MK_World *w, uint32_t *tc, MwWorldData *wd) {
-    const uint32_t marble      = MW_RGBA(66, 78, 102);
-    const uint32_t aisle       = MW_RGBA(94, 114, 146);
-    const uint32_t wall_ob     = MW_RGBA(44, 54, 78);
-    const uint32_t col_server  = MW_RGBA_ST(56, 122, 184, MK_TSTYLE_SERVER_RACK);
-    const uint32_t col_console = MW_RGBA_ST(82, 152, 206, MK_TSTYLE_CONSOLE);
-    const uint32_t col_core    = MW_RGBA_ST(120, 210, 240, MK_TSTYLE_ARCHON_CORE);
+    const uint32_t marble      = MW_RGBA(60, 74, 104);
+    const uint32_t aisle       = MW_RGBA(104, 130, 168);
+    const uint32_t brass_trim  = MW_RGBA(150, 132, 92);
+    const uint32_t dais_marble = MW_RGBA(124, 154, 192);
+    const uint32_t wall_ob     = MW_RGBA(44, 56, 84);
+    const uint32_t col_server  = MW_RGBA_ST(58, 134, 202, MK_TSTYLE_SERVER_RACK);
+    const uint32_t col_console = MW_RGBA_ST(84, 164, 218, MK_TSTYLE_CONSOLE);
+    const uint32_t col_core    = MW_RGBA_ST(128, 224, 250, MK_TSTYLE_ARCHON_CORE);
 
     fill_rect(w, tc, wd, 33, 30, 60, 54, MK_TILE_WALKABLE, 0.0f, marble, MW_ZONE_VAULT);
     wall_border(w, tc, wd, 32, 29, 61, 55, wall_ob, MW_ZONE_VAULT);
 
-    /* Crisp glowing cathedral central aisle */
-    fill_rect(w, tc, wd, 43, 30, 49, 52, MK_TILE_WALKABLE, 0.0f, aisle, MW_ZONE_VAULT);
-    fill_rect(w, tc, wd, 34, 41, 59, 45, MK_TILE_WALKABLE, 0.0f, aisle, MW_ZONE_VAULT);
+    /* Crisp inlaid brass-bordered cathedral central aisle */
+    fill_rect(w, tc, wd, 43, 30, 49, 52, MK_TILE_WALKABLE, 0.0f, brass_trim, MW_ZONE_VAULT);
+    fill_rect(w, tc, wd, 44, 30, 48, 52, MK_TILE_WALKABLE, 0.0f, aisle, MW_ZONE_VAULT);
+    fill_rect(w, tc, wd, 34, 41, 59, 45, MK_TILE_WALKABLE, 0.0f, brass_trim, MW_ZONE_VAULT);
+    fill_rect(w, tc, wd, 34, 42, 59, 44, MK_TILE_WALKABLE, 0.0f, aisle, MW_ZONE_VAULT);
 
     /* Tall glowing sapphire server monolith cabinets */
     for (int32_t y = 34; y <= 38; y += 2) {
@@ -315,29 +339,35 @@ static void build_zone_vault(MK_World *w, uint32_t *tc, MwWorldData *wd) {
         set_cell(w, tc, wd, 46, 47, low_v, 0.0f, col_console, MW_ZONE_VAULT);
     }
 
-    /* Solis Archon Core spire on east wing dais */
-    fill_rect(w, tc, wd, 53, 41, 58, 45, MK_TILE_WALKABLE, 0.36f, aisle, MW_ZONE_VAULT);
+    /* Solis Archon Core spire on elevated east wing dais (sculpted 3-step marble stairs!) */
+    fill_rect(w, tc, wd, 53, 41, 58, 45, MK_TILE_WALKABLE, 0.36f, dais_marble, MW_ZONE_VAULT);
     set_cell(w, tc, wd, 57, 43, MK_TILE_HIGH_COVER, 0.36f, col_core, MW_ZONE_VAULT);
 }
 
 static void build_zone_yards(MK_World *w, uint32_t *tc, MwWorldData *wd) {
-    const uint32_t slate       = MW_RGBA(74, 80, 88);
-    const uint32_t deck        = MW_RGBA(96, 102, 112);
-    const uint32_t wall_yd     = MW_RGBA(60, 66, 74);
-    const uint32_t cont_oc     = MW_RGBA_ST(164, 104, 48, MK_TSTYLE_CONTAINER);
-    const uint32_t cont_cr     = MW_RGBA_ST(146, 56, 52, MK_TSTYLE_CONTAINER);
-    const uint32_t cont_bl     = MW_RGBA_ST(58, 92, 118, MK_TSTYLE_CONTAINER);
-    const uint32_t pal_oc      = MW_RGBA_ST(156, 108, 56, MK_TSTYLE_PALLET);
-    const uint32_t pal_bl      = MW_RGBA_ST(68, 96, 122, MK_TSTYLE_PALLET);
-    const uint32_t pal_cr      = MW_RGBA_ST(142, 68, 60, MK_TSTYLE_PALLET);
-    const uint32_t col_shield  = MW_RGBA_ST(92, 104, 120, MK_TSTYLE_BLAST_SHIELD);
-    const uint32_t col_console = MW_RGBA_ST(78, 146, 186, MK_TSTYLE_CONSOLE);
-    const uint32_t col_med     = MW_RGBA_ST(72, 178, 110, MK_TSTYLE_MEDCHEST);
-    const uint32_t col_salvage = MW_RGBA_ST(206, 166, 62, MK_TSTYLE_SALVAGE);
+    const uint32_t slate       = MW_RGBA(76, 86, 98);
+    const uint32_t lane_amber  = MW_RGBA(154, 130, 68);
+    const uint32_t deck        = MW_RGBA(116, 128, 146);
+    const uint32_t deck_step   = MW_RGBA(156, 132, 74);
+    const uint32_t wall_yd     = MW_RGBA(60, 70, 82);
+    const uint32_t cont_oc     = MW_RGBA_ST(186, 112, 46, MK_TSTYLE_CONTAINER);
+    const uint32_t cont_cr     = MW_RGBA_ST(168, 58, 54, MK_TSTYLE_CONTAINER);
+    const uint32_t cont_bl     = MW_RGBA_ST(56, 104, 142, MK_TSTYLE_CONTAINER);
+    const uint32_t pal_oc      = MW_RGBA_ST(172, 118, 58, MK_TSTYLE_PALLET);
+    const uint32_t pal_bl      = MW_RGBA_ST(70, 106, 138, MK_TSTYLE_PALLET);
+    const uint32_t pal_cr      = MW_RGBA_ST(158, 70, 62, MK_TSTYLE_PALLET);
+    const uint32_t col_shield  = MW_RGBA_ST(98, 112, 132, MK_TSTYLE_BLAST_SHIELD);
+    const uint32_t col_console = MW_RGBA_ST(78, 158, 204, MK_TSTYLE_CONSOLE);
+    const uint32_t col_med     = MW_RGBA_ST(72, 192, 118, MK_TSTYLE_MEDCHEST);
+    const uint32_t col_salvage = MW_RGBA_ST(222, 178, 64, MK_TSTYLE_SALVAGE);
     const uint8_t low_v        = (uint8_t)(MK_TILE_LOW_COVER | MK_TILE_VAULTABLE);
 
     fill_rect(w, tc, wd, 59, 1, 82, 27, MK_TILE_WALKABLE, 0.0f, slate, MW_ZONE_YARDS);
     wall_border(w, tc, wd, 58, 0, 83, 28, wall_yd, MW_ZONE_YARDS);
+
+    /* Painted harbor loading-bay transit lanes */
+    fill_rect(w, tc, wd, 59, 14, 75, 15, MK_TILE_WALKABLE, 0.0f, lane_amber, MW_ZONE_YARDS);
+    fill_rect(w, tc, wd, 71, 15, 72, 27, MK_TILE_WALKABLE, 0.0f, lane_amber, MW_ZONE_YARDS);
 
     /* Unified corrugated steel ISO shipping containers (non-vaultable) + vaultable harbor freight pallets */
     fill_rect(w, tc, wd, 62, 6, 63, 9, MK_TILE_HIGH_COVER, 0.0f, cont_oc, MW_ZONE_YARDS);
@@ -353,27 +383,31 @@ static void build_zone_yards(MK_World *w, uint32_t *tc, MwWorldData *wd) {
     set_cell(w, tc, wd, 75, 9, low_v, 0.0f, pal_oc, MW_ZONE_YARDS);
     set_cell(w, tc, wd, 77, 5, low_v, 0.0f, col_salvage, MW_ZONE_YARDS);  /* Salvage fuel rack */
 
-    /* Elevated sniper crane deck along east edge (high-ground bonus!) */
-    fill_rect(w, tc, wd, 76, 12, 76, 17, MK_TILE_WALKABLE, 0.36f, deck, MW_ZONE_YARDS);
+    /* Elevated sniper crane deck along east edge (sculpted industrial stairs + high-ground bonus!) */
+    fill_rect(w, tc, wd, 76, 12, 76, 17, MK_TILE_WALKABLE, 0.36f, deck_step, MW_ZONE_YARDS);
     fill_rect(w, tc, wd, 77, 11, 80, 18, MK_TILE_WALKABLE, 0.72f, deck, MW_ZONE_YARDS);
-    fill_rect(w, tc, wd, 77, 19, 80, 20, MK_TILE_WALKABLE, 0.36f, deck, MW_ZONE_YARDS);
+    fill_rect(w, tc, wd, 77, 19, 80, 20, MK_TILE_WALKABLE, 0.36f, deck_step, MW_ZONE_YARDS);
     set_cell(w, tc, wd, 77, 13, low_v, 0.72f, col_shield, MW_ZONE_YARDS);
     set_cell(w, tc, wd, 77, 16, low_v, 0.72f, col_shield, MW_ZONE_YARDS);
 }
 
 static void build_zone_skydock(MK_World *w, uint32_t *tc, MwWorldData *wd) {
-    const uint32_t steel      = MW_RGBA(102, 112, 126);
-    const uint32_t deck_hi    = MW_RGBA(120, 132, 148);
-    const uint32_t wall_dk    = MW_RGBA(66, 74, 88);
-    const uint32_t col_shield = MW_RGBA_ST(92, 104, 120, MK_TSTYLE_BLAST_SHIELD);
-    const uint32_t col_pylon  = MW_RGBA_ST(84, 94, 110, MK_TSTYLE_PILLAR);
-    const uint32_t pad        = MW_RGBA(44, 186, 142);
+    const uint32_t steel      = MW_RGBA(104, 118, 138);
+    const uint32_t runway_str = MW_RGBA(172, 144, 74);
+    const uint32_t deck_hi    = MW_RGBA(128, 144, 166);
+    const uint32_t wall_dk    = MW_RGBA(66, 76, 94);
+    const uint32_t col_shield = MW_RGBA_ST(98, 112, 132, MK_TSTYLE_BLAST_SHIELD);
+    const uint32_t col_pylon  = MW_RGBA_ST(88, 100, 120, MK_TSTYLE_PILLAR);
+    const uint32_t pad        = MW_RGBA(48, 204, 154);
     const uint8_t low_v       = (uint8_t)(MK_TILE_LOW_COVER | MK_TILE_VAULTABLE);
 
     fill_rect(w, tc, wd, 63, 30, 82, 54, MK_TILE_WALKABLE, 0.36f, steel, MW_ZONE_SKYDOCK);
     wall_border(w, tc, wd, 62, 29, 83, 55, wall_dk, MW_ZONE_SKYDOCK);
 
-    /* Raised extraction skiff apron (east side) */
+    /* Painted amber pier runway guidance centerline */
+    fill_rect(w, tc, wd, 64, 42, 73, 44, MK_TILE_WALKABLE, 0.36f, runway_str, MW_ZONE_SKYDOCK);
+
+    /* Raised extraction skiff apron (east side — sculpted 3-step flight!) */
     fill_rect(w, tc, wd, 74, 34, 81, 50, MK_TILE_WALKABLE, 0.72f, deck_hi, MW_ZONE_SKYDOCK);
     for (int32_t y = 40; y <= 46; ++y) {
         for (int32_t x = 76; x <= 80; ++x) {
@@ -398,19 +432,20 @@ static void build_zone_skydock(MK_World *w, uint32_t *tc, MwWorldData *wd) {
 
 static void build_zone_links(MK_World *w, uint32_t *tc, MwWorldData *wd) {
     /* 1. Cistern <-> Foundry (North Breach tunnel, x=11..14, y=27..30) */
-    carve_door(w, tc, wd, 11, 27, 14, 30, 0.0f, MW_RGBA(112, 86, 78), MW_ZONE_FOUNDRY);
+    carve_door(w, tc, wd, 11, 27, 14, 30, 0.0f, MW_RGBA(126, 94, 82), MW_ZONE_FOUNDRY);
     /* 2. Cistern <-> Market (East Harbor Arch, x=24..27, y=13..16) */
-    carve_door(w, tc, wd, 24, 13, 27, 16, 0.0f, MW_RGBA(136, 122, 102), MW_ZONE_MARKET);
+    carve_door(w, tc, wd, 24, 13, 27, 16, 0.0f, MW_RGBA(154, 136, 108), MW_ZONE_MARKET);
     /* 3. Foundry <-> Archive Vault (Upper Conduit Bridge, x=30..33, y=41..44) */
-    carve_door(w, tc, wd, 30, 41, 33, 44, 0.0f, MW_RGBA(84, 96, 118), MW_ZONE_VAULT);
-    /* 4. Market <-> Archive Vault (Cathedral Steps, x=44..47, y=27..30) */
-    carve_door(w, tc, wd, 44, 27, 47, 30, 0.0f, MW_RGBA(94, 108, 132), MW_ZONE_VAULT);
+    carve_door(w, tc, wd, 30, 41, 33, 44, 0.0f, MW_RGBA(94, 110, 138), MW_ZONE_VAULT);
+    /* 4. Market <-> Archive Vault (Cathedral Steps, x=44..47, y=27..30 — raised sculpted marble step landing!) */
+    carve_door(w, tc, wd, 44, 27, 47, 30, 0.0f, MW_RGBA(106, 124, 152), MW_ZONE_VAULT);
+    carve_door(w, tc, wd, 44, 28, 47, 29, 0.18f, MW_RGBA(122, 142, 174), MW_ZONE_VAULT);
     /* 5. Market <-> Cargo Yards (Seawall Road, x=56..59, y=13..16) */
-    carve_door(w, tc, wd, 56, 13, 59, 16, 0.0f, MW_RGBA(98, 96, 94), MW_ZONE_YARDS);
+    carve_door(w, tc, wd, 56, 13, 59, 16, 0.0f, MW_RGBA(112, 108, 102), MW_ZONE_YARDS);
     /* 6. Archive Vault <-> Sky-Dock (North Blast Gate, x=60..63, y=42..45) */
-    carve_door(w, tc, wd, 60, 42, 63, 45, 0.36f, MW_RGBA(102, 116, 136), MW_ZONE_SKYDOCK);
+    carve_door(w, tc, wd, 60, 42, 63, 45, 0.36f, MW_RGBA(116, 132, 156), MW_ZONE_SKYDOCK);
     /* 7. Cargo Yards <-> Sky-Dock (South Dock Ramp, x=70..73, y=27..30) */
-    carve_door(w, tc, wd, 70, 27, 73, 30, 0.18f, MW_RGBA(98, 108, 122), MW_ZONE_SKYDOCK);
+    carve_door(w, tc, wd, 70, 27, 73, 30, 0.18f, MW_RGBA(116, 128, 144), MW_ZONE_SKYDOCK);
 }
 
 static uint32_t hash_xy(int32_t x, int32_t y) {

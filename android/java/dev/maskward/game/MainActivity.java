@@ -12,6 +12,7 @@ import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.StateListDrawable;
 import java.io.File;
 import android.opengl.GLSurfaceView;
 import android.os.Bundle;
@@ -44,17 +45,28 @@ public class MainActivity extends Activity {
         System.loadLibrary("maskward");
     }
 
-    private static final int BG_HUD        = Color.argb(190, 10, 16, 26);
+    private static final int BG_HUD        = Color.argb(210, 10, 17, 28);
+    private static final int BG_DOCK       = Color.argb(218, 8, 14, 24);
+    private static final int BG_CHIP_TOP   = Color.argb(226, 20, 32, 48);
+    private static final int BG_CHIP_BOT   = Color.argb(238, 12, 20, 32);
+    private static final int BG_CHIP_PRS   = Color.argb(248, 36, 72, 98);
+    private static final int STROKE_SLATE  = Color.argb(135, 118, 150, 178);
+    private static final int STROKE_CYAN   = Color.argb(220, 92, 214, 242);
+    private static final int STROKE_AMBER  = Color.argb(225, 244, 184, 72);
+    private static final int STROKE_EMER   = Color.argb(220, 82, 224, 162);
+    private static final int STROKE_BLUE   = Color.argb(220, 96, 174, 255);
+    private static final int STROKE_CRIM   = Color.argb(200, 226, 94, 92);
+    private static final int STROKE_MUTED  = Color.argb(80, 96, 114, 132);
     private static final int BG_PRELUDE    = Color.argb(214, 6, 10, 18);
     private static final int BG_TITLE      = Color.argb(192, 6, 10, 18);
-    private static final int BG_CARD       = Color.argb(234, 8, 13, 21);
+    private static final int BG_CARD       = Color.argb(240, 8, 14, 23);
     private static final int BG_CHOICE     = Color.argb(230, 20, 32, 46);
-    private static final int BG_CHOICE_SEL = Color.argb(248, 28, 86, 114);
-    private static final int BG_ACTION     = Color.argb(232, 22, 108, 130);
-    private static final int BG_VEIL       = Color.argb(238, 180, 132, 32);
-    private static final int BG_WARN       = Color.argb(225, 152, 54, 54);
-    private static final int BG_DISABLED   = Color.argb(145, 34, 44, 56);
-    private static final int BG_HELP       = Color.argb(214, 12, 24, 38);
+    private static final int BG_CHOICE_SEL = Color.argb(248, 24, 92, 122);
+    private static final int BG_ACTION     = Color.argb(238, 20, 112, 134);
+    private static final int BG_VEIL       = Color.argb(242, 176, 126, 28);
+    private static final int BG_WARN       = Color.argb(226, 132, 44, 48);
+    private static final int BG_DISABLED   = Color.argb(148, 24, 32, 44);
+    private static final int BG_SCRIM      = Color.argb(168, 4, 8, 14);
     private static final int FG_IVORY      = Color.rgb(244, 239, 230);
     private static final int FG_PROSE      = Color.rgb(232, 227, 218);
     private static final int FG_MUTED      = Color.rgb(176, 194, 208);
@@ -95,6 +107,9 @@ public class MainActivity extends Activity {
     private static native void nativePadCancel();
     private static native void nativePadFocusUnit();
     private static native void nativePadNextEnemy();
+    private static native void nativePadPrevEnemy();
+    private static native void nativeCycleSquad();
+    private static native void nativeActivateSpecial();
     private static native void nativeChoose(int idx);
     private static native void nativeShift();
     private static native void nativeSetAtkMode(int mode);
@@ -296,10 +311,10 @@ public class MainActivity extends Activity {
             if (on) postInvalidateOnAnimation();
         }
 
-        void setMinimapState(boolean show, int safeRight, int safeTop) {
+        void setMinimapState(boolean show, int padRight, int padTop) {
             showMinimap = show;
-            rightPad = 20 + safeRight;
-            topPad = 74 + safeTop;
+            rightPad = padRight;
+            topPad = padTop;
         }
 
         void setCineState(boolean isCine, float letterbox, String title, String sub, int argb) {
@@ -831,7 +846,8 @@ public class MainActivity extends Activity {
     private LabelView labelView;
     private SoundBank soundBank;
     private final int[] sndBuf = new int[16];
-    private TextView hudText, logText, helpBanner, objStrip, zoneBannerText;
+    private TextView hudText, logText, objStrip, zoneBannerText;
+    private FrameLayout helpOverlay;
     private LinearLayout topBar;
     private Button sfxBtn, saveBtn, loadBtn, helpBtn, interactBtn, empBtn;
     private FrameLayout preludeOverlay;
@@ -850,9 +866,11 @@ public class MainActivity extends Activity {
     private final TextView[] choiceEffects = new TextView[3];
     private final TextView[] choiceBads = new TextView[3];
     private final Button[] atkBtns = new Button[3];
-    private Button ambushBtn, braceBtn, medBtn, shiftBtn, turnBtn;
+    private Button prevTgtBtn, nextTgtBtn, squadBtn, ambushBtn, braceBtn, medBtn, shiftBtn, turnBtn;
     private boolean lastIsPrelude = true;
     private int lastPhase = PHASE_STORY;
+    private int lastCombatStyleMask = -1;
+    private int lastTopStyleMask = -1;
     private final Handler uiHandler = new Handler(Looper.getMainLooper());
     private int viewW = 1, viewH = 1;
     private int safeLeft = 0, safeTop = 0, safeRight = 0, safeBottom = 0;
@@ -861,12 +879,11 @@ public class MainActivity extends Activity {
     private boolean moved = false, twoFinger = false;
     private float targetRefreshHz = 120.0f;
 
-    /* Gamepad directional hold-repeat + continuous left stick + double-Select reset protection */
+    /* Gamepad directional hold-repeat + continuous left stick */
     private int heldDx = 0, heldDy = 0;
     private boolean l2Held = false, r2Held = false;
     private float trigLt = 0.0f, trigRt = 0.0f, stickRx = 0.0f, stickRy = 0.0f;
     private float stickLx = 0.0f, stickLy = 0.0f;
-    private long lastSelectMs = 0L;
     private String localNotice = null;
     private long localNoticeUntilMs = 0L;
 
@@ -889,6 +906,58 @@ public class MainActivity extends Activity {
         d.setCornerRadius(dp(radiusDp));
         if (strokeDp > 0) d.setStroke(dp(strokeDp), strokeColor);
         return d;
+    }
+
+    private StateListDrawable tacticalBtnBg(int fillTop, int fillBot, int stroke, int pressFill, int radiusDp) {
+        GradientDrawable normal = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM, new int[] { fillTop, fillBot });
+        normal.setCornerRadius(dp(radiusDp));
+        normal.setStroke(Math.max(1, dp(1)), stroke);
+
+        GradientDrawable pressed = new GradientDrawable();
+        pressed.setShape(GradientDrawable.RECTANGLE);
+        pressed.setColor(pressFill);
+        pressed.setCornerRadius(dp(radiusDp));
+        pressed.setStroke(Math.max(1, dp(1.5f)), Color.argb(245, 224, 246, 255));
+
+        StateListDrawable st = new StateListDrawable();
+        st.addState(new int[] { android.R.attr.state_pressed }, pressed);
+        st.addState(new int[] {}, normal);
+        return st;
+    }
+
+    private void styleTacticalBtn(Button b, int fillTop, int fillBot, int stroke, int pressFill, int textCol, int radiusDp) {
+        b.setBackground(tacticalBtnBg(fillTop, fillBot, stroke, pressFill, radiusDp));
+        b.setTextColor(textCol);
+    }
+
+    private LinearLayout makeGuideRow(String badge, int badgeStroke, String desc) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, dp(3), 0, dp(3));
+
+        TextView key = new TextView(this);
+        key.setText(badge);
+        key.setTextColor(FG_IVORY);
+        key.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.4f);
+        key.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        key.setGravity(Gravity.CENTER);
+        key.setBackground(roundBg(Color.argb(220, 18, 32, 48), badgeStroke, 5, 1));
+        key.setPadding(dp(7), dp(3), dp(7), dp(3));
+        key.setMinWidth(dp(74));
+        LinearLayout.LayoutParams klp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        klp.setMargins(0, 0, dp(10), 0);
+        row.addView(key, klp);
+
+        TextView tv = new TextView(this);
+        tv.setText(desc);
+        tv.setTextColor(FG_PROSE);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.6f);
+        tv.setLineSpacing(dp(1), 1.08f);
+        row.addView(tv, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.0f));
+        return row;
     }
 
     private final Runnable padRepeat = new Runnable() {
@@ -986,6 +1055,7 @@ public class MainActivity extends Activity {
         lastPhase = phase;
         int cst = nativeGetCombatState();
         boolean hasSave = (cst & (1 << 15)) != 0;
+        boolean showH = (nativeGetShowHelp() != 0) && (phase == PHASE_COMBAT || phase == PHASE_EXPLORE);
         String lg = nativeGetLog();
         if (localNotice != null && SystemClock.uptimeMillis() < localNoticeUntilMs) {
             lg = localNotice;
@@ -1016,34 +1086,63 @@ public class MainActivity extends Activity {
         boolean infoOpen = (expPack != null && expPack.length >= 8 && "1".equals(expPack[3]));
         lastIsPrelude = isPre;
 
-        hudText.setVisibility((isPre || isCine) ? View.GONE : View.VISIBLE);
-        topBar.setVisibility((isPre || isCine) ? View.GONE : View.VISIBLE);
+        hudText.setVisibility((isPre || isCine || showH) ? View.GONE : View.VISIBLE);
+        topBar.setVisibility((isPre || isCine || showH) ? View.GONE : View.VISIBLE);
         preludeOverlay.setVisibility(isPre ? View.VISIBLE : View.GONE);
         narrCard.setVisibility((isNarr && !infoOpen) ? View.VISIBLE : View.GONE);
         dlgCard.setVisibility((isChoice && !infoOpen) ? View.VISIBLE : View.GONE);
-        combatBar.setVisibility(phase == PHASE_COMBAT ? View.VISIBLE : View.GONE);
-        helpBtn.setVisibility(phase == PHASE_COMBAT ? View.VISIBLE : View.GONE);
+        combatBar.setVisibility((phase == PHASE_COMBAT && !showH && !infoOpen) ? View.VISIBLE : View.GONE);
+        helpBtn.setVisibility((phase == PHASE_COMBAT || isExplore) ? View.VISIBLE : View.GONE);
+        helpOverlay.setVisibility((showH && !infoOpen) ? View.VISIBLE : View.GONE);
         endCard.setVisibility(phase == PHASE_ENDED ? View.VISIBLE : View.GONE);
         infoCard.setVisibility(infoOpen ? View.VISIBLE : View.GONE);
-        labelView.setMinimapState((isExplore || phase == PHASE_COMBAT) && !infoOpen, safeRight, safeTop);
+        int mmTop = Math.max(dp(56) + safeTop, (topBar.getBottom() > 0 ? topBar.getBottom() + dp(8) : 0));
+        labelView.setMinimapState((isExplore || phase == PHASE_COMBAT) && !infoOpen && !showH, dp(14) + safeRight, mmTop);
         if (isCine) {
             logText.setVisibility(View.GONE);
-            helpBanner.setVisibility(View.GONE);
+            helpOverlay.setVisibility(View.GONE);
         }
 
-        if (sfxBtn != null && soundBank != null) {
-            sfxBtn.setText(soundBank.isMuted() ? "MUTE" : "SFX");
-            sfxBtn.setBackgroundColor(soundBank.isMuted() ? BG_DISABLED : BG_HUD);
-        }
-        if (loadBtn != null) {
-            loadBtn.setEnabled(hasSave);
-            loadBtn.setBackgroundColor(hasSave ? BG_HUD : BG_DISABLED);
-            loadBtn.setTextColor(hasSave ? Color.WHITE : Color.rgb(138, 152, 166));
-        }
-        if (saveBtn != null) {
-            boolean canSave = (phase == PHASE_COMBAT || phase == PHASE_EXPLORE || phase == PHASE_STORY);
-            saveBtn.setEnabled(canSave);
-            saveBtn.setBackgroundColor(canSave ? BG_HUD : BG_DISABLED);
+        boolean muted = (soundBank != null && soundBank.isMuted());
+        boolean canSave = (phase == PHASE_COMBAT || phase == PHASE_EXPLORE || phase == PHASE_STORY);
+        int topMask = (muted ? 1 : 0) | (hasSave ? 2 : 0) | (canSave ? 4 : 0) | (showH ? 8 : 0);
+        if (topMask != lastTopStyleMask) {
+            lastTopStyleMask = topMask;
+            if (sfxBtn != null) {
+                sfxBtn.setText(muted ? "MUTE" : "SFX");
+                styleTacticalBtn(sfxBtn,
+                        muted ? BG_DISABLED : BG_CHIP_TOP,
+                        muted ? BG_DISABLED : BG_CHIP_BOT,
+                        muted ? STROKE_MUTED : STROKE_SLATE,
+                        BG_CHIP_PRS,
+                        muted ? Color.rgb(142, 156, 170) : FG_IVORY, 8);
+            }
+            if (loadBtn != null) {
+                loadBtn.setEnabled(hasSave);
+                styleTacticalBtn(loadBtn,
+                        hasSave ? BG_CHIP_TOP : BG_DISABLED,
+                        hasSave ? BG_CHIP_BOT : BG_DISABLED,
+                        hasSave ? STROKE_SLATE : STROKE_MUTED,
+                        BG_CHIP_PRS,
+                        hasSave ? FG_IVORY : Color.rgb(112, 126, 140), 8);
+            }
+            if (saveBtn != null) {
+                saveBtn.setEnabled(canSave);
+                styleTacticalBtn(saveBtn,
+                        canSave ? BG_CHIP_TOP : BG_DISABLED,
+                        canSave ? BG_CHIP_BOT : BG_DISABLED,
+                        canSave ? STROKE_SLATE : STROKE_MUTED,
+                        BG_CHIP_PRS,
+                        canSave ? FG_IVORY : Color.rgb(112, 126, 140), 8);
+            }
+            if (helpBtn != null) {
+                styleTacticalBtn(helpBtn,
+                        showH ? Color.argb(245, 28, 122, 152) : Color.argb(232, 18, 52, 74),
+                        showH ? Color.argb(248, 16, 86, 114) : Color.argb(240, 12, 34, 52),
+                        STROKE_CYAN,
+                        Color.argb(250, 38, 140, 172),
+                        showH ? Color.WHITE : Color.rgb(154, 232, 255), 8);
+            }
         }
 
         if (infoOpen) {
@@ -1053,20 +1152,19 @@ public class MainActivity extends Activity {
         }
 
         if (isExplore) {
-            objStrip.setVisibility(infoOpen ? View.GONE : View.VISIBLE);
+            objStrip.setVisibility((infoOpen || showH) ? View.GONE : View.VISIBLE);
             objStrip.setText(expPack[0]);
             String prompt = expPack[1];
-            interactBtn.setVisibility((!infoOpen && prompt != null && !prompt.isEmpty()) ? View.VISIBLE : View.GONE);
+            interactBtn.setVisibility((!infoOpen && !showH && prompt != null && !prompt.isEmpty()) ? View.VISIBLE : View.GONE);
             if (prompt != null && !prompt.isEmpty()) interactBtn.setText(prompt);
             String zban = expPack[2];
-            if (!infoOpen && zban != null && !zban.isEmpty()) {
+            if (!infoOpen && !showH && zban != null && !zban.isEmpty()) {
                 zoneBannerText.setText(zban);
                 zoneBannerText.setVisibility(View.VISIBLE);
             } else {
                 zoneBannerText.setVisibility(View.GONE);
             }
-            logText.setVisibility((!infoOpen && !lg.isEmpty()) ? View.VISIBLE : View.GONE);
-            helpBanner.setVisibility(View.GONE);
+            logText.setVisibility((!infoOpen && !showH && !lg.isEmpty()) ? View.VISIBLE : View.GONE);
         } else {
             objStrip.setVisibility(View.GONE);
             interactBtn.setVisibility(View.GONE);
@@ -1089,12 +1187,11 @@ public class MainActivity extends Activity {
             preProse.setText(pack[4]);
             preProse.setGravity(isTitle ? Gravity.CENTER_HORIZONTAL : Gravity.START);
             preCtaBtn.setText("[A]  " + pack[5] + "  →");
-            preCtaBtn.setBackground(roundBg(isTitle ? BG_ACTION : Color.argb(230, 24, 52, 74), acc, 6, 1));
+            preCtaBtn.setBackground(roundBg(isTitle ? BG_ACTION : Color.argb(230, 24, 52, 74), acc, 8, 1));
             for (int i = 0; i < 4; ++i) {
                 preDots[i].setBackground(dotDrawable(i == beatIdx ? acc : Color.argb(85, 220, 232, 244)));
             }
             logText.setVisibility(View.GONE);
-            helpBanner.setVisibility(View.GONE);
         } else if (isNarr) {
             int acc = nativeGetSpeakerAccent();
             narrAccent.setBackgroundColor(acc);
@@ -1103,13 +1200,11 @@ public class MainActivity extends Activity {
             narrTitle.setText(pack[2]);
             narrProse.setText(pack[4]);
             narrCtaBtn.setText("[A]  " + pack[5] + "  →");
-            narrCtaBtn.setBackground(roundBg(BG_ACTION, acc, 5, 1));
+            narrCtaBtn.setBackground(roundBg(BG_ACTION, acc, 8, 1));
             logText.setVisibility(View.GONE);
-            helpBanner.setVisibility(View.GONE);
         } else if (isChoice) {
             int sel = nativeGetDlgCursor();
             logText.setVisibility(View.GONE);
-            helpBanner.setVisibility(View.GONE);
             dlgAccent.setBackgroundColor(nativeGetSpeakerAccent());
             dlgTitle.setText(pack[1]);
             dlgSpeaker.setText(pack[2]);
@@ -1117,7 +1212,9 @@ public class MainActivity extends Activity {
             dlgBody.setText(pack[4]);
             for (int i = 0; i < 3; ++i) {
                 boolean active = (i == sel);
-                choiceRows[i].setBackgroundColor(active ? BG_CHOICE_SEL : BG_CHOICE);
+                choiceRows[i].setBackground(roundBg(
+                        active ? BG_CHOICE_SEL : BG_CHOICE,
+                        active ? STROKE_CYAN : STROKE_MUTED, 7, 1));
                 choiceTexts[i].setText((active ? "▶ " : "   ") + pack[7 + i]);
                 choiceTexts[i].setTextColor(active ? Color.WHITE : Color.rgb(218, 232, 244));
                 choiceEffects[i].setText(pack[10 + i]);
@@ -1126,63 +1223,123 @@ public class MainActivity extends Activity {
                 choiceBads[i].setTextColor(active ? Color.rgb(255, 196, 152) : Color.rgb(226, 150, 122));
             }
         } else if (phase == PHASE_COMBAT) {
-            boolean showH = nativeGetShowHelp() != 0;
-            helpBanner.setVisibility(showH ? View.VISIBLE : View.GONE);
-            helpBtn.setBackgroundColor(showH ? BG_ACTION : BG_HUD);
-            logText.setVisibility(lg.isEmpty() ? View.GONE : View.VISIBLE);
+            logText.setVisibility((!showH && !infoOpen && !lg.isEmpty()) ? View.VISIBLE : View.GONE);
 
-            int atkMode = cst & 3;
-            boolean anim = (cst & (1 << 2)) != 0;
-            boolean canAmb = (cst & (1 << 3)) != 0 && !anim;
-            boolean ambOn = (cst & (1 << 4)) != 0;
-            boolean canBrace = (cst & (1 << 5)) != 0 && !anim;
-            boolean braceOn = (cst & (1 << 6)) != 0;
-            boolean canMed = (cst & (1 << 7)) != 0 && !anim;
-            boolean marenAlive = (cst & (1 << 8)) != 0;
-            int charges = (cst >> 9) & 7;
-            boolean veiled = (cst & (1 << 13)) != 0;
-            boolean oranActive = (cst & (1 << 14)) != 0;
-            boolean nilaAlive = (cst & (1 << 16)) != 0;
-            boolean canEmp = (cst & (1 << 17)) != 0 && !anim;
+            if (cst != lastCombatStyleMask) {
+                lastCombatStyleMask = cst;
+                int atkMode = cst & 3;
+                boolean anim = (cst & (1 << 2)) != 0;
+                boolean canAmb = (cst & (1 << 3)) != 0 && !anim;
+                boolean ambOn = (cst & (1 << 4)) != 0;
+                boolean canBrace = (cst & (1 << 5)) != 0 && !anim;
+                boolean braceOn = (cst & (1 << 6)) != 0;
+                boolean canMed = (cst & (1 << 7)) != 0 && !anim;
+                boolean marenAlive = (cst & (1 << 8)) != 0;
+                int charges = (cst >> 9) & 7;
+                boolean veiled = (cst & (1 << 13)) != 0;
+                boolean oranActive = (cst & (1 << 14)) != 0;
+                boolean nilaAlive = (cst & (1 << 16)) != 0;
+                boolean canEmp = (cst & (1 << 17)) != 0 && !anim;
+                boolean multiSquad = (cst & (1 << 18)) != 0;
+                boolean hasEnemies = (cst & (1 << 19)) != 0 && !anim;
 
-            for (int i = 0; i < 3; ++i) {
-                boolean sel = (i == atkMode);
-                atkBtns[i].setBackgroundColor(sel ? BG_CHOICE_SEL : BG_HUD);
-                atkBtns[i].setTextColor(sel ? Color.WHITE : Color.rgb(176, 198, 216));
-                atkBtns[i].setEnabled(!anim);
+                prevTgtBtn.setEnabled(hasEnemies);
+                nextTgtBtn.setEnabled(hasEnemies);
+                styleTacticalBtn(prevTgtBtn,
+                        hasEnemies ? Color.argb(232, 34, 48, 66) : BG_DISABLED,
+                        hasEnemies ? Color.argb(242, 20, 30, 44) : BG_DISABLED,
+                        hasEnemies ? STROKE_CYAN : STROKE_MUTED,
+                        BG_CHIP_PRS, hasEnemies ? Color.rgb(198, 240, 255) : Color.rgb(112, 126, 140), 8);
+                styleTacticalBtn(nextTgtBtn,
+                        hasEnemies ? Color.argb(232, 34, 48, 66) : BG_DISABLED,
+                        hasEnemies ? Color.argb(242, 20, 30, 44) : BG_DISABLED,
+                        hasEnemies ? STROKE_CYAN : STROKE_MUTED,
+                        BG_CHIP_PRS, hasEnemies ? Color.rgb(198, 240, 255) : Color.rgb(112, 126, 140), 8);
+
+                for (int i = 0; i < 3; ++i) {
+                    boolean sel = (i == atkMode);
+                    atkBtns[i].setEnabled(!anim);
+                    styleTacticalBtn(atkBtns[i],
+                            sel ? Color.argb(246, 26, 114, 146) : BG_CHIP_TOP,
+                            sel ? Color.argb(250, 14, 76, 104) : BG_CHIP_BOT,
+                            sel ? STROKE_CYAN : STROKE_SLATE,
+                            Color.argb(252, 42, 142, 176),
+                            sel ? Color.WHITE : Color.rgb(176, 200, 218), 8);
+                }
+
+                ambushBtn.setText(ambOn ? "GUARD ON" : "GUARD · 3");
+                ambushBtn.setEnabled(canAmb && !ambOn);
+                styleTacticalBtn(ambushBtn,
+                        ambOn ? Color.argb(246, 196, 142, 34) : (canAmb ? Color.argb(236, 116, 78, 22) : BG_DISABLED),
+                        ambOn ? Color.argb(250, 148, 102, 18) : (canAmb ? Color.argb(244, 76, 50, 14) : BG_DISABLED),
+                        (ambOn || canAmb) ? STROKE_AMBER : STROKE_MUTED,
+                        Color.argb(248, 168, 116, 28),
+                        (ambOn || canAmb) ? Color.WHITE : Color.rgb(118, 130, 142), 9);
+
+                braceBtn.setText(braceOn ? "BRACED" : "BRACE · 2");
+                braceBtn.setEnabled(canBrace && !braceOn);
+                styleTacticalBtn(braceBtn,
+                        braceOn ? Color.argb(246, 30, 126, 162) : (canBrace ? Color.argb(234, 24, 62, 92) : BG_DISABLED),
+                        braceOn ? Color.argb(250, 18, 88, 118) : (canBrace ? Color.argb(242, 14, 40, 62) : BG_DISABLED),
+                        (braceOn || canBrace) ? STROKE_CYAN : STROKE_MUTED,
+                        Color.argb(248, 36, 112, 146),
+                        (braceOn || canBrace) ? Color.WHITE : Color.rgb(118, 130, 142), 9);
+
+                medBtn.setVisibility(marenAlive ? View.VISIBLE : View.GONE);
+                medBtn.setEnabled(canMed);
+                styleTacticalBtn(medBtn,
+                        canMed ? Color.argb(236, 26, 118, 82) : BG_DISABLED,
+                        canMed ? Color.argb(244, 16, 78, 54) : BG_DISABLED,
+                        canMed ? STROKE_EMER : STROKE_MUTED,
+                        Color.argb(248, 38, 152, 106),
+                        canMed ? Color.WHITE : Color.rgb(118, 130, 142), 9);
+
+                empBtn.setVisibility(nilaAlive ? View.VISIBLE : View.GONE);
+                empBtn.setEnabled(canEmp);
+                styleTacticalBtn(empBtn,
+                        canEmp ? Color.argb(236, 34, 88, 154) : BG_DISABLED,
+                        canEmp ? Color.argb(244, 22, 58, 108) : BG_DISABLED,
+                        canEmp ? STROKE_BLUE : STROKE_MUTED,
+                        Color.argb(248, 50, 118, 194),
+                        canEmp ? Color.WHITE : Color.rgb(118, 130, 142), 9);
+
+                if (veiled) {
+                    shiftBtn.setText("MASKED");
+                    shiftBtn.setEnabled(false);
+                    styleTacticalBtn(shiftBtn,
+                            Color.argb(244, 178, 132, 34), Color.argb(248, 132, 92, 20),
+                            STROKE_AMBER, BG_VEIL, Color.WHITE, 9);
+                } else {
+                    boolean canUse = (charges > 0) && oranActive && !anim;
+                    shiftBtn.setText(charges > 0 ? ("VEIL · " + charges) : "VEIL");
+                    shiftBtn.setEnabled(canUse);
+                    styleTacticalBtn(shiftBtn,
+                            canUse ? Color.argb(236, 28, 102, 124) : BG_DISABLED,
+                            canUse ? Color.argb(244, 18, 66, 84) : BG_DISABLED,
+                            canUse ? STROKE_CYAN : STROKE_MUTED,
+                            Color.argb(248, 42, 136, 160),
+                            canUse ? Color.WHITE : Color.rgb(118, 130, 142), 9);
+                }
+
+                squadBtn.setVisibility(multiSquad ? View.VISIBLE : View.GONE);
+                squadBtn.setEnabled(multiSquad && !anim);
+                styleTacticalBtn(squadBtn,
+                        !anim ? Color.argb(232, 34, 52, 74) : BG_DISABLED,
+                        !anim ? Color.argb(242, 20, 32, 48) : BG_DISABLED,
+                        !anim ? STROKE_SLATE : STROKE_MUTED,
+                        BG_CHIP_PRS, !anim ? FG_IVORY : Color.rgb(118, 130, 142), 9);
+
+                turnBtn.setEnabled(!anim);
+                styleTacticalBtn(turnBtn,
+                        !anim ? Color.argb(242, 26, 118, 102) : BG_DISABLED,
+                        !anim ? Color.argb(248, 16, 78, 68) : BG_DISABLED,
+                        !anim ? STROKE_EMER : STROKE_MUTED,
+                        Color.argb(250, 38, 152, 132),
+                        !anim ? Color.WHITE : Color.rgb(118, 130, 142), 9);
             }
-
-            ambushBtn.setText(ambOn ? "GUARD ON" : "[X] GUARD 3");
-            ambushBtn.setBackgroundColor(ambOn ? BG_VEIL : (canAmb ? Color.argb(228, 126, 86, 20) : BG_DISABLED));
-            ambushBtn.setEnabled(canAmb && !ambOn);
-
-            braceBtn.setText(braceOn ? "BRACED" : "BRACE 2");
-            braceBtn.setBackgroundColor(braceOn ? Color.argb(232, 32, 114, 148) : (canBrace ? BG_CHOICE : BG_DISABLED));
-            braceBtn.setEnabled(canBrace && !braceOn);
-
-            medBtn.setVisibility(marenAlive ? View.VISIBLE : View.GONE);
-            medBtn.setBackgroundColor(canMed ? Color.argb(228, 28, 120, 78) : BG_DISABLED);
-            medBtn.setEnabled(canMed);
-
-            empBtn.setVisibility(nilaAlive ? View.VISIBLE : View.GONE);
-            empBtn.setBackgroundColor(canEmp ? Color.argb(228, 36, 98, 160) : BG_DISABLED);
-            empBtn.setEnabled(canEmp);
-
-            if (veiled) {
-                shiftBtn.setText("MASKED");
-                shiftBtn.setBackgroundColor(BG_VEIL);
-                shiftBtn.setEnabled(false);
-            } else {
-                shiftBtn.setText(charges > 0 ? "SHIFT" : "SHIFT (0)");
-                boolean canUse = (charges > 0) && oranActive && !anim;
-                shiftBtn.setBackgroundColor(canUse ? BG_ACTION : BG_DISABLED);
-                shiftBtn.setEnabled(canUse);
-            }
-            turnBtn.setEnabled(!anim);
-            turnBtn.setBackgroundColor(anim ? BG_DISABLED : BG_CHOICE);
         } else if (phase == PHASE_ENDED) {
             logText.setVisibility(View.GONE);
-            helpBanner.setVisibility(View.GONE);
+            helpOverlay.setVisibility(View.GONE);
             endBody.setText(nativeGetSummaryText());
         }
     }
@@ -1246,37 +1403,38 @@ public class MainActivity extends Activity {
         root.addView(labelView, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
-        // Top-left HUD strip
+        // Top-left HUD strip (frosted tactical pill)
         hudText = new TextView(this);
-        hudText.setTextColor(Color.rgb(232, 242, 250));
-        hudText.setBackgroundColor(BG_HUD);
-        hudText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.0f);
+        hudText.setTextColor(FG_IVORY);
+        hudText.setBackground(roundBg(BG_DOCK, STROKE_SLATE, 9, 1));
+        hudText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.8f);
         hudText.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        hudText.setPadding(18, 9, 18, 9);
+        hudText.setLetterSpacing(0.03f);
+        hudText.setPadding(dp(13), dp(6), dp(13), dp(6));
         final FrameLayout.LayoutParams hudLp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP | Gravity.START);
-        hudLp.setMargins(20, 14, 0, 0);
+        hudLp.setMargins(dp(14), dp(10), 0, 0);
         root.addView(hudText, hudLp);
 
         // Objective strip (top-left during free-stick exploration)
         objStrip = new TextView(this);
-        objStrip.setTextColor(Color.rgb(255, 224, 128));
-        objStrip.setBackgroundColor(Color.argb(185, 14, 22, 34));
-        objStrip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.2f);
+        objStrip.setTextColor(Color.rgb(255, 224, 134));
+        objStrip.setBackground(roundBg(BG_DOCK, Color.argb(145, 244, 184, 72), 8, 1));
+        objStrip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.0f);
         objStrip.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        objStrip.setPadding(16, 7, 16, 7);
+        objStrip.setPadding(dp(11), dp(5), dp(11), dp(5));
         final FrameLayout.LayoutParams objLp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP | Gravity.START);
-        objLp.setMargins(20, 62, 0, 0);
+        objLp.setMargins(dp(14), dp(46), 0, 0);
         objStrip.setVisibility(View.GONE);
         root.addView(objStrip, objLp);
 
         // District transition literary banner (top-center)
         zoneBannerText = new TextView(this);
         zoneBannerText.setTextColor(FG_IVORY);
-        zoneBannerText.setBackground(roundBg(Color.argb(190, 10, 16, 26), Color.argb(120, 224, 232, 240), 6, 1));
+        zoneBannerText.setBackground(roundBg(Color.argb(200, 10, 16, 26), Color.argb(130, 224, 232, 240), 9, 1));
         zoneBannerText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f);
         zoneBannerText.setTypeface(Typeface.SERIF, Typeface.BOLD);
         zoneBannerText.setLetterSpacing(0.14f);
@@ -1289,59 +1447,57 @@ public class MainActivity extends Activity {
         zoneBannerText.setVisibility(View.GONE);
         root.addView(zoneBannerText, zbLp);
 
-        // First-turn quick guide right below top HUD (combat)
-        helpBanner = new TextView(this);
-        helpBanner.setTextColor(Color.rgb(230, 242, 252));
-        helpBanner.setBackgroundColor(BG_HELP);
-        helpBanner.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.2f);
-        helpBanner.setLineSpacing(2.0f, 1.12f);
-        helpBanner.setPadding(18, 8, 18, 8);
-        helpBanner.setText(
-                "COMBAT: Clear active enemies; announced reserves join later. Crates/walls/pillars grant cover.\n" +
-                "ENEMIES: SCOUT flanks · RIFLEMAN seeks range/high ground · SUPPRESSOR pins AP · LEADER focuses wounded.\n" +
-                "LB = Attack Mode (SNAP 3AP · AIMED 5AP · SUPP 4AP) · X = GUARD ZONE (3AP · this round) · B on unit = BRACE · Y = End Turn");
-        final FrameLayout.LayoutParams helpLp = new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
-                Gravity.TOP | Gravity.START);
-        helpLp.setMargins(20, 74, 24, 0);
-        root.addView(helpBanner, helpLp);
-
-        // Top-right mini pills (SFX, WHO, SAV, LD, ?, CAM, RST)
+        // Top-right frosted utility dock (SFX, NOTES, SAVE, LOAD, CAM, ?, RST)
         topBar = new LinearLayout(this);
         topBar.setOrientation(LinearLayout.HORIZONTAL);
+        topBar.setGravity(Gravity.CENTER_VERTICAL);
+        topBar.setBackground(roundBg(BG_DOCK, STROKE_SLATE, 10, 1));
+        topBar.setPadding(dp(5), dp(4), dp(5), dp(4));
+
         sfxBtn = makeChip("SFX", BG_HUD);
         sfxBtn.setOnClickListener(v -> toggleMute());
-        Button whoBtn = makeChip("WHO", Color.argb(215, 22, 62, 86));
+        Button whoBtn = makeChip("NOTES", Color.argb(228, 22, 62, 86));
+        styleTacticalBtn(whoBtn, Color.argb(234, 24, 72, 98), Color.argb(242, 14, 46, 66),
+                STROKE_CYAN, Color.argb(248, 34, 96, 128), Color.rgb(198, 242, 255), 8);
         whoBtn.setOnClickListener(v -> runGlThenSync(MainActivity::nativeShowDossier));
-        saveBtn = makeChip("SAV", BG_HUD);
+        saveBtn = makeChip("SAVE", BG_HUD);
         saveBtn.setOnClickListener(v -> doQuickSave());
-        loadBtn = makeChip("LD", BG_HUD);
+        loadBtn = makeChip("LOAD", BG_HUD);
         loadBtn.setOnClickListener(v -> doQuickLoad());
+        Button camBtn = makeChip("CAM", BG_HUD);
+        styleTacticalBtn(camBtn, BG_CHIP_TOP, BG_CHIP_BOT, STROKE_SLATE, BG_CHIP_PRS, FG_IVORY, 8);
+        camBtn.setOnClickListener(v -> glView.queueEvent(MainActivity::nativeRecenter));
         helpBtn = makeChip("?", BG_HUD);
         helpBtn.setOnClickListener(v -> runGlThenSync(MainActivity::nativeToggleHelp));
-        Button camBtn = makeChip("CAM", BG_HUD);
-        camBtn.setOnClickListener(v -> glView.queueEvent(MainActivity::nativeRecenter));
         Button rstBtn = makeChip("RST", BG_WARN);
+        styleTacticalBtn(rstBtn, Color.argb(234, 134, 44, 52), Color.argb(244, 92, 28, 34),
+                STROKE_CRIM, Color.argb(250, 168, 56, 64), Color.rgb(255, 228, 228), 8);
         rstBtn.setOnClickListener(v -> runGlThenSync(MainActivity::nativeReset));
-        View[] chips = { sfxBtn, whoBtn, saveBtn, loadBtn, helpBtn, camBtn, rstBtn };
+
+        Button[] chips = { sfxBtn, whoBtn, saveBtn, loadBtn, camBtn, helpBtn, rstBtn };
         for (int i = 0; i < chips.length; ++i) {
+            chips[i].setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.6f);
+            chips[i].setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+            chips[i].setPadding(dp(9), dp(5), dp(9), dp(5));
             LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
             if (i > 0) clp.setMargins(dp(4), 0, 0, 0);
             topBar.addView(chips[i], clp);
         }
+        helpBtn.setMinWidth(dp(30));
         final FrameLayout.LayoutParams topBarLp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP | Gravity.END);
-        topBarLp.setMargins(0, 14, 20, 0);
+        topBarLp.setMargins(0, dp(10), dp(14), 0);
         root.addView(topBar, topBarLp);
 
         // Context interact prompt button (bottom-center in exploration)
-        interactBtn = makeChip("[A]  INTERACT", Color.argb(235, 22, 92, 118));
-        interactBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.2f);
+        interactBtn = makeChip("INTERACT", Color.argb(235, 22, 92, 118));
+        interactBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.8f);
         interactBtn.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        interactBtn.setBackground(roundBg(Color.argb(235, 18, 66, 86), Color.rgb(112, 224, 255), 8, 1));
-        interactBtn.setPadding(dp(22), dp(10), dp(22), dp(10));
+        styleTacticalBtn(interactBtn, Color.argb(242, 24, 98, 126), Color.argb(248, 14, 62, 84),
+                STROKE_CYAN, Color.argb(252, 36, 126, 158), Color.WHITE, 10);
+        interactBtn.setPadding(dp(22), dp(9), dp(22), dp(9));
         interactBtn.setOnClickListener(v -> runGlThenSync(MainActivity::nativeInteract));
         final FrameLayout.LayoutParams intLp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
@@ -1353,7 +1509,7 @@ public class MainActivity extends Activity {
         // Lore / NPC / Shop info modal card
         infoCard = new LinearLayout(this);
         infoCard.setOrientation(LinearLayout.VERTICAL);
-        infoCard.setBackground(roundBg(BG_CARD, Color.rgb(112, 204, 240), 8, 1));
+        infoCard.setBackground(roundBg(BG_CARD, STROKE_CYAN, 11, 1));
         infoCard.setPadding(dp(26), dp(20), dp(26), dp(18));
         infoKicker = new TextView(this);
         infoKicker.setTextColor(Color.rgb(112, 224, 255));
@@ -1375,7 +1531,9 @@ public class MainActivity extends Activity {
         infoBody.setLineSpacing(dp(3), 1.18f);
         infoScroll.addView(infoBody);
         infoCard.addView(infoScroll, new LinearLayout.LayoutParams(dp(460), LinearLayout.LayoutParams.WRAP_CONTENT));
-        Button closeInfoBtn = makeChip("[A]  CLOSE", BG_ACTION);
+        Button closeInfoBtn = makeChip("CLOSE", BG_ACTION);
+        styleTacticalBtn(closeInfoBtn, Color.argb(242, 26, 114, 142), Color.argb(248, 16, 74, 96),
+                STROKE_CYAN, Color.argb(252, 38, 142, 174), Color.WHITE, 9);
         closeInfoBtn.setPadding(dp(22), dp(8), dp(22), dp(8));
         closeInfoBtn.setOnClickListener(v -> runGlThenSync(MainActivity::nativeCloseInfo));
         LinearLayout.LayoutParams ciLp = new LinearLayout.LayoutParams(
@@ -1389,31 +1547,65 @@ public class MainActivity extends Activity {
         infoCard.setVisibility(View.GONE);
         root.addView(infoCard, infoLp);
 
-        // Bottom-left compact event banner
+        // Bottom-left compact event / shot-preview pill
         logText = new TextView(this);
         logText.setTextColor(Color.rgb(236, 244, 248));
-        logText.setBackgroundColor(BG_HUD);
-        logText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.6f);
-        logText.setPadding(18, 10, 18, 10);
-        logText.setMaxWidth(dp(400));
+        logText.setBackground(roundBg(BG_DOCK, STROKE_SLATE, 9, 1));
+        logText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.4f);
+        logText.setTypeface(Typeface.MONOSPACE, Typeface.NORMAL);
+        logText.setPadding(dp(13), dp(7), dp(13), dp(7));
+        logText.setMaxWidth(dp(390));
         final FrameLayout.LayoutParams logLp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.BOTTOM | Gravity.START);
-        logLp.setMargins(20, 0, 0, 16);
+        logLp.setMargins(dp(14), 0, 0, dp(12));
         root.addView(logText, logLp);
 
-        // Bottom-right compact 2-row tactical bar
+        // Bottom-right sleek glass 2-row tactical dock (clean buttons; no inline hint clutter)
         combatBar = new LinearLayout(this);
         combatBar.setOrientation(LinearLayout.VERTICAL);
         combatBar.setGravity(Gravity.END);
+        combatBar.setBackground(roundBg(BG_DOCK, STROKE_SLATE, 12, 1));
+        combatBar.setPadding(dp(8), dp(7), dp(8), dp(7));
 
         LinearLayout modeRow = new LinearLayout(this);
         modeRow.setOrientation(LinearLayout.HORIZONTAL);
-        String[] modeLabels = { "[LB] SNAP 3", "AIMED 5", "SUPP 4" };
+        modeRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        prevTgtBtn = makeChip("◀", BG_HUD);
+        prevTgtBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+        prevTgtBtn.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        prevTgtBtn.setPadding(dp(10), dp(5), dp(10), dp(5));
+        prevTgtBtn.setOnClickListener(v -> runGlThenSync(MainActivity::nativePadPrevEnemy));
+        modeRow.addView(prevTgtBtn);
+
+        TextView tgtTag = new TextView(this);
+        tgtTag.setText("TGT");
+        tgtTag.setTextColor(FG_MUTED);
+        tgtTag.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.8f);
+        tgtTag.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        tgtTag.setLetterSpacing(0.10f);
+        tgtTag.setPadding(dp(6), 0, dp(6), 0);
+        modeRow.addView(tgtTag);
+
+        nextTgtBtn = makeChip("▶", BG_HUD);
+        nextTgtBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+        nextTgtBtn.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        nextTgtBtn.setPadding(dp(10), dp(5), dp(10), dp(5));
+        nextTgtBtn.setOnClickListener(v -> runGlThenSync(MainActivity::nativePadNextEnemy));
+        modeRow.addView(nextTgtBtn);
+
+        View modeDiv = new View(this);
+        modeDiv.setBackgroundColor(Color.argb(95, 130, 162, 188));
+        LinearLayout.LayoutParams divLp = new LinearLayout.LayoutParams(dp(1), dp(18));
+        divLp.setMargins(dp(8), 0, dp(8), 0);
+        modeRow.addView(modeDiv, divLp);
+
+        String[] modeLabels = { "SNAP · 3", "AIMED · 5", "SUPP · 4" };
         for (int i = 0; i < 3; ++i) {
             final int m = i;
-            Button b = makeChip(modeLabels[i], i == 0 ? BG_CHOICE_SEL : BG_HUD);
-            b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.6f);
+            Button b = makeChip(modeLabels[i], BG_HUD);
+            b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.4f);
             b.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
             b.setPadding(dp(10), dp(5), dp(10), dp(5));
             b.setOnClickListener(v -> runGlThenSync(() -> nativeSetAtkMode(m)));
@@ -1423,43 +1615,40 @@ public class MainActivity extends Activity {
             modeRow.addView(b, mlp);
             atkBtns[i] = b;
         }
-        combatBar.addView(modeRow);
+        combatBar.addView(modeRow, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         LinearLayout actRow = new LinearLayout(this);
         actRow.setOrientation(LinearLayout.HORIZONTAL);
-        ambushBtn = makeChip("[X] GUARD 3", Color.argb(228, 126, 86, 20));
-        ambushBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.8f);
-        ambushBtn.setPadding(dp(10), dp(7), dp(10), dp(7));
+        actRow.setGravity(Gravity.CENTER_VERTICAL);
+        ambushBtn = makeChip("GUARD · 3", BG_HUD);
         ambushBtn.setOnClickListener(v -> runGlThenSync(MainActivity::nativeAmbush));
 
-        braceBtn = makeChip("BRACE 2", BG_CHOICE);
-        braceBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.8f);
-        braceBtn.setPadding(dp(10), dp(7), dp(10), dp(7));
+        braceBtn = makeChip("BRACE · 2", BG_HUD);
         braceBtn.setOnClickListener(v -> runGlThenSync(MainActivity::nativeBrace));
 
-        medBtn = makeChip("MED +12", Color.argb(228, 28, 120, 78));
-        medBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.8f);
-        medBtn.setPadding(dp(10), dp(7), dp(10), dp(7));
+        medBtn = makeChip("MED +12", BG_HUD);
         medBtn.setOnClickListener(v -> runGlThenSync(MainActivity::nativeMed));
 
-        empBtn = makeChip("EMP 3", Color.argb(228, 36, 98, 160));
-        empBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.8f);
-        empBtn.setPadding(dp(10), dp(7), dp(10), dp(7));
+        empBtn = makeChip("EMP · 3", BG_HUD);
         empBtn.setOnClickListener(v -> runGlThenSync(MainActivity::nativeEmp));
         empBtn.setVisibility(View.GONE);
 
-        shiftBtn = makeChip("SHIFT", BG_ACTION);
-        shiftBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.8f);
-        shiftBtn.setPadding(dp(10), dp(7), dp(10), dp(7));
+        shiftBtn = makeChip("VEIL", BG_HUD);
         shiftBtn.setOnClickListener(v -> runGlThenSync(MainActivity::nativeShift));
 
-        turnBtn = makeChip("[Y] END", BG_CHOICE);
-        turnBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.2f);
-        turnBtn.setPadding(dp(14), dp(7), dp(14), dp(7));
+        squadBtn = makeChip("UNIT ↻", BG_HUD);
+        squadBtn.setOnClickListener(v -> runGlThenSync(MainActivity::nativeCycleSquad));
+        squadBtn.setVisibility(View.GONE);
+
+        turnBtn = makeChip("END TURN", BG_ACTION);
         turnBtn.setOnClickListener(v -> runGlThenSync(MainActivity::nativeEndTurn));
 
-        Button[] ab = { ambushBtn, braceBtn, medBtn, empBtn, shiftBtn, turnBtn };
+        Button[] ab = { ambushBtn, braceBtn, medBtn, empBtn, shiftBtn, squadBtn, turnBtn };
         for (int i = 0; i < ab.length; ++i) {
+            ab[i].setTextSize(TypedValue.COMPLEX_UNIT_SP, i == ab.length - 1 ? 9.8f : 9.4f);
+            ab[i].setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+            ab[i].setPadding(dp(i == ab.length - 1 ? 13 : 10), dp(7), dp(i == ab.length - 1 ? 13 : 10), dp(7));
             LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
             if (i > 0) alp.setMargins(dp(4), 0, 0, 0);
@@ -1467,14 +1656,125 @@ public class MainActivity extends Activity {
         }
         LinearLayout.LayoutParams actRowLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        actRowLp.setMargins(0, dp(4), 0, 0);
+        actRowLp.setMargins(0, dp(5), 0, 0);
         combatBar.addView(actRow, actRowLp);
 
         final FrameLayout.LayoutParams cBarLp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.BOTTOM | Gravity.END);
-        cBarLp.setMargins(0, 0, 18, 12);
+        cBarLp.setMargins(0, 0, dp(14), dp(12));
         root.addView(combatBar, cBarLp);
+
+        // On-demand Controls & Tactical Field Guide (hidden until user taps '?' or presses SELECT)
+        helpOverlay = new FrameLayout(this);
+        helpOverlay.setBackgroundColor(BG_SCRIM);
+        helpOverlay.setClickable(true);
+        helpOverlay.setFocusable(false);
+        helpOverlay.setOnClickListener(v -> runGlThenSync(MainActivity::nativeToggleHelp));
+
+        LinearLayout guideCard = new LinearLayout(this);
+        guideCard.setOrientation(LinearLayout.VERTICAL);
+        guideCard.setBackground(roundBg(BG_CARD, STROKE_CYAN, 12, 1));
+        guideCard.setPadding(dp(20), dp(14), dp(20), dp(14));
+        guideCard.setClickable(true);
+        guideCard.setFocusable(false);
+
+        LinearLayout gHdr = new LinearLayout(this);
+        gHdr.setOrientation(LinearLayout.HORIZONTAL);
+        gHdr.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout gTitleCol = new LinearLayout(this);
+        gTitleCol.setOrientation(LinearLayout.VERTICAL);
+        TextView gKick = new TextView(this);
+        gKick.setText("ON-DEMAND REFERENCE  ·  [?] OR [SELECT] TO TOGGLE");
+        gKick.setTextColor(Color.rgb(112, 224, 255));
+        gKick.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.8f);
+        gKick.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        gKick.setLetterSpacing(0.12f);
+        gTitleCol.addView(gKick);
+        TextView gTitle = new TextView(this);
+        gTitle.setText("Tactical Field Guide & Controls");
+        gTitle.setTextColor(FG_IVORY);
+        gTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16.5f);
+        gTitle.setTypeface(Typeface.SERIF, Typeface.BOLD);
+        gTitleCol.addView(gTitle);
+        gHdr.addView(gTitleCol, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.0f));
+
+        Button closeGuideBtn = makeChip("CLOSE  [B]", BG_ACTION);
+        styleTacticalBtn(closeGuideBtn, Color.argb(242, 26, 114, 142), Color.argb(248, 16, 74, 96),
+                STROKE_CYAN, Color.argb(252, 38, 142, 174), Color.WHITE, 8);
+        closeGuideBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.8f);
+        closeGuideBtn.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        closeGuideBtn.setPadding(dp(14), dp(6), dp(14), dp(6));
+        closeGuideBtn.setOnClickListener(v -> runGlThenSync(MainActivity::nativeToggleHelp));
+        gHdr.addView(closeGuideBtn);
+        guideCard.addView(gHdr);
+
+        View gRule = new View(this);
+        gRule.setBackgroundColor(Color.argb(90, 92, 214, 242));
+        LinearLayout.LayoutParams grLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1));
+        grLp.setMargins(0, dp(8), 0, dp(10));
+        guideCard.addView(gRule, grLp);
+
+        ScrollView gScroll = new ScrollView(this);
+        gScroll.setVerticalScrollBarEnabled(false);
+        LinearLayout gCols = new LinearLayout(this);
+        gCols.setOrientation(LinearLayout.HORIZONTAL);
+
+        LinearLayout leftCol = new LinearLayout(this);
+        leftCol.setOrientation(LinearLayout.VERTICAL);
+        TextView colL = new TextView(this);
+        colL.setText("CONTROLLER");
+        colL.setTextColor(Color.rgb(154, 232, 255));
+        colL.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.2f);
+        colL.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        colL.setLetterSpacing(0.14f);
+        colL.setPadding(0, 0, 0, dp(4));
+        leftCol.addView(colL);
+        leftCol.addView(makeGuideRow("LB / RB", STROKE_CYAN, "Cycle prev / next enemy (Combat) · Snap camera ±45° (Explore)"));
+        leftCol.addView(makeGuideRow("L-STICK", STROKE_SLATE, "Move cursor or walk freely · D-Pad steps tile by tile"));
+        leftCol.addView(makeGuideRow("A", STROKE_EMER, "Move, Fire, Interact, or Confirm"));
+        leftCol.addView(makeGuideRow("B", STROKE_SLATE, "Focus unit · Press again on unit to Brace · Close guide"));
+        leftCol.addView(makeGuideRow("X", STROKE_CYAN, "Cycle Shot Mode (Snap / Aimed / Supp) · Notes in Explore"));
+        leftCol.addView(makeGuideRow("Y", STROKE_AMBER, "Guard Zone overwatch (3 AP) · Quick Save in Explore"));
+        leftCol.addView(makeGuideRow("L3 / R3", STROKE_BLUE, "L3 Signature Skill (Veil/Med/EMP) · R3 Switch Squad Unit"));
+        leftCol.addView(makeGuideRow("START", STROKE_EMER, "End Turn (Combat) · Toggle Guide (Explore)"));
+        leftCol.addView(makeGuideRow("R-STICK", STROKE_SLATE, "Orbit camera · LT / RT zoom in & out"));
+
+        View colDiv = new View(this);
+        colDiv.setBackgroundColor(Color.argb(65, 130, 162, 188));
+        LinearLayout.LayoutParams cdLp = new LinearLayout.LayoutParams(dp(1), LinearLayout.LayoutParams.MATCH_PARENT);
+        cdLp.setMargins(dp(14), 0, dp(14), 0);
+
+        LinearLayout rightCol = new LinearLayout(this);
+        rightCol.setOrientation(LinearLayout.VERTICAL);
+        TextView colR = new TextView(this);
+        colR.setText("TACTICS & TOUCH");
+        colR.setTextColor(Color.rgb(255, 214, 126));
+        colR.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.2f);
+        colR.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        colR.setLetterSpacing(0.14f);
+        colR.setPadding(0, 0, 0, dp(4));
+        rightCol.addView(colR);
+        rightCol.addView(makeGuideRow("SHOTS", STROKE_CYAN, "SNAP (3 AP) quick · AIMED (5 AP) accurate & high crit · SUPP (4 AP) pins enemy AP"));
+        rightCol.addView(makeGuideRow("COVER", STROKE_AMBER, "Walls, crates & pillars shield against incoming fire; stairs & raised decks grant height advantage"));
+        rightCol.addView(makeGuideRow("SQUAD", STROKE_EMER, "Oran uses Veil Mask · Maren heals (+12 HP) · Nila fires EMP to stun & strip AP"));
+        rightCol.addView(makeGuideRow("FOES", STROKE_CRIM, "SCOUT flanks · RIFLEMAN holds range/height · SUPPRESSOR drains AP · LEADER targets wounded"));
+        rightCol.addView(makeGuideRow("TOUCH", STROKE_SLATE, "Tap tile to move · Tap enemy to target/fire · Tap squadmate to switch · 1-finger drag orbits, 2-finger pan/zoom"));
+
+        gCols.addView(leftCol, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.05f));
+        gCols.addView(colDiv, cdLp);
+        gCols.addView(rightCol, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.95f));
+        gScroll.addView(gCols);
+        guideCard.addView(gScroll, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        int guideW = Math.min(dp(660), Math.max(dp(420), getResources().getDisplayMetrics().widthPixels - dp(56)));
+        final FrameLayout.LayoutParams gCardLp = new FrameLayout.LayoutParams(
+                guideW, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
+        helpOverlay.addView(guideCard, gCardLp);
+        helpOverlay.setVisibility(View.GONE);
+        root.addView(helpOverlay, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
         // Full-screen literary Prelude / Title Card overlay (drifting 3D cistern visible underneath)
         preludeOverlay = new FrameLayout(this);
@@ -1746,22 +2046,25 @@ public class MainActivity extends Activity {
         // Ending / aftermath card
         endCard = new LinearLayout(this);
         endCard.setOrientation(LinearLayout.VERTICAL);
-        endCard.setBackgroundColor(BG_CARD);
-        endCard.setPadding(36, 24, 36, 24);
+        endCard.setBackground(roundBg(BG_CARD, STROKE_CYAN, 12, 1));
+        endCard.setPadding(dp(28), dp(20), dp(28), dp(20));
         endCard.setGravity(Gravity.CENTER_HORIZONTAL);
         endBody = new TextView(this);
-        endBody.setTextColor(Color.rgb(235, 245, 250));
+        endBody.setTextColor(FG_IVORY);
         endBody.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
         endBody.setGravity(Gravity.CENTER);
-        endBody.setLineSpacing(4.0f, 1.15f);
+        endBody.setLineSpacing(dp(3), 1.16f);
         endCard.addView(endBody);
-        Button replayBtn = makeChip("[A] PLAY AGAIN", BG_ACTION);
-        replayBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
-        replayBtn.setPadding(40, 14, 40, 14);
+        Button replayBtn = makeChip("PLAY AGAIN", BG_ACTION);
+        styleTacticalBtn(replayBtn, Color.argb(244, 26, 118, 102), Color.argb(250, 16, 78, 68),
+                STROKE_EMER, Color.argb(252, 38, 152, 132), Color.WHITE, 9);
+        replayBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        replayBtn.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        replayBtn.setPadding(dp(28), dp(10), dp(28), dp(10));
         replayBtn.setOnClickListener(v -> runGlThenSync(MainActivity::nativeReset));
         LinearLayout.LayoutParams rpLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        rpLp.setMargins(0, 18, 0, 0);
+        rpLp.setMargins(0, dp(14), 0, 0);
         endCard.addView(replayBtn, rpLp);
         final FrameLayout.LayoutParams endLp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
@@ -1782,21 +2085,20 @@ public class MainActivity extends Activity {
                     safeBottom = dc.getSafeInsetBottom();
                 }
             }
-            hudLp.setMargins(20 + safeLeft, 14 + safeTop, 0, 0);
+            hudLp.setMargins(dp(14) + safeLeft, dp(10) + safeTop, 0, 0);
             hudText.setLayoutParams(hudLp);
-            objLp.setMargins(20 + safeLeft, 62 + safeTop, 0, 0);
+            objLp.setMargins(dp(14) + safeLeft, dp(46) + safeTop, 0, 0);
             objStrip.setLayoutParams(objLp);
             zbLp.setMargins(0, dp(36) + safeTop, 0, 0);
             zoneBannerText.setLayoutParams(zbLp);
             intLp.setMargins(0, 0, 0, dp(22) + safeBottom);
             interactBtn.setLayoutParams(intLp);
-            helpLp.setMargins(20 + safeLeft, 74 + safeTop, 24 + safeRight, 0);
-            helpBanner.setLayoutParams(helpLp);
-            topBarLp.setMargins(0, 14 + safeTop, 20 + safeRight, 0);
+            helpOverlay.setPadding(dp(16) + safeLeft, dp(14) + safeTop, dp(16) + safeRight, dp(14) + safeBottom);
+            topBarLp.setMargins(0, dp(10) + safeTop, dp(14) + safeRight, 0);
             topBar.setLayoutParams(topBarLp);
-            logLp.setMargins(20 + safeLeft, 0, 0, 18 + safeBottom);
+            logLp.setMargins(dp(14) + safeLeft, 0, 0, dp(12) + safeBottom);
             logText.setLayoutParams(logLp);
-            cBarLp.setMargins(0, 0, 20 + safeRight, 16 + safeBottom);
+            cBarLp.setMargins(0, 0, dp(14) + safeRight, dp(12) + safeBottom);
             combatBar.setLayoutParams(cBarLp);
             preInner.setPadding(dp(44) + safeLeft, dp(18) + safeTop, dp(44) + safeRight, dp(16) + safeBottom);
             narrLp.setMargins(dp(24) + safeLeft, 0, dp(24) + safeRight, dp(12) + safeBottom);
@@ -1814,12 +2116,16 @@ public class MainActivity extends Activity {
     private Button makeChip(String label, int bg) {
         Button b = new Button(this);
         b.setText(label);
+        b.setAllCaps(false);
+        b.setSingleLine(true);
         b.setFocusable(false);
         b.setFocusableInTouchMode(false);
-        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
-        b.setTextColor(Color.WHITE);
-        b.setBackgroundColor(bg);
-        b.setPadding(22, 8, 22, 8);
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.6f);
+        b.setTextColor(FG_IVORY);
+        b.setBackground(tacticalBtnBg(bg, BG_CHIP_BOT, STROKE_SLATE, BG_CHIP_PRS, 8));
+        b.setPadding(dp(12), dp(6), dp(12), dp(6));
+        b.setMinHeight(0);
+        b.setMinWidth(0);
         b.setMinimumHeight(0);
         b.setMinimumWidth(0);
         return b;
@@ -1840,7 +2146,9 @@ public class MainActivity extends Activity {
             (keyCode == KeyEvent.KEYCODE_BUTTON_A || keyCode == KeyEvent.KEYCODE_BUTTON_B ||
              keyCode == KeyEvent.KEYCODE_BUTTON_X || keyCode == KeyEvent.KEYCODE_BUTTON_Y ||
              keyCode == KeyEvent.KEYCODE_BUTTON_L1 || keyCode == KeyEvent.KEYCODE_BUTTON_R1 ||
-             keyCode == KeyEvent.KEYCODE_BUTTON_START || keyCode == KeyEvent.KEYCODE_BUTTON_SELECT)) {
+             keyCode == KeyEvent.KEYCODE_BUTTON_THUMBL || keyCode == KeyEvent.KEYCODE_BUTTON_THUMBR ||
+             keyCode == KeyEvent.KEYCODE_BUTTON_START || keyCode == KeyEvent.KEYCODE_BUTTON_SELECT ||
+             keyCode == KeyEvent.KEYCODE_MENU || keyCode == KeyEvent.KEYCODE_BUTTON_MODE)) {
             return true;
         }
         switch (keyCode) {
@@ -1872,31 +2180,57 @@ public class MainActivity extends Activity {
                     runGlThenSync(MainActivity::nativePadCancel);
                     return true;
                 }
+                if (keyCode == KeyEvent.KEYCODE_BUTTON_B) {
+                    runGlThenSync(MainActivity::nativeCloseInfo);
+                    return true;
+                }
                 return super.onKeyDown(keyCode, event);
             }
             case KeyEvent.KEYCODE_BUTTON_X:
-                runGlThenSync(MainActivity::nativeAmbush);
+                runGlThenSync(() -> {
+                    int p = nativeGetPhase();
+                    if (p == PHASE_COMBAT) nativeCycleAtkMode();
+                    else if (p == PHASE_EXPLORE) nativeShowDossier();
+                });
                 return true;
             case KeyEvent.KEYCODE_BUTTON_Y:
                 if (lastIsPrelude) {
                     runGlThenSync(MainActivity::nativeSkipPrelude);
                 } else if (lastPhase == PHASE_CINE) {
                     runGlThenSync(MainActivity::nativeSkipCine);
+                } else if (lastPhase == PHASE_EXPLORE) {
+                    doQuickSave();
                 } else {
-                    runGlThenSync(MainActivity::nativeEndTurn);
+                    runGlThenSync(MainActivity::nativeAmbush);
                 }
                 return true;
             case KeyEvent.KEYCODE_BUTTON_L1:
-                runGlThenSync(MainActivity::nativeCycleAtkMode);
+                runGlThenSync(() -> {
+                    int p = nativeGetPhase();
+                    if (p == PHASE_COMBAT) nativePadPrevEnemy();
+                    else if (p == PHASE_EXPLORE) nativeOrbit(-0.785398f, 0.0f);
+                });
                 return true;
             case KeyEvent.KEYCODE_BUTTON_R1:
-                runGlThenSync(MainActivity::nativePadNextEnemy);
+                runGlThenSync(() -> {
+                    int p = nativeGetPhase();
+                    if (p == PHASE_COMBAT) nativePadNextEnemy();
+                    else if (p == PHASE_EXPLORE) nativeOrbit(0.785398f, 0.0f);
+                });
                 return true;
             case KeyEvent.KEYCODE_BUTTON_THUMBL:
-                runGlThenSync(MainActivity::nativeShift);
+                runGlThenSync(() -> {
+                    int p = nativeGetPhase();
+                    if (p == PHASE_COMBAT) nativeActivateSpecial();
+                    else if (p == PHASE_EXPLORE) nativeRecenter();
+                });
                 return true;
             case KeyEvent.KEYCODE_BUTTON_THUMBR:
-                doQuickSave();
+                runGlThenSync(() -> {
+                    int p = nativeGetPhase();
+                    if (p == PHASE_COMBAT) nativeCycleSquad();
+                    else if (p == PHASE_EXPLORE) nativeRecenter();
+                });
                 return true;
             case KeyEvent.KEYCODE_BUTTON_L2:
                 l2Held = true;
@@ -1910,23 +2244,19 @@ public class MainActivity extends Activity {
                 runGlThenSync(() -> {
                     int p = nativeGetPhase();
                     if (p == PHASE_COMBAT) nativeEndTurn();
+                    else if (p == PHASE_EXPLORE) nativeToggleHelp();
                     else nativePadConfirm();
                 });
                 return true;
-            case KeyEvent.KEYCODE_BUTTON_SELECT: {
-                long now = SystemClock.uptimeMillis();
-                if (nativeGetPhase() == PHASE_ENDED || (now - lastSelectMs) < 1800L) {
-                    lastSelectMs = 0L;
-                    localNotice = null;
-                    runGlThenSync(MainActivity::nativeReset);
-                } else {
-                    lastSelectMs = now;
-                    localNotice = "Press Select again to restart Act I";
-                    localNoticeUntilMs = now + 1800L;
-                    syncUi();
-                }
+            case KeyEvent.KEYCODE_BUTTON_SELECT:
+            case KeyEvent.KEYCODE_MENU:
+            case KeyEvent.KEYCODE_BUTTON_MODE:
+                runGlThenSync(() -> {
+                    int p = nativeGetPhase();
+                    if (p == PHASE_ENDED) nativeReset();
+                    else if (p == PHASE_COMBAT || p == PHASE_EXPLORE) nativeToggleHelp();
+                });
                 return true;
-            }
             default:
                 return super.onKeyDown(keyCode, event);
         }
