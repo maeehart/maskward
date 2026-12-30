@@ -11,15 +11,15 @@
 extern "C" {
 #endif
 
-#define MW_MAX_ENTITIES   64u
-#define MW_MAX_INST       384u
+#define MW_MAX_ENTITIES   256u
+#define MW_MAX_INST       512u
 #define MW_MAX_LABELS     24u
 #define MW_MAX_POPUPS     16u
 #define MW_MAX_VFX        32u
 #define MW_MAX_AI_Q       40u
 #define MW_MAX_SND_Q      16u
-#define MW_MAX_INTERACTS   32u
-#define MW_ENC_COUNT       6u
+#define MW_MAX_INTERACTS  128u
+#define MW_ENC_COUNT      24u
 #define MW_MAX_CONES       12u
 #define MW_CONE_PTS        17u
 #define MW_MAX_RINGS       12u
@@ -41,8 +41,8 @@ extern "C" {
 typedef enum MwPhase {
     MW_PHASE_STORY   = 0, /* Prologue, title card, or in-world cinematic scene/choice */
     MW_PHASE_COMBAT  = 1, /* Turn-based tactical encounter */
-    MW_PHASE_ENDED   = 2, /* Epilogue card with one of 5 endings */
-    MW_PHASE_EXPLORE = 3, /* Free analog-stick movement across the 84x56 harbor */
+    MW_PHASE_ENDED   = 2, /* Epilogue card with one of 9 endings */
+    MW_PHASE_EXPLORE = 3, /* Free analog-stick movement across the 176x116 24-district harbor */
     MW_PHASE_CINE    = 4  /* In-world camera swoop, letterbox & speaker strap beat */
 } MwPhase;
 
@@ -103,7 +103,8 @@ typedef enum MwLabelKind {
     MW_LBL_NILA     = 7,
     MW_LBL_NPC      = 8,
     MW_LBL_BOSS     = 9,
-    MW_LBL_INTERACT = 10
+    MW_LBL_INTERACT = 10,
+    MW_LBL_SOREN    = 11
 } MwLabelKind;
 
 typedef struct MwLabel {
@@ -312,6 +313,7 @@ typedef struct MwGame {
     uint32_t     tarek_id;
     uint32_t     maren_id;
     uint32_t     nila_id;
+    uint32_t     soren_id;
     uint32_t     kess_id;
     uint32_t     bram_id;
     uint32_t     voss_id;
@@ -320,8 +322,15 @@ typedef struct MwGame {
     uint32_t     dren_id;
     uint32_t     cellmate_id;
     uint32_t     nila_npc_id;
+    uint32_t     soren_npc_id;
+    uint32_t     katja_id;
+    uint32_t     yara_id;
+    uint32_t     vance_id;
+    uint32_t     halen_id;
+    uint32_t     halen_bat_id;
+    uint32_t     tomas_tunnel_id;
 
-    /* Per-unit encounter ownership (0..5 for combat enemies, 255 = squad/NPC) */
+    /* Per-unit encounter ownership (0..23 for combat enemies, 255 = squad/NPC) */
     uint8_t      unit_enc[MW_MAX_ENTITIES];
     uint8_t      unit_stance[MW_MAX_ENTITIES];
     /* Overwatch zone centers are transient: one activation per round, never persisted. */
@@ -333,7 +342,7 @@ typedef struct MwGame {
     MwAttackMode atk_mode;
 
     /* Multi-zone campaign progress */
-    int          active_encounter; /* -1 in explore, 0..5 in combat */
+    int          active_encounter; /* -1 in explore, 0..23 in combat */
     int          pending_enc_after_scene; /* -1 or enc id to launch after current story scene */
     uint8_t      enc_cleared[MW_ENC_COUNT];
     uint32_t     enc_cleared_count;
@@ -349,7 +358,7 @@ typedef struct MwGame {
     int          info_open;
     char         info_kicker[48];
     char         info_title[64];
-    char         info_body[512];
+    char         info_body[768];
 
     /* Free-stick exploration state */
     float        move_ix, move_iy;
@@ -488,6 +497,17 @@ typedef struct MwGame {
         float    t;
         float    dur;
     } explore_vault;
+
+    /* v0.22 Cursor A* path cache (transient, avoids 120 Hz A* recomputation on static combat tiles) */
+    struct {
+        int      valid;
+        uint32_t act;
+        int32_t  ax, ay, tx, ty;
+        uint32_t turns_taken;
+        uint32_t steps;
+        float    cost;
+        int32_t  path[128];
+    } cursor_cache;
 } MwGame;
 
 int      mw_game_init(MwGame *g, float aspect, uint32_t seed);

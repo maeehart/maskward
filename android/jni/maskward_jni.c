@@ -11,7 +11,7 @@
 #include <time.h>
 
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "MASKWARD", __VA_ARGS__)
-#define MW_MAX_MM_DOTS 64u
+#define MW_MAX_MM_DOTS 128u
 
 static MwGame         g_game;
 static int            g_game_ready = 0;
@@ -51,6 +51,9 @@ static pthread_mutex_t g_snd_mtx = PTHREAD_MUTEX_INITIALIZER;
 static int             g_snd_buf[MW_MAX_SND_Q];
 static uint32_t        g_snd_n = 0u;
 
+static volatile int    g_overlay_hint = 1;
+static float           g_prev_cam_key[6] = { 0.0f };
+
 static double now_ms(void) {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
@@ -69,12 +72,13 @@ JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeInit(JNIEnv *en
     g_ren = mk_renderer_create(MW_MAX_INST, MW_MAP_W, MW_MAP_H, &g_caps);
     if (g_ren) {
         mk_renderer_set_flags(g_ren, mk_renderer_get_flags(g_ren) |
-                              MK_RF_TOP4_LIGHTS | MK_RF_SHADOWS | MK_RF_SHADOW_HALF_RATE | MK_RF_NO_COVER_MARKERS);
+                              MK_RF_TOP4_LIGHTS | MK_RF_SHADOWS | MK_RF_SHADOW_THIRD_RATE | MK_RF_NO_COVER_MARKERS);
     }
     g_last_ms = now_ms();
     g_fps_acc = 0.0;
     g_fps_n = 0;
-    LOGI("Initialized v0.21.0: %s | map=%ux%u | ready=%d", g_caps.renderer_str, MW_MAP_W, MW_MAP_H, g_game_ready);
+    LOGI("Initialized v0.22.0: %s | map=%ux%u | districts=%u | ready=%d",
+         g_caps.renderer_str, MW_MAP_W, MW_MAP_H, MW_ZONE_COUNT, g_game_ready);
 }
 
 JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeResize(JNIEnv *env, jclass cls, jint w, jint h) {
@@ -94,6 +98,11 @@ static void drain_game_sounds_locked(void) {
         if (g_snd_n < MW_MAX_SND_Q) g_snd_buf[g_snd_n++] = s;
     }
     pthread_mutex_unlock(&g_snd_mtx);
+}
+
+JNIEXPORT jint JNICALL Java_dev_maskward_game_MainActivity_nativeGetOverlayHint(JNIEnv *env, jclass cls) {
+    (void)env; (void)cls;
+    return (jint)g_overlay_hint;
 }
 
 JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeDraw(JNIEnv *env, jclass cls) {
@@ -136,48 +145,94 @@ JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeDraw(JNIEnv *en
         }
     }
 
-    mw_game_tick(&g_game, dt);
-    if (g_game.save_dirty && g_game.phase != MW_PHASE_CINE && g_save_path[0] != '\0') {
-        g_game.save_dirty = 0;
-        (void)mw_game_save_file(&g_game, g_save_path);
-        LOGI("Auto-saved v3 -> %s", g_save_path);
-    }
-    drain_game_sounds_locked();
+    {
+        static double s_sim_acc = 0.0, s_ren_acc = 0.0, s_snap_acc = 0.0;
+        static int s_perf_n = 0;
+        static double s_perf_t0 = 0.0;
+        double t0, t1, t2, t3;
 
-    if (g_game.tile_colors_dirty) {
-        mk_renderer_set_tile_colors(g_ren, g_game.tile_colors, MW_MAP_SZ);
-        g_game.tile_colors_dirty = 0;
-    }
-    if (g_game.entity_tints_dirty) {
-        mk_renderer_set_entity_tints(g_ren, g_game.entity_tints, MW_MAX_ENTITIES);
-        g_game.entity_tints_dirty = 0;
-    }
-    ov_n = mw_game_build_overlay(&g_game, g_overlay, 256u);
-    mk_renderer_set_overlay(g_ren, g_overlay, ov_n);
-    mk_renderer_render(g_ren, &g_game.world, g_vw, g_vh, &rs);
+        t0 = now_ms();
+        mw_game_tick(&g_game, dt);
+        if (g_game.save_dirty && g_game.phase != MW_PHASE_CINE && g_save_path[0] != '\0') {
+            g_game.save_dirty = 0;
+            (void)mw_game_save_file(&g_game, g_save_path);
+            LOGI("Auto-saved v4 -> %s", g_save_path);
+        }
+        drain_game_sounds_locked();
+        t1 = now_ms();
 
-    lbl_n  = mw_game_build_labels(&g_game, tmp_lbl, MW_MAX_LABELS);
-    pop_n  = mw_game_build_popups(&g_game, tmp_pop, MW_MAX_POPUPS);
-    beam_n = mw_game_build_beams(&g_game, tmp_beam, MW_MAX_VFX);
-    mm_n   = mw_game_build_minimap(&g_game, tmp_mm, MW_MAX_MM_DOTS);
-    cone_n = mw_game_build_cones(&g_game, tmp_cone, MW_MAX_CONES);
-    ring_n = mw_game_build_rings(&g_game, tmp_ring, MW_MAX_RINGS);
-    (void)mw_game_build_cursor(&g_game, &tmp_cur);
-    pthread_mutex_lock(&g_lbl_mtx);
-    g_lbl_count = lbl_n;
-    if (lbl_n > 0u) memcpy(g_lbl_snap, tmp_lbl, (size_t)lbl_n * sizeof(MwLabel));
-    g_pop_count = pop_n;
-    if (pop_n > 0u) memcpy(g_pop_snap, tmp_pop, (size_t)pop_n * sizeof(MwPopupScreen));
-    g_beam_count = beam_n;
-    if (beam_n > 0u) memcpy(g_beam_snap, tmp_beam, (size_t)beam_n * sizeof(MwBeamScreen));
-    g_mm_count = mm_n;
-    if (mm_n > 0u) memcpy(g_mm_snap, tmp_mm, (size_t)mm_n * sizeof(MwMinimapDot));
-    g_cone_count = cone_n;
-    if (cone_n > 0u) memcpy(g_cone_snap, tmp_cone, (size_t)cone_n * sizeof(MwConeScreen));
-    g_ring_count = ring_n;
-    if (ring_n > 0u) memcpy(g_ring_snap, tmp_ring, (size_t)ring_n * sizeof(MwRingScreen));
-    g_cursor_snap = tmp_cur;
-    pthread_mutex_unlock(&g_lbl_mtx);
+        if (g_game.tile_colors_dirty) {
+            mk_renderer_set_tile_colors(g_ren, g_game.tile_colors, MW_MAP_SZ);
+            g_game.tile_colors_dirty = 0;
+        }
+        if (g_game.entity_tints_dirty) {
+            mk_renderer_set_entity_tints(g_ren, g_game.entity_tints, MW_MAX_ENTITIES);
+            g_game.entity_tints_dirty = 0;
+        }
+        ov_n = mw_game_build_overlay(&g_game, g_overlay, 256u);
+        mk_renderer_set_overlay(g_ren, g_overlay, ov_n);
+        mk_renderer_render(g_ren, &g_game.world, g_vw, g_vh, &rs);
+        t2 = now_ms();
+
+        lbl_n  = mw_game_build_labels(&g_game, tmp_lbl, MW_MAX_LABELS);
+        pop_n  = mw_game_build_popups(&g_game, tmp_pop, MW_MAX_POPUPS);
+        beam_n = mw_game_build_beams(&g_game, tmp_beam, MW_MAX_VFX);
+        mm_n   = mw_game_build_minimap(&g_game, tmp_mm, MW_MAX_MM_DOTS);
+        cone_n = mw_game_build_cones(&g_game, tmp_cone, MW_MAX_CONES);
+        ring_n = mw_game_build_rings(&g_game, tmp_ring, MW_MAX_RINGS);
+        (void)mw_game_build_cursor(&g_game, &tmp_cur);
+        {
+            const MK_Camera3D *cam = &g_game.world.cam;
+            int cam_moved = (fabsf(cam->target[0] - g_prev_cam_key[0]) > 0.002f ||
+                             fabsf(cam->target[1] - g_prev_cam_key[1]) > 0.002f ||
+                             fabsf(cam->target[2] - g_prev_cam_key[2]) > 0.002f ||
+                             fabsf(cam->yaw - g_prev_cam_key[3]) > 0.0005f ||
+                             fabsf(cam->pitch - g_prev_cam_key[4]) > 0.0005f ||
+                             fabsf(cam->distance - g_prev_cam_key[5]) > 0.002f);
+            g_prev_cam_key[0] = cam->target[0]; g_prev_cam_key[1] = cam->target[1];
+            g_prev_cam_key[2] = cam->target[2]; g_prev_cam_key[3] = cam->yaw;
+            g_prev_cam_key[4] = cam->pitch;     g_prev_cam_key[5] = cam->distance;
+            int fast_dyn = (cam_moved || pop_n > 0u || beam_n > 0u || g_game.phase == MW_PHASE_CINE ||
+                            g_game.alert_active > 0.01f || g_game.combat_move.active ||
+                            g_game.explore_vault.active || fabsf(lx) > 0.05f || fabsf(ly) > 0.05f);
+            g_overlay_hint = (fast_dyn ? 1 : 0) | ((g_game.phase == MW_PHASE_COMBAT) ? 2 : 0) |
+                             ((cone_n > 0u) ? 4 : 0) | (((int)g_game.phase & 7) << 4) |
+                             (((int)g_game.last_zone & 31) << 8);
+        }
+        pthread_mutex_lock(&g_lbl_mtx);
+        g_lbl_count = lbl_n;
+        if (lbl_n > 0u) memcpy(g_lbl_snap, tmp_lbl, (size_t)lbl_n * sizeof(MwLabel));
+        g_pop_count = pop_n;
+        if (pop_n > 0u) memcpy(g_pop_snap, tmp_pop, (size_t)pop_n * sizeof(MwPopupScreen));
+        g_beam_count = beam_n;
+        if (beam_n > 0u) memcpy(g_beam_snap, tmp_beam, (size_t)beam_n * sizeof(MwBeamScreen));
+        g_mm_count = mm_n;
+        if (mm_n > 0u) memcpy(g_mm_snap, tmp_mm, (size_t)mm_n * sizeof(MwMinimapDot));
+        g_cone_count = cone_n;
+        if (cone_n > 0u) memcpy(g_cone_snap, tmp_cone, (size_t)cone_n * sizeof(MwConeScreen));
+        g_ring_count = ring_n;
+        if (ring_n > 0u) memcpy(g_ring_snap, tmp_ring, (size_t)ring_n * sizeof(MwRingScreen));
+        g_cursor_snap = tmp_cur;
+        pthread_mutex_unlock(&g_lbl_mtx);
+        t3 = now_ms();
+
+        s_sim_acc  += (t1 - t0);
+        s_ren_acc  += (t2 - t1);
+        s_snap_acc += (t3 - t2);
+        s_perf_n++;
+        if (s_perf_t0 <= 0.0) s_perf_t0 = t3;
+        if (t3 - s_perf_t0 >= 1000.0 && s_perf_n > 0) {
+            double inv = 1.0 / (double)s_perf_n;
+            double fms = (t3 - s_perf_t0) * inv;
+            LOGI("PERF ph=%u fps=%.1f fms=%.2f sim=%.2f ren=%.2f snap=%.2f draws=%u tris=%u inst=%u ov=%u path=%u",
+                 (unsigned)g_game.phase, 1000.0 / (fms > 0.01 ? fms : 0.01), fms,
+                 s_sim_acc * inv, s_ren_acc * inv, s_snap_acc * inv,
+                 rs.draw_calls, rs.terrain_tris, rs.instances_drawn, ov_n, (unsigned)rs.active_path);
+            s_sim_acc = s_ren_acc = s_snap_acc = 0.0;
+            s_perf_n = 0;
+            s_perf_t0 = t3;
+        }
+    }
 }
 
 JNIEXPORT jint JNICALL Java_dev_maskward_game_MainActivity_nativeFillLabels(
@@ -715,7 +770,7 @@ JNIEXPORT jobjectArray JNICALL Java_dev_maskward_game_MainActivity_nativeGetStor
 }
 
 JNIEXPORT jstring JNICALL Java_dev_maskward_game_MainActivity_nativeGetSummaryText(JNIEnv *env, jclass cls) {
-    char flags[360], squad[192], buf[1024];
+    char flags[384], squad[240], buf[1536];
     int pos = 0;
     float hp = (g_game_ready && g_game.oran_id != UINT32_MAX) ? g_game.world.hp[g_game.oran_id] : 0.0f;
     (void)cls;
@@ -735,31 +790,38 @@ JNIEXPORT jstring JNICALL Java_dev_maskward_game_MainActivity_nativeGetSummaryTe
         pos += snprintf(squad + pos, sizeof(squad) - (size_t)pos, "%sNila: %s", pos ? " · " : "",
                         (g_game.nila_id != UINT32_MAX && (g_game.world.flags[g_game.nila_id] & MK_ENT_ALIVE) ? "survived" : "fell"));
     }
+    if (g_game.story.flags & MW_FLAG_ALLY_SOREN) {
+        pos += snprintf(squad + pos, sizeof(squad) - (size_t)pos, "%sSoren: %s", pos ? " · " : "",
+                        (g_game.soren_id != UINT32_MAX && (g_game.world.flags[g_game.soren_id] & MK_ENT_ALIVE) ? "survived" : "fell"));
+    }
     if (pos == 0) snprintf(squad, sizeof(squad), "Solo run");
 
     mw_story_flag_summary(g_game.story.flags, flags, sizeof(flags));
     if (g_game.outcome == MW_OUTCOME_CAPTURED) {
         snprintf(buf, sizeof(buf),
                  "CAPTURED IN %s\n"
-                 "Zones cleared: %u/6  ·  Lore: %u/%u  ·  Enemies down: %u\n"
+                 "Districts cleared: %u/%u  ·  Lore: %u/%u  ·  Enemies down: %u\n"
                  "Squad: %s\n"
                  "Stance: %s  (Autonomy %+d · Conscience %+d · Alert %+d)\n"
                  "Decisions: %s",
                  mw_zone_name((MwZoneId)g_game.last_zone),
-                 g_game.enc_cleared_count, mw_story_lore_count(&g_game.story), MW_LORE_COUNT, g_game.enemies_killed,
+                 g_game.enc_cleared_count, MW_ENC_COUNT,
+                 mw_story_lore_count(&g_game.story), MW_LORE_COUNT, g_game.enemies_killed,
                  squad, mw_story_stance_label(g_game.story.autonomy),
                  g_game.story.autonomy, g_game.story.conscience, g_game.story.alert,
                  flags[0] ? flags : "None");
     } else {
+        MwEndingId eid = (MwEndingId)g_game.story.ending_id;
         snprintf(buf, sizeof(buf),
                  "%s\n\n%s\n\n"
-                 "Oran HP: %.0f  ·  Encounters: %u/6  ·  Lore: %u/%u  ·  Enemies down: %u  ·  Upgrades: %u\n"
+                 "Oran HP: %.0f  ·  Districts: %u/%u  ·  Lore: %u/%u  ·  Enemies down: %u  ·  Upgrades: %u\n"
                  "Squad: %s\n"
                  "Stance: %s  (Autonomy %+d · Conscience %+d · Alert %+d)\n"
                  "Choices: %s",
-                 mw_story_ending_title(g_game.story.flags),
-                 mw_story_ending_prose(g_game.story.flags),
-                 hp, g_game.enc_cleared_count, mw_story_lore_count(&g_game.story), MW_LORE_COUNT,
+                 mw_story_ending_title(eid),
+                 mw_story_ending_prose(eid, g_game.story.flags),
+                 hp, g_game.enc_cleared_count, MW_ENC_COUNT,
+                 mw_story_lore_count(&g_game.story), MW_LORE_COUNT,
                  g_game.enemies_killed, g_game.voss_tier,
                  squad, mw_story_stance_label(g_game.story.autonomy),
                  g_game.story.autonomy, g_game.story.conscience, g_game.story.alert,

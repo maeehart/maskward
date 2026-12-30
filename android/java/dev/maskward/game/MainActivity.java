@@ -87,6 +87,7 @@ public class MainActivity extends Activity {
     private static native int  nativeFillCones(int[] counts, float[] x, float[] y, float[] alpha, float[] alert, int[] col);
     private static native int  nativeFillRings(int[] counts, float[] x, float[] y, float[] cx, float[] cy, float[] alpha, int[] kind, float[] alert, String[] labels);
     private static native int  nativeFillCursor(float[] quad, float[] center, float[] pathX, float[] pathY, int[] meta, String[] label, int[] edges, float[] sightPts, int[] sightMeta);
+    private static native int  nativeGetOverlayHint();
     private static native int  nativeDrainSounds(int[] outIds);
     private static native void nativeSetAnalog(float rx, float ry, float lt, float rt);
     private static native void nativeSetExploreMove(float lx, float ly);
@@ -141,7 +142,18 @@ public class MainActivity extends Activity {
         private static final int MAX_L = 24;
         private static final int MAX_P = 16;
         private static final int MAX_B = 32;
-        private static final int MAX_M = 64;
+        private static final int MAX_M = 128;
+        /* 6x4 = 24-district Greater Verkh Harbor minimap palette (matches world_gen.c) */
+        private static final int[] MM_ZONE_COLORS = {
+            /* Row 0 (Act I) */
+            0x9934606A, 0x992C5868, 0x993A5E70, 0x9958483E, 0x993C5C78, 0x992C5064,
+            /* Row 1 (Act II) */
+            0x99344E58, 0x996B5836, 0x993E6E64, 0x995E4A3E, 0x99305860, 0x9948505C,
+            /* Row 2 (Act III) */
+            0x99743E28, 0x997E3824, 0x992E5674, 0x99685840, 0x99544444, 0x9938566C,
+            /* Row 3 (Act IV) */
+            0x995C3838, 0x992E5C7C, 0x99284C78, 0x992C605C, 0x994A6074, 0x992E6E5E
+        };
         private final float[] xs = new float[MAX_L];
         private final float[] ys = new float[MAX_L];
         private final float[] hps = new float[MAX_L];
@@ -239,6 +251,9 @@ public class MainActivity extends Activity {
         private final RectF pill = new RectF();
         private final RectF bpill = new RectF();
         private final RectF mmRect = new RectF();
+        private final float[] xs4 = new float[4];
+        private final float[] ys4 = new float[4];
+        private final Runnable redrawTask = this::invalidate;
         private boolean active = true;
         private boolean showMinimap = false;
         private int rightPad = 20, topPad = 76;
@@ -308,7 +323,14 @@ public class MainActivity extends Activity {
 
         void setActive(boolean on) {
             active = on;
+            removeCallbacks(redrawTask);
             if (on) postInvalidateOnAnimation();
+        }
+
+        void nudge() {
+            if (!active) return;
+            removeCallbacks(redrawTask);
+            postInvalidateOnAnimation();
         }
 
         void setMinimapState(boolean show, int padRight, int padTop) {
@@ -335,8 +357,9 @@ public class MainActivity extends Activity {
                 case 6:  return Color.rgb(176, 232, 252); /* MAREN */
                 case 7:  return Color.rgb(122, 230, 245); /* NILA */
                 case 8:  return Color.rgb(220, 184, 242); /* NPC */
-                case 9:  return Color.rgb(255, 126, 78);  /* BOSS DREN */
+                case 9:  return Color.rgb(255, 126, 78);  /* BOSS DREN / HALEN */
                 case 10: return Color.rgb(112, 224, 255); /* INTERACT */
+                case 11: return Color.rgb(116, 232, 168); /* SOREN */
                 default: return Color.rgb(242, 108, 120);
             }
         }
@@ -345,9 +368,12 @@ public class MainActivity extends Activity {
         protected void onDraw(Canvas c) {
             int w = getWidth(), h = getHeight();
             if (w <= 1 || h <= 1) return;
+            int ovHint = nativeGetOverlayHint();
+            int ovPh = (ovHint >> 4) & 7;
 
             /* 0a. Guard LoS-clipped vision cones (shown only when close by or in opening cine) */
-            int cn = nativeFillCones(cCounts, cXs, cYs, cAlphas, cAlerts, cCols);
+            int cn = (ovPh == PHASE_EXPLORE || ovPh == PHASE_CINE)
+                    ? nativeFillCones(cCounts, cXs, cYs, cAlphas, cAlerts, cCols) : 0;
             for (int i = 0; i < cn; ++i) {
                 int pc = cCounts[i];
                 if (pc < 3) continue;
@@ -368,7 +394,8 @@ public class MainActivity extends Activity {
             }
 
             /* 0b. Visible floor trigger rings (gold dashed = [A] neutral, crimson = hostile) */
-            int rn = nativeFillRings(rCounts, rXs, rYs, rCxs, rCys, rAlphas, rKinds, rAlerts, rLabels);
+            int rn = (ovPh == PHASE_EXPLORE || ovPh == PHASE_COMBAT || ovPh == PHASE_CINE)
+                    ? nativeFillRings(rCounts, rXs, rYs, rCxs, rCys, rAlphas, rKinds, rAlerts, rLabels) : 0;
             for (int i = 0; i < rn; ++i) {
                 int pc = rCounts[i];
                 if (pc < 4) continue;
@@ -414,7 +441,8 @@ public class MainActivity extends Activity {
             }
 
             /* 0c. Combat selected square highlight (4 glowing sides, directional cover shields, LoS lines & action icon) */
-            if (nativeFillCursor(curQuad, curCenter, curPathX, curPathY, curMeta, curLabel,
+            if (ovPh == PHASE_COMBAT &&
+                nativeFillCursor(curQuad, curCenter, curPathX, curPathY, curMeta, curLabel,
                                  curEdges, curSightPts, curSightMeta) != 0) {
                 int actKind = curMeta[0];
                 int covTier = curMeta[1];
@@ -520,8 +548,8 @@ public class MainActivity extends Activity {
                 /* Bold corner L-brackets along each tile edge */
                 curEdgePaint.setStrokeWidth(5.5f);
                 curEdgePaint.setColor(0x00FFFFFF | ((int) (235f * pulse) << 24));
-                float[] xs4 = { qx0, qx1, qx2, qx3 };
-                float[] ys4 = { qy0, qy1, qy2, qy3 };
+                xs4[0] = qx0; xs4[1] = qx1; xs4[2] = qx2; xs4[3] = qx3;
+                ys4[0] = qy0; ys4[1] = qy1; ys4[2] = qy2; ys4[3] = qy3;
                 for (int i = 0; i < 4; ++i) {
                     int prev = (i + 3) & 3;
                     int next = (i + 1) & 3;
@@ -634,7 +662,8 @@ public class MainActivity extends Activity {
             }
 
             /* 1. Glowing laser tracer streaks + muzzle flash starbursts (below labels) */
-            int bn = nativeFillBeams(bx0a, by0a, bx1a, by1a, bmx, bmy, balpha, bwidth, bmuz, bcol);
+            int bn = (ovPh == PHASE_COMBAT || ovPh == PHASE_EXPLORE || ovPh == PHASE_CINE)
+                    ? nativeFillBeams(bx0a, by0a, bx1a, by1a, bmx, bmy, balpha, bwidth, bmuz, bcol) : 0;
             for (int i = 0; i < bn; ++i) {
                 float al = Math.max(0f, Math.min(1f, balpha[i]));
                 int rgb = bcol[i] & 0x00FFFFFF;
@@ -752,44 +781,45 @@ public class MainActivity extends Activity {
                 popPaint.setColor(col);
                 c.drawText(pt, pxs[i] * (float) w, pys[i] * (float) h, popPaint);
             }
-            /* 4. Sleek 6-district Minimap (top-right under chip bar during explore/combat) */
+            /* 4. Sleek 24-district (6x4) Greater Verkh Harbor Minimap (top-right during explore/combat) */
             if (showMinimap) {
-                float mmW = Math.min(270f, w * 0.145f);
-                float mmH = mmW * (56f / 84f);
+                float mmW = Math.min(288f, w * 0.155f);
+                float mmH = mmW * (116f / 176f);
                 float ml = (float) w - rightPad - mmW;
                 float mt = (float) topPad;
+                int curZone = (ovHint >> 8) & 31;
                 mmRect.set(ml, mt, ml + mmW, mt + mmH);
-                bgPaint.setColor(Color.argb(188, 8, 13, 22));
+                bgPaint.setColor(Color.argb(196, 8, 13, 22));
                 c.drawRoundRect(mmRect, 8f, 8f, bgPaint);
 
-                /* Six district footprints matching world_gen.c coordinates (84x56, Y up) */
-                float[][] zones = {
-                    { 1, 1, 25, 28, 0x9934606A }, /* Cistern */
-                    { 1, 30, 31, 55, 0x99743E28 }, /* Foundry */
-                    { 27, 1, 57, 28, 0x996B5836 }, /* Market */
-                    { 33, 30, 61, 55, 0x99284C78 }, /* Vault */
-                    { 59, 1, 83, 28, 0x9948505C }, /* Yards */
-                    { 63, 30, 83, 55, 0x992E6E5E }  /* Sky-Dock */
-                };
-                for (float[] z : zones) {
-                    mmPaint.setStyle(Paint.Style.FILL);
-                    mmPaint.setColor((int) z[4]);
-                    float x0 = ml + (z[0] / 84f) * mmW;
-                    float x1 = ml + (z[2] / 84f) * mmW;
-                    float y0 = mt + (1f - z[3] / 56f) * mmH;
-                    float y1 = mt + (1f - z[1] / 56f) * mmH;
-                    c.drawRect(x0, y0, x1, y1, mmPaint);
+                /* 6x4 = 24 district tiles matching world_gen.c (MW_SEC_W=29, MW_SEC_H=29, 176x116, Y up) */
+                float pad = 1.2f;
+                mmPaint.setStyle(Paint.Style.FILL);
+                for (int row = 0; row < 4; ++row) {
+                    for (int col = 0; col < 6; ++col) {
+                        int zi = row * 6 + col;
+                        float x0 = ml + ((col * 29f) / 176f) * mmW + pad;
+                        float x1 = ml + (((col + 1) * 29f) / 176f) * mmW - pad;
+                        float y0 = mt + (1f - ((row + 1) * 29f) / 116f) * mmH + pad;
+                        float y1 = mt + (1f - (row * 29f) / 116f) * mmH - pad;
+                        mmPaint.setColor(MM_ZONE_COLORS[zi]);
+                        c.drawRect(x0, y0, x1, y1, mmPaint);
+                        if (zi == curZone) {
+                            borderPaint.setColor(Color.argb(225, 118, 242, 212));
+                            c.drawRect(x0, y0, x1, y1, borderPaint);
+                        }
+                    }
                 }
                 int mn = nativeFillMinimap(mxs, mys, mcols, mkinds);
                 for (int i = 0; i < mn; ++i) {
                     float dx = ml + mxs[i] * mmW;
                     float dy = mt + (1f - mys[i]) * mmH;
                     int k = mkinds[i];
-                    float rad = (k == 0) ? 5.2f : (k == 3 ? 4.8f : (k == 1 ? 3.8f : 3.0f));
+                    float rad = (k == 0) ? 4.8f : (k == 3 ? 4.4f : (k == 1 ? 3.4f : 2.3f));
                     mmPaint.setColor(mcols[i]);
                     c.drawCircle(dx, dy, rad, mmPaint);
                 }
-                borderPaint.setColor(Color.argb(120, 180, 210, 232));
+                borderPaint.setColor(Color.argb(128, 180, 210, 232));
                 c.drawRoundRect(mmRect, 8f, 8f, borderPaint);
             }
             /* 5. Cinema letterbox bars & lower-third speaker intro strap */
@@ -838,7 +868,15 @@ public class MainActivity extends Activity {
                     c.drawText(sk, bpill.centerX(), bpill.top + 8f - kfm.ascent, badgePaint);
                 }
             }
-            if (active) postInvalidateOnAnimation();
+            if (active) {
+                long delayMs;
+                if ((ovHint & 1) != 0)      delayMs = 16L;  /* 60 Hz during active motion/camera/beams/cine */
+                else if ((ovHint & 4) != 0) delayMs = 33L;  /* 30 Hz during slow guard vision cone sweeps */
+                else if ((ovHint & 2) != 0) delayMs = 66L;  /* 15 Hz gentle cursor pulse when combat idle */
+                else                        delayMs = 100L; /* 10 Hz when static */
+                removeCallbacks(redrawTask);
+                postDelayed(redrawTask, delayMs);
+            }
         }
     }
 
@@ -1347,7 +1385,10 @@ public class MainActivity extends Activity {
     private void runGlThenSync(Runnable r) {
         glView.queueEvent(() -> {
             r.run();
-            runOnUiThread(this::syncUi);
+            runOnUiThread(() -> {
+                syncUi();
+                if (labelView != null) labelView.nudge();
+            });
         });
     }
 

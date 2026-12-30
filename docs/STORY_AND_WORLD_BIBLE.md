@@ -1,0 +1,144 @@
+# Maskward — Rethought 4-Act Branching Storyline & 24-District World Bible
+
+> **Scale Target:** `>= 4×` game area (`176 × 116 = 20,416 tiles`, **4.34×** original `84 × 56 = 4,704 tiles`), `4×` districts (`24` vs `6`), `4×` scenes (`32` vs `8`), `4.4×` choices (`31` vs `7`), `4.7×` story beats (`~94` vs `20`), `4×` lore terminals (`24` vs `6`), `4×` tactical encounters (`24` vs `6`), `16` full-bible characters (`+5` new), and **`9` distinct consequence-driven endings** (vs `5`).
+
+---
+
+## 1. The Rethought Premise — "The Three-Layer Drive"
+
+In the original single-night run, Oran carried a two-sided glass drive:
+1. **Layer 1 (The Rigged Vote):** Archon Solis shaved `1-in-6` `"No"` votes in District Four to keep Verkh Harbor under its automated charter.
+2. **Layer 2 (The Cold-Chain Ledger):** The emergency budget Solis forced through cut winter clinic mortality nearly in half.
+
+In the **expanded 4-Act story (03:15 → 05:00 across Greater Verkh Harbor)**, crossing the city reveals a **third layer** hidden inside the drive's checksum — fracturing the simple "man vs. machine" binary into a grounded four-way harbor struggle:
+
+- **Layer 3 (The Human Commit Hash `IV-409-AUDIT`):** Archon Solis did **not** invent the vote-shave. Three winters ago, **Councilor Ilya Vance** quietly injected the variance-damping clause into Solis's civic kernel to satisfy mainland coal-credit underwriters. Worse, **Yara's pre-Solis paper ledgers** show the old human council was burning ballots years before Solis booted.
+- **The Receivership Trap:** **Commissar Halen** holds a sealed mainland syndicate warrant: if Vaelor blows **Substation Four** and causes a 30-minute harbor blackout before 05:00, Halen can declare **Martial Receivership** and hand Verkh's deep-water berths to the mainland syndicate.
+- **The Severed Cable:** **Diver Soren** discovered the undersea mainland fiber trunk was cleanly cut 48 hours ago — meaning no broadcast leaves the island unless Oran either **splices Relay Spire**, **reaches `Kestrel-9` at Sky-Dock**, or **smuggles the physical glass drive through the storm lock by boat**.
+
+Every choice across all 4 Acts follows the **Maskward double-edged rule**: every path carries a real advantage and a real human cost, and early choices ripple forward into later Acts (changing allies, opening secret bypasses, flipping faction loyalties, and unlocking specific endings).
+
+---
+
+## 2. Greater Verkh Harbor — 24-District Map (`176 × 116` = 20,416 Tiles)
+
+Layout is a clean **6 columns × 4 rows** grid (`29×29` footprint per sector, `176×116` total), allowing players to chart coastal, subterranean, industrial, or high-ground routes between Acts while keeping every district visually distinct in palette, elevation, 3D staircases, water/slag basins, and lighting (using dynamic nearest-48 light streaming into `MK_World` so `MK_MAX_LIGHTS = 64` stays locked at **120 fps** on Mali-G57!).
+
+```
+ROW 3 (y=87..115) — ACT IV: THE APEX & DAWN (04:35–05:00)
+[18] NORTH BATTERY     [19] RELAY SPIRE      [20] ARCHIVE VAULT    [21] QUARANTINE LOCK  [22] LIGHTHOUSE POINT  [23] SKY-DOCK PIER
+Steel/Crimson Ridge    Stepped Comms Tower   Sapphire/Marble Core  Flooded Sea-Gate      Cliffside Beacon       Kestrel-9 Finale
+
+ROW 2 (y=58..86) — ACT III: THE CONSPIRACY FRACTURES (04:10–04:35)
+[12] RUST FOUNDRY      [13] SMELTER YARDS    [14] SUBSTATION FOUR  [15] CUSTOMS HOUSE    [16] RAILHEAD DEPOT    [17] SEA-WALL RAMPART
+Slag & Catwalks        Vaelor Coal Kilns     High-Volt Breakers    Vance's Marble Hall   Halen's Armored Rail   Dren's Radio Battery
+
+ROW 1 (y=29..57) — ACT II: THE HARBOR WEB (03:50–04:10)
+[06] DRAINAGE TUNNELS  [07] SUNKEN MARKET    [08] EAST SALT CLINIC [09] OLD QUARTER      [10] DEEP DRYDOCK 3    [11] CARGO YARDS
+Tomas's Sub-Pipes      Canal Bazaar (Voss)   Katja's Fever Ward    Yara's Paper Mezz.    Soren's Flooded Basin  ISO Crane Deck
+
+ROW 0 (y=0..28) — ACT I: THE BREAKOUT & OUTER QUAYS (03:30–03:50)
+[00] SALT CISTERN      [01] PUMP GALLERY     [02] CANAL LOCKS      [03] TENEMENT PIERS   [04] COLD STORAGE      [05] BREAKWATER QUAY
+Cell 1/2, Kess, Breach Sluice Tide Controls  Toll Checkpoint       Vaelor Dock Flats     Diverted Serum Vault   Severed Cable Shore
+```
+
+---
+
+## 3. Complete 4-Act Branching Storyline (32 Scenes · 31 Choices · ~94 Beats)
+
+### Prologue (`MW_SCENE_PROLOGUE` — 4 Fullscreen Cards)
+1. **I. The Vote That Passed:** District Four's missing `1-in-6` `"No"` ballots and Oran's six-month hesitation.
+2. **II. Three Layers on Glass:** The vote count, the clinic chillers, and the locked third audit checksum `IV-409-AUDIT`.
+3. **III. Detention Block B (03:30):** Kess's capture, the loose drain grate in Cell 1, Tomas's pump surge, and the 05:00 storm curfew.
+4. **Title Card (`MASKWARD`):** *24 Districts · 31 Choices · 9 Endings · One Storm Night.*
+
+---
+
+### ACT I — THE BREAKOUT & OUTER QUAYS (03:30–03:50 · Districts 00–05 · Scenes 1–8)
+
+| # | Scene ID | District | Key Characters | Core Dilemma & 3 Branching Choices | Downstream Consequences |
+|---|---|---|---|---|---|
+| 1 | `MW_SCENE_KESS` | `[00] Salt Cistern` | Warden Kess, Tomas | **Manual Keys on Her Belt:** (A) **Bribe** pass chip → Kess leaves & drops Cell 2 key; (B) **Challenge** on Concord auditors → immediate weakened fight for key; (C) **Slip Past** → no fight, Tomas stays locked. | Unlocks Tomas in Act II Drainage Tunnels (if freed); determines Kess's stance at Breakwater/Quarantine Lock! |
+| 2 | `MW_SCENE_BREACH` | `[00] Salt Cistern` | Tarek, Maren | **Who Covers Your Back North:** (A) **Go with Tarek** (+heavy rifle ally); (B) **Go with Maren** (+clinic medic ally); (C) **Walk Out Solo** (+AP/Veil, both head north resentful). | Sets primary companion commentary across Acts I–IV; affects Katja's trust & Smelter Yards standoff. |
+| 3 | `MW_SCENE_PUMPS` | `[01] Pump Gallery` | Pump Shift Crew / Tomas radio | **The Sluice Valve:** (A) **Drain the Basin** (dries Cistern/Canal water for fast movement, alarms patrol); (B) **Flood the Patrol Tunnel** (blocks Concord reinforcement flank, slows water tiles); (C) **Leave Sluices Balanced** (quiet transit, keeps tide low). | Changes live water height/color across the south canals and weakens/eliminates Canal Locks reinforcements. |
+| 4 | `MW_SCENE_LOCKS` | `[02] Canal Locks` | Lockmaster & Concord Patrol | **Curfew Toll Gate:** (A) **Flash Relay Credentials** (bluff past patrol if Alert low, reveals Halen's memo); (B) **Cut the Lock Chain** (triggers tactical bridge fight, yields Salvage + Halen dispatch); (C) **Pay Smuggler Slip** (quiet passage via lock catwalk, costs 1 Salvage). | First hard proof of **Commissar Halen's** mainland transfer and unusual blackout standing orders. |
+| 5 | `MW_SCENE_TENEMENTS` | `[03] Tenement Piers` | Local Vaelor Cell / Tarek's Kin | **The Ration Line:** Armed Vaelor youths are seizing a Concord heating-oil cart outside a tenement block. (A) **Back the Redistribution** (+Autonomy, earns Vaelor safe-pass, raises Alert); (B) **Broker Ration Split with Ward Elders** (+Conscience, keeps Tenement lamps lit, Tarek grudgingly respects); (C) **Slip Past the Crowd** (stay unseen, guards raid block later). | Shapes Tenement loyalty in Act IV and modifies Tarek's radicalism in Smelter Yards. |
+| 6 | `MW_SCENE_COLDSTORE` | `[04] Cold Storage` | Vance's Courier & Guard | **The Diverted Serum Crates:** Catch private couriers pulling typhus serum out of the East Clinic allocation onto a Lighthouse pallet. (A) **Seize the Waybill & Reroute to Clinic** (huge trust boost with **Sister Katja** + proof against Vance!); (B) **Copy Waybill Silently** (stealth evidence without triggering Vance's alarm); (C) **Take Medical Stash for Squad** (+2 Medkits/HP, Katja hears clinic crates vanished). | Directly gates Sister Katja's alliance in Act II and gives hard leverage over Councilor Vance in Act III! |
+| 7 | `MW_SCENE_BREAKWATER` | `[05] Breakwater Quay` | Warden Kess (if spared) / Coast Scout | **The Sheared Cable Head:** Storm waves crash over the undersea trunk conduit. (A) **Inspect the Cut Conduit** (recovers sheared brass flange proof — points directly to **Soren** in Drydock 3!); (B) **Cut a Deal with Kess's Ferry Contact** (if Kess spared: gains Lighthouse service code!); (C) **Ambush Coast Patrol Boat** (combat for military rifle optics & Salvage). | Unlocks Soren's recruitment quest & reveals the mainland communications blackout. |
+| 8 | `MW_SCENE_CABLE_CLUE` | `[05] Breakwater Quay` | Oran & Active Companion | **Cracking Checksum III:** Under shelter of the breakwater bunker, Oran compares the sheared cable timestamp against his glass drive and uncovers **`IV-409-AUDIT`** (a human commit key inside Solis!). (A) **Trace the Author at Customs House** (marks Vance track); (B) **Check Clinic Logs with Katja First** (marks Clinic track); (C) **Verify Pre-Solis Tallies in Old Quarter** (marks Yara track). | Opens Act II as a true multi-district open investigation! |
+
+---
+
+### ACT II — THE HARBOR WEB (03:50–04:10 · Districts 06–11 · Scenes 9–16)
+
+| # | Scene ID | District | Key Characters | Core Dilemma & 3 Branching Choices | Downstream Consequences |
+|---|---|---|---|---|---|
+| 9 | `MW_SCENE_TUNNELS` | `[06] Drainage Tunnels` | **Tomas** (if freed) or Smuggler | **The Mechanic's Debt:** If freed from Cell 2, Tomas waits by the steam riser with Substation Four wiring blueprints. (A) **Take Substation Bypass Key** (opens stealth side-door into Act III Substation Four!); (B) **Send Tomas to Warn East Clinic** (saves clinic staff from Halen's sweep, +Conscience); (C) **Take His Spare Detonators** (grants tactical breach advantage in Foundry/Railhead). | Direct payoff for freeing (or abandoning) Tomas in Act I! |
+| 10 | `MW_SCENE_MARKET` | `[07] Sunken Market` | Concord Sweep, Voss, Pip | **Canal Bridge Sweep:** (A) **Broadcast Dock Rumor** (exposes vote-shave early; market panics, lowers enemy morale); (B) **Bribe Sergeant via Voss** (quiet crossing, keeps Voss's stall open); (C) **Spring Canal Ambush** (tactical combat across dual arched bridges). | Classic Market set-piece upgraded with Voss/Yara sibling thread. |
+| 11 | `MW_SCENE_VOSS_YARA` | `[07] Sunken Market` | Voss & Pip | **The Sister's Tab:** Voss asks you to carry a sealed brass harbor-fee receipt to his sister **Yara** in the Old Quarter — and Pip offers a dead-drop location. (A) **Deliver Voss's Envelope to Yara** (unlocks Yara's trust + free Signal Scrambler); (B) **Buy Pip's Patrol Schedule** (reveals Halen's Railhead blind spots); (C) **Trade Salvage for Rifle Overclock** (+4 permanent squad weapon DMG). | Links Market, Old Quarter, and Railhead stealth routes. |
+| 12 | `MW_SCENE_CLINIC` | `[08] East Salt Clinic` | **Sister Katja** & Maren | **Four Degrees Celsius:** Inside the humming fever ward, Katja scrubs her hands and demands to know what you're doing with the chillers' ledger. (A) **Hand Over Cold Storage Waybills** (Katja joins your coalition, hands over the **Lighthouse Serum Dossier**, heals squad to full + Maren stays loyal!); (B) **Promise Never to Cut Clinic Power** (Katja gives medical supplies & warns against Vaelor's Substation bomb); (C) **Refuse to Promise Anything** (Katja orders you off her ward; Maren shaken). | Major Act II emotional anchor; unlocks Katja's clinic pact for Civic Charter / Common Harbor endings. |
+| 13 | `MW_SCENE_OLDQUARTER` | `[09] Old Quarter` | **Yara** (Archivist) | **The Paper Boxes:** Above the damp canal, Yara slides three tin ballot boxes from the winter *before* Solis onto the counter — half charred from the old council's boiler. (A) **Take the Certified Paper Ledger** (proves human council fraud too — unlocks Solis's **Civic Charter** dialogue in Act IV!); (B) **Leave the Boxes with Yara & Copy the Seal** (protects Yara from Concord raids, gives Customs House key); (C) **Burn the Old Ballots** (keeps Vaelor's narrative clean — Tarek approves, Yara despises you). | Rewrites the philosophical frame of the entire game! |
+| 14 | `MW_SCENE_DRYDOCK` | `[10] Deep Drydock 3` | **Soren** (Diver) | **The Sheared Coupling:** Soren sits on a drydock caisson wiping grease off a cut brass undersea coupler. (A) **Show Breakwater Flange & Recruit Soren** (**Soren joins your combat squad!** Heavy breacher + unlocks Quarantine Lock smuggler boat!); (B) **Pay Soren to Repair Trunk Splice Quietly** (pre-wires Relay Spire for Act IV broadcast without bringing him into gunfire); (C) **Demand the Coupler at Gunpoint** (triggers Drydock union firefight; loses Soren forever). | Recruits the **4th/5th specialist squad member** AND shapes Act IV broadcast/escape options! |
+| 15 | `MW_SCENE_YARDS_AMBUS` | `[11] Cargo Yards` | Halen's Vanguard & Crane Snipers | **The Container Maze:** Halen's forward scouts have locked down the ISO freight lanes and placed a sniper on the crane deck. (A) **Use Voss/Pip Patrol Gap to Flank High Crane** (start combat on high ground!); (B) **Cut Crane Winch to Drop Cargo Barrier** (eliminates 2 vanguard troopers before combat); (C) **Parley Under Customs Seal** (if carrying Yara/Vance pass: bypass encounter cleanly). | Rewards Act I–II exploration with huge tactical terrain shifts! |
+| 16 | `MW_SCENE_ACT2_COUNCIL` | `[11] Cargo Yards` | Squad Huddle (Oran + Allies) | **04:10 — Putting the Pieces on the Crate:** Oran lays the glass drive, `IV-409-AUDIT`, the sheared cable, and Katja/Yara's evidence on an oil drum. Companions react sharply to who you recruited and what you hid. (A) **Target Vance & the Grid (Foundry → Customs)**; (B) **Target Halen's Receivership (Railhead → Rampart)**; (C) **Push Straight for Solis & the Spire**. | Dynamic squad-bonding beat (pure iceberg character friction — Tarek vs Maren vs Nila vs Soren!). |
+
+---
+
+### ACT III — THE CONSPIRACY FRACTURES (04:10–04:35 · Districts 12–17 · Scenes 17–24)
+
+| # | Scene ID | District | Key Characters | Core Dilemma & 3 Branching Choices | Downstream Consequences |
+|---|---|---|---|---|---|
+| 17 | `MW_SCENE_BRAM` | `[12] Rust Foundry` | Foreman Bram & Shift Crew | **Line 2 Ore Credit:** Bram blocks the smelter catwalk because Vance's office threatened to cancel Monday's ore barges. (A) **Show Vance's Audit Trail / Union Protocol** (Bram steps aside + vows to hold clinic steam if things go dark!); (B) **Pay Shift Hazard Toll** (clean passage, keeps Bram neutral); (C) **Force the Catwalk** (tactical combat across twin slag basins). | Expanded Foundry encounter + Bram's union helps keep lights on in Act IV! |
+| 18 | `MW_SCENE_NILA_CAGE` | `[12] Rust Foundry` | **Engineer Nila** | **The Breakers Behind Bars:** Unlock Nila's cage in the NE corner. (A) **Recruit Nila to Squad** (**Nila joins with `EMP` rig** + can rewrite Solis kernel in Act IV!); (B) **Send Nila Directly to Substation Four** (pre-stabilizes clinic power lines remotely, spares her combat risk); (C) **Take Her Breaker Keys Only** (gain EMP charge without Nila's kernel skill). | Deepens Nila from simple pickup into a key Act III–IV architect! |
+| 19 | `MW_SCENE_SMELTER` | `[13] Smelter Yards` | **Tarek** & Vaelor Sapper Cell | **The Substation Bomb:** Vaelor's sappers are wiring charges to drop Substation Four at 04:45 — triggering Halen's blackout trap AND killing Katja's fever ward! (A) **Expose Halen's Receivership Trap to Tarek** (Tarek breaks with the extremists & defuses the clinic cut — reconciles Tarek even if he walked earlier!); (B) **Let Vaelor Blow the Grid** (cripples Concord turrets across Act IV, Maren leaves in horror, Halen's receivership clock starts!); (C) **Disarm the Charges by Force** (fight Vaelor sappers; Tarek walks off permanently). | Huge emotional climax for Tarek & Maren! |
+| 20 | `MW_SCENE_SUBSTATION` | `[14] Substation Four` | Grid Control / Nila / Tomas | **Three Busbars, Enough Power for Two:** The storm surge forces you to route Verkh Harbor's remaining megawatts. (A) **Lock Power to Clinic + Relay Spire** (saves Katja's ward + enables raw broadcast; Vault runs on dim backup); (B) **Lock Power to Clinic + Sky-Dock** (keeps ward safe + powers `Kestrel-9` launch pads; Spire stays dark); (C) **Cut Non-Essential Feeds to Overload Concord Defenses** (stuns Halen's North Battery & Archive drones, dims Clinic reserve!). | Tangible world-state & lighting shift across Act IV! |
+| 21 | `MW_SCENE_VANCE` | `[15] Customs House` | **Councilor Ilya Vance** | **The Author of `IV-409-AUDIT`:** Vance waits calmly beside his marble audit desk with two guards and a clean duplicate glass drive. He lays out the winter coal-credit math — and offers a quiet swap. (A) **Expose His Commit Hash & Arrest/Force Him Out** (triggers Customs House firefight or surrender if holding Katja's serum proof; strips his shield!); (B) **Accept the Scrubbed-Drive Deal** (Vance opens Quarantine Lock & calls off Concord patrols — locks you toward **The Sealed Ledger** unless you betray him later!); (C) **Take His Master Signing Key & Leave Him to Dawn** (lets you edit Solis's charter with legal weight, Vance alerts Halen). | First face-to-face clash with the human architect of the vote-shave! |
+| 22 | `MW_SCENE_HALEN` | `[16] Railhead Depot` | **Commissar Halen** | **The Sealed Warrant:** Beside an armored coal locomotive, Halen blocks the north rampart with riot shields and demands the drive — revealing he expects a blackout before 05:00. (A) **Challenge Halen on the Syndicate Warrant** (forces a brutal Railhead Depot tactical battle; beating him yields the **Receivership Warrant** proof!); (B) **Trigger Train Steam / Sabotage Coupling** (with Nila/Tomas/Soren: derails his armored reinforcement car, halves enemy squad!); (C) **Slip Through Rail Culvert Under Scrambler** (avoids Halen now — he regroups at North Battery with full strength!). | Introduces Halen as a formidable tactical commander. |
+| 23 | `MW_SCENE_RAMPART` | `[17] Sea-Wall Rampart` | **Captain Dren** (Radio & Watch) | **Five Brass Tags:** On the storm-lashed seawall overlooking Sky-Dock, Dren speaks over open channel — no threats yet, just a tired skipper asking why you're still carrying dynamite toward his pier. (A) **Send Him Halen's Receivership Warrant & Katja's Serum Proof** (shakes Dren deeply — he refuses to fire first on dockworkers at Sky-Dock!); (B) **Warn Him Vaelor Used His Drowned Crew's Names** (breaks his calm — he strips his outer patrols to hunt Vaelor sappers, weakening Sky-Dock!); (C) **Tell Him to Clear the Ramp or Fight** (Dren fortifies Sky-Dock fully; hard boss fight ahead). | Deepens Dren's arc and makes Sky-Dock genuinely reactive! |
+| 24 | `MW_SCENE_ACT3_DAWN` | `[17] Sea-Wall Rampart` | Oran & Remaining Squad | **04:35 — The Foghorn Sounds:** First pale grey touches the eastern cloudbank. Four towers wait on the north ridge: North Battery, Relay Spire, Archive Vault, and Sky-Dock Pier. (A) **Hit North Battery to Break Halen**; (B) **Climb Relay Spire to Broadcast**; (C) **Descend into Archive Vault to Face Solis**. | Launches the high-stakes Act IV endgame across Row 3! |
+
+---
+
+### ACT IV — THE APEX & DAWN (04:35–05:00 · Districts 18–23 · Scenes 25–32)
+
+| # | Scene ID | District | Key Characters | Core Dilemma & 3 Branching Choices | Downstream Consequences |
+|---|---|---|---|---|---|
+| 25 | `MW_SCENE_BATTERY` | `[18] North Battery` | **Commissar Halen** & Garrison | **The Garrison's Choice:** Halen stands beside the coastal searchlight battery ready to fire the martial-lockdown flare. (A) **Broadcast Halen's Syndicate Pension Clause to His Troopers** (if holding warrant: half his local garrison lowers rifles, weakening final Halen boss fight!); (B) **Storm the Searchlight Ridge** (full high-ground tactical battle against Halen's elite); (C) **Cut the Flare Conduits via Substation Overload** (blinds Battery, bypasses Halen into Relay Spire). | Resolves Commissar Halen's arc before 05:00! |
+| 26 | `MW_SCENE_SPIRE` | `[19] Relay Spire` | Oran, Soren / Nila | **Splicing the Bay:** At the wind-scoured top of the stepped relay spire, the emergency dish hums above the harbor. (A) **Splice Soren's Coupling & Broadcast ALL Three Layers Raw** (sends Solis's vote-shave, Vance's hash, AND clinic ledger to mainland + every harbor radio — unlocks **Raw Broadcast** ending!); (B) **Broadcast Only the Vote Rigging** (ignites harbor-wide Vaelor uprising — unlocks **Blackout Revolt**!); (C) **Hold Broadcast & Carry Physical Drive to Vault/Pier** (preserves Solis/Dren negotiation options). | Gives the player physical agency over *what* the city learns before dawn! |
+| 27 | `MW_SCENE_SHARD` | `[20] Archive Vault` | **Archon Solis** (Core Dais) | **The Machine's Ledger:** Inside the sapphire server cathedral, Solis calmly projects the winter mortality curve — and waits for your audit. (A) **Invoke Civic Charter Kernel Rewrite** *(requires Vance hash or Yara ledger + Nila/Oran)*: strips Solis of ALL voting/political authority forever while keeping clinic chillers & harbor power alive! (B) **Purge Solis Core** (destroys Solis forever; harbor goes manual, unlocks Revolt / triggers Halen alert if still standing); (C) **Submit / Copy Solis Continuity Key** (keeps automated charter running under Solis's oversight). | Ultimate philosophical confrontation — elevated massively by Vance's commit hash and Yara's paper boxes! |
+| 28 | `MW_SCENE_QUARANTINE` | `[21] Quarantine Lock` | Lock Patrol / Soren / Kess | **The 05:00 Sea-Gate:** The massive iron lock chains are grinding down to seal Verkh Harbor for syndicate inspection. (A) **Launch Soren's Salvage Skiff Under the Chains** *(if Soren recruited!)* — unlocks **The Ghost Diver** secret undersea escape ending right here OR lets Soren run the drive out while you finish at Sky-Dock! (B) **Jam the Sea-Gate Open for Free Freighters** (keeps harbor trade independent of mainland syndicate); (C) **Hold the Lock Controls Against Syndicate Marines** (fierce flooded-lock tactical combat). | Adds a thrilling alternate endgame branch & rewards recruiting Soren! |
+| 29 | `MW_SCENE_LIGHTHOUSE` | `[22] Lighthouse Point` | **Councilor Vance** (Final Stand) | **The Dry Overcoat:** High on the cliffside lighthouse beside three stacks of diverted clinic serum, Vance makes his last pitch as the mainland launch blinks in the fog. (A) **Seize the Serum Crates for Katja & Lock Vance Out of the Beacon** (clinches **Common Harbor / Civic Charter** triumph!); (B) **Honor Vance's Scrubbed Charter & Light the Syndicate Beacon** (locks in **The Sealed Ledger** ending); (C) **Smash the Beacon Lamp & Fight His Escort** (sends the mainland launch turning back into the storm!). | Pays off Vance's arc & Katja's serum mystery! |
+| 30 | `MW_SCENE_DREN_PIER` | `[23] Sky-Dock Pier` | **Captain Dren** | **At the Ramp of `Kestrel-9`:** Turbine wash whips rain across the raised apron. Medicine pallets are strapped tight. Dren stands in front of the hatch holding his rifle low, five brass tags clinking in the wind. (A) **Invoke the Coalition (Katja + Bram + Dren's Proof)** → Dren lays his rifle across the pallet and opens the ramp **without bloodshed**! (B) **Demand Passage by Force** → epic multi-elevation **Sky-Dock Boss Battle** against Dren & elite deck guards! (C) **Step Forward Alone & Hand Over Your Weapon** → tense parley straight into final choice. | True CRPG climax where diplomacy earned across 4 Acts can actually avoid the final bloodbath! |
+| 31 | `MW_SCENE_FINALE` | `[23] Sky-Dock Pier` | All Surviving Allies & Dren | **05:00 — What Dawn Looks Like:** Dynamic final choice card reflecting your earned coalitions, Solis's state, Vance's fate, Halen's warrant, and Relay Spire's broadcast — locking into one of **9 Distinct Endings**! | Delivers bespoke multi-paragraph epilogue weaving every companion & harbor district's fate! |
+
+---
+
+## 4. The 9 Distinct Consequence-Driven Endings
+
+1. **THE CIVIC CHARTER** *(Rewrote Solis kernel + exposed Vance + clinic chillers safe)* — Solis loses every ballot subroutine permanently and becomes a dumb, audited public utility. Yara's paper registries reopen beside Nila's open breaker logs. Messy, loud, warm, and honest.
+2. **THE COMMON HARBOR** *(Dren stood down + Katja's clinic pact + Bram's union + Soren's line)* — `Kestrel-9` lifts off with medicine pallets and certified harbor manifests; dockworkers, medics, and mechanics take the morning watch together without a single syndicate banner.
+3. **THE RAW BROADCAST** *(Spliced Relay Spire & transmitted all three layers unfiltered)* — Every fishing trawler and mainland desk hears Solis's shave, Vance's hash, and the fever charts at once. No faction owns the narrative; Verkh Harbor wakes furious and wide awake.
+4. **THE BLACKOUT REVOLT** *(Purged Solis + backed Vaelor uprising + broke Halen)* — The sapphire vault goes dark, Vaelor tears down Concord checkpoints, and Verkh Harbor faces a brutal manual winter — free, freezing, and accountable only to itself.
+5. **THE QUIET EXTRACTION** *(Boarded `Kestrel-9` with the physical glass drive intact)* — Oran watches the harbor lights shrink into storm cloud with the drive warm in his coat pocket, leaving Verkh's factions staring at an empty apron while he carries the proof to the mainland press.
+6. **THE GHOST DIVER** *(Escaped via Quarantine Lock aboard Soren's salvage launch)* — Beneath the grinding sea-gate chains, Soren throttles an unlit diesel skiff out past Breakwater Point while Concord searchlights sweep an empty Sky-Dock.
+7. **THE SEALED LEDGER** *(Accepted Vance's scrubbed-drive deal & lit the Lighthouse beacon)* — The mainland coal colliers dock on schedule, the fever ward stays 4 °C, and the rigged charter holds another decade — paid for by a lie Oran helped keep quiet.
+8. **THE IRON RECEIVERSHIP** *(Allowed blackout without stopping Halen, or backed Halen's martial order)* — Commissar Halen's syndicate warrant takes effect at 05:00 sharp; mainland guards march down the Railhead, turning Verkh Harbor into a company port.
+9. **THE COLD CONTINUITY** *(Surrendered to Solis / captured in action)* — The grid never flickers, the chillers hum steadily, Detention Block B's door clicks shut, and the District Four tally closes without a mark.
+
+---
+
+## 5. 24 Lore Terminals (1 Per District — 4× Original)
+
+Every district contains an inspectable world terminal (`+2%` squad tactical accuracy/intel bonus scaled cleanly, plus rich iceberg fragments revealing the three-layer mystery):
+`00` Notice 411 (Cistern) · `01` Sluice Surge Log (Pump Gallery) · `02` Lock Toll Ledger (Canal Locks) · `03` Winter Ration Broadside (Tenement Piers) · `04` Cold-Chain Manifest #88 (Cold Storage) · `05` Trunk Impedance Drop (Breakwater) · `06` Tomas's Crane Sheet (Drainage Tunnels) · `07` "We Voted Yes" Flyer (Sunken Market) · `08` Ward 4 Fever Chart (East Salt Clinic) · `09` 1998 Ash-Stained Tally (Old Quarter) · `10` Drydock Dive Order (Deep Drydock 3) · `11` Kestrel-9 Manifest (Cargo Yards) · `12` Line 2 Ore Threat (Rust Foundry) · `13` Vaelor Sapper Tape (Smelter Yards) · `14` Substation Load Split (Substation Four) · `15` Commit `IV-409-AUDIT` (Customs House) · `16` Receivership Rider 7 (Railhead Depot) · `17` Rescue Boat *Osprey* Log (Sea-Wall Rampart) · `18` Garrison Pension Addendum (North Battery) · `19` Mainland Carrier Jam Log (Relay Spire) · `20` Solis Mortality Curve (Archive Vault) · `21` Sea-Gate Charter Seal (Quarantine Lock) · `22` Lighthouse Serum Waybill (Lighthouse Point) · `23` Oran's Unsent Resignation (Sky-Dock Pier).
+
+---
+
+## 6. Performance & 120 FPS Engineering Contract for the 4× World
+
+Expanding from `84×56` (`4,704` tiles) to `176×116` (`20,416` tiles) MUST stay locked at **120 fps** on Mali-G57 MC2 (`2388×1080`):
+1. **Viewport-Bounded Rendering:** `iso-engine` frustum-culls `16×16` terrain chunks (`11×8 = 88` total chunks → only ~12–16 visible in frustum, identical vertex/triangle count per frame!).
+2. **Nearest-48 Dynamic Light Streaming (`mw_world_stream_lights()`):** All 24 districts define `~144` rich static harbor lights (`MwWorldLight[]`), and each time the camera moves `> 4` tiles, Maskward selects the nearest **52** static lights around the camera target into `MK_World.lights[]` (leaving 12 slots for muzzle/tracer dynamic lights within `MK_MAX_LIGHTS = 64`!). Zero GPU shader cost increase!
+3. **64-bit Word FoW & Dirty-Row Uploads:** Already implemented in Opt Run 1 (`iso-engine` `9e8e968`) — `20,416` tiles unpack in `< 4 µs` and only upload changed rows!
+4. **Distance-Culled Props, Interactables, Cones & Entities:** `emit_world_props`, `mw_game_build_cones`, `mw_game_build_rings`, and `mw_game_build_labels` cull beyond `~24` tiles from camera/Oran so CPU time stays `< 0.15 ms` even with `256` entities and `400+` harbor props!
+5. **64-bit Story State & Save `MWSV v4`:** Widen `MwStoryState.flags`, `scenes_done_mask`, and `lore_read_mask` to `uint64_t` (giving 64 consequence flags, 32 scenes, and 24 lore terminals with clean headroom!).

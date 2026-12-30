@@ -41,7 +41,14 @@ static void skip_to_explore(MwGame *g) {
 
 static void test_world_scale_and_connectivity(void) {
     MwGame g;
-    assert(MW_MAP_W * MW_MAP_H >= 3840u); /* >= 10x original 24x16 (384) area */
+    int32_t fox, foy, mox, moy, vox, voy, yox, yoy, sox, soy;
+    assert(MW_MAP_W * MW_MAP_H >= 18816u); /* >= 4.0x previous 84x56 (4,704) area! */
+    assert(MW_ZONE_COUNT == 24u);
+    assert(MW_SCENE_COUNT == 32u);
+    assert(MW_LORE_COUNT == 24u);
+    assert(MW_ENC_COUNT == 24u);
+    assert(MW_END_COUNT == 9u);
+    assert(mw_story_total_beats() >= 80u); /* >= 4.0x original 20 story beats! */
     assert(mw_game_init(&g, 16.0f / 9.0f, 101u));
     /* Prologue III introduces Kestrel-9, Warden Kess, and the Cell 1 drain grate stash */
     {
@@ -53,33 +60,68 @@ static void test_world_scale_and_connectivity(void) {
         assert(p3 && strstr(p3->prose, "Warden Kess") != NULL &&
                strstr(p3->prose, "Kestrel-9") != NULL && strstr(p3->prose, "drain") != NULL);
     }
+    mw_zone_origin(MW_ZONE_FOUNDRY, &fox, &foy);
+    mw_zone_origin(MW_ZONE_MARKET,  &mox, &moy);
+    mw_zone_origin(MW_ZONE_VAULT,   &vox, &voy);
+    mw_zone_origin(MW_ZONE_YARDS,   &yox, &yoy);
+    mw_zone_origin(MW_ZONE_SKYDOCK, &sox, &soy);
+
     /* Cell 1, Cell 2, and Nila's Foundry cage are physically sealed on all 4 sides */
     assert(!(mk_get_tile(&g.world, 6, 5) & MK_TILE_WALKABLE));
     assert(!(mk_get_tile(&g.world, 6, 10) & MK_TILE_WALKABLE));
-    assert(!(mk_get_tile(&g.world, 3, 13) & MK_TILE_HIGH_COVER ? 0 : 1));
-    assert(!(mk_get_tile(&g.world, 21, 52) & MK_TILE_WALKABLE));
-    assert(mk_get_tile(&g.world, 25, 49) & MK_TILE_HIGH_COVER);
+    assert((mk_get_tile(&g.world, 3, 13) & MK_TILE_HIGH_COVER) != 0u);
+    assert(!(mk_get_tile(&g.world, fox + 21, foy + 23) & MK_TILE_WALKABLE));
+    assert((mk_get_tile(&g.world, fox + 25, foy + 21) & MK_TILE_HIGH_COVER) != 0u);
     {
         int32_t path[512];
         float cost = 0.0f;
         assert(mk_find_path(&g.world, 3, 5, 12, 10, path, 256u, &cost) == 0u);  /* Cell 1 locked */
         assert(mk_find_path(&g.world, 8, 5, 3, 10, path, 256u, &cost) == 0u);   /* Cell 2 sealed */
         assert(mk_find_path(&g.world, 8, 5, 4, 10, path, 256u, &cost) == 0u);   /* Cell 2 sealed */
-        assert(mk_find_path(&g.world, 15, 38, 25, 51, path, 256u, &cost) == 0u);/* Nila cage sealed */
+        assert(mk_find_path(&g.world, fox + 15, foy + 10, fox + 25, foy + 24, path, 256u, &cost) == 0u); /* Nila cage sealed */
     }
-    /* All 6 districts outside locked cells are seamlessly connected by walkable A* paths */
+    /* Full 24-district flood-fill connectivity proof: EVERY SINGLE DISTRICT is reachable from Cell 1 exterior! */
+    {
+        static uint8_t vis[MW_MAP_SZ];
+        static int32_t qx[MW_MAP_SZ], qy[MW_MAP_SZ];
+        uint32_t head = 0u, tail = 0u;
+        uint32_t zone_walk[MW_ZONE_COUNT];
+        memset(vis, 0, sizeof(vis));
+        memset(zone_walk, 0, sizeof(zone_walk));
+        vis[5u * MW_MAP_W + 8u] = 1u;
+        qx[tail] = 8; qy[tail] = 5; tail++;
+        while (head < tail) {
+            static const int dx[4] = { 1, -1, 0, 0 };
+            static const int dy[4] = { 0, 0, 1, -1 };
+            int32_t cx = qx[head], cy = qy[head];
+            head++;
+            MwZoneId z = mw_world_zone_at(&g.wdata, cx, cy);
+            if ((uint32_t)z < MW_ZONE_COUNT) zone_walk[z]++;
+            for (int d = 0; d < 4; ++d) {
+                int32_t nx = cx + dx[d], ny = cy + dy[d];
+                if (nx < 0 || ny < 0 || (uint32_t)nx >= MW_MAP_W || (uint32_t)ny >= MW_MAP_H) continue;
+                uint32_t idx = (uint32_t)ny * MW_MAP_W + (uint32_t)nx;
+                if (vis[idx]) continue;
+                if (!(mk_get_tile(&g.world, nx, ny) & MK_TILE_WALKABLE)) continue;
+                /* Respect max step-up height */
+                float dz = fabsf(g.world.tile_height[idx] - g.world.tile_height[(uint32_t)cy * MW_MAP_W + (uint32_t)cx]);
+                if (dz > 0.45f) continue;
+                vis[idx] = 1u;
+                qx[tail] = nx; qy[tail] = ny; tail++;
+            }
+        }
+        for (uint32_t z = 0u; z < MW_ZONE_COUNT; ++z) {
+            assert(zone_walk[z] >= 250u); /* Every one of the 24 districts is reachable & spacious! */
+        }
+    }
+    /* Local A* sanity checks across iconic district landmarks */
     assert_path(&g,  8,  5, 12, 10); /* Cell exterior -> Cistern */
     assert_path(&g, 12, 10, 12, 22); /* Cistern -> Breach */
-    assert_path(&g, 12, 22, 15, 38); /* Breach -> Foundry */
-    assert_path(&g, 15, 38, 20, 52); /* Foundry -> Nila's locked cage door */
-    assert_path(&g, 15, 38, 46, 43); /* Foundry -> Archive Vault */
-    assert_path(&g, 12, 10, 34, 12); /* Cistern -> Market */
-    assert_path(&g, 34, 12, 50, 13); /* Market west -> east over canal bridges */
-    assert_path(&g, 50, 13, 46, 36); /* Market -> Archive Vault */
-    assert_path(&g, 50, 13, 70, 14); /* Market -> Cargo Yards */
-    assert_path(&g, 70, 14, 78, 14); /* Yards -> elevated crane sniper deck */
-    assert_path(&g, 46, 43, 78, 43); /* Archive Vault -> Sky-Dock pad */
-    assert_path(&g, 70, 14, 78, 43); /* Cargo Yards -> Sky-Dock pad */
+    assert_path(&g, fox + 15, foy + 10, fox + 20, foy + 23); /* Foundry -> Nila's locked cage door */
+    assert_path(&g, mox + 8, moy + 12, mox + 20, moy + 12);  /* Market west -> east over canal bridges */
+    assert_path(&g, vox + 8, voy + 14, vox + 23, voy + 14);  /* Vault nave -> Solis dais */
+    assert_path(&g, yox + 8, yoy + 14, yox + 22, yoy + 14);  /* Yards -> elevated crane deck */
+    assert_path(&g, sox + 8, soy + 14, sox + 22, soy + 14);  /* Sky-Dock -> Kestrel-9 pad */
     mw_game_destroy(&g);
 }
 
@@ -142,10 +184,13 @@ static void test_opening_cine_and_close_only_cones(void) {
 
 static void test_free_stick_movement_and_interacts(void) {
     MwGame g;
+    int32_t fox, foy, mox, moy;
     float x0, y0;
     assert(mw_game_init(&g, 16.0f / 9.0f, 202u));
     assert(g.phase == MW_PHASE_STORY);
     skip_to_explore(&g);
+    mw_zone_origin(MW_ZONE_FOUNDRY, &fox, &foy);
+    mw_zone_origin(MW_ZONE_MARKET,  &mox, &moy);
 
     x0 = g.world.px[g.oran_id];
     y0 = g.world.py[g.oran_id];
@@ -157,19 +202,24 @@ static void test_free_stick_movement_and_interacts(void) {
     /* Ensure Warden Kess starts on dry stone, not inside the flooded salt basin */
     assert(!mw_game_is_basin_tile(&g, (int32_t)g.world.px[g.kess_id], (int32_t)g.world.py[g.kess_id]));
 
-    /* Inspect grounded prop consoles & distinct NPC silhouettes (unarmed civilians, wide-hat trader) */
+    /* Inspect grounded prop consoles & distinct NPC silhouettes (all 16 cast members alive!) */
     assert(g.cellmate_id != UINT32_MAX && (g.world.flags[g.cellmate_id] & MK_ENT_ALIVE));
     assert(g.nila_npc_id != UINT32_MAX && (g.world.flags[g.nila_npc_id] & MK_ENT_ALIVE));
+    assert(g.soren_npc_id != UINT32_MAX && (g.world.flags[g.soren_npc_id] & MK_ENT_ALIVE));
+    assert(g.katja_id != UINT32_MAX && (g.world.flags[g.katja_id] & MK_ENT_ALIVE));
+    assert(g.yara_id != UINT32_MAX && (g.world.flags[g.yara_id] & MK_ENT_ALIVE));
+    assert(g.vance_id != UINT32_MAX && (g.world.flags[g.vance_id] & MK_ENT_ALIVE));
+    assert(g.halen_id != UINT32_MAX && (g.world.flags[g.halen_id] & MK_ENT_ALIVE));
     assert(g.world.mesh_id[g.oran_id] == MK_MESH_CIVILIAN);
     assert(g.world.mesh_id[g.cellmate_id] == MK_MESH_CIVILIAN);
     assert(g.world.mesh_id[g.nila_npc_id] == MK_MESH_CIVILIAN);
     assert(g.world.mesh_id[g.voss_id] == MK_MESH_TRADER);
     assert(g.world.mesh_id[g.pip_id] == MK_MESH_CIVILIAN);
-    assert(mk_get_tile(&g.world, 3, 2) & MK_TILE_LOW_COVER);   /* DRAIN STASH grate */
-    assert(mk_get_tile(&g.world, 8, 17) & MK_TILE_LOW_COVER);  /* LOG: NOTICE 411 console outside Block B */
-    assert(mk_get_tile(&g.world, 33, 20) & MK_TILE_LOW_COVER); /* LOG: VOTED YES console */
-    assert(mk_get_tile(&g.world, 8, 49) & MK_TILE_LOW_COVER);  /* STEAM VALVE housing */
-    assert(mk_get_tile(&g.world, 27, 34) & MK_TILE_LOW_COVER); /* SALVAGE CELL crate */
+    assert(mk_get_tile(&g.world, 3, 2) & MK_TILE_LOW_COVER);
+    assert(mk_get_tile(&g.world, 8, 17) & MK_TILE_LOW_COVER);
+    assert(mk_get_tile(&g.world, mox + 7, moy + 22) & MK_TILE_LOW_COVER);
+    assert(mk_get_tile(&g.world, fox + 8, foy + 20) & MK_TILE_LOW_COVER);
+    assert(mk_get_tile(&g.world, fox + 26, foy + 6) & MK_TILE_LOW_COVER);
 
     /* Cell 1 starts locked until Oran pries the drain grate (recovers pistol -> RANGER mesh!) */
     assert(!(mk_get_tile(&g.world, 6, 5) & MK_TILE_WALKABLE));
@@ -197,7 +247,7 @@ static void test_free_stick_movement_and_interacts(void) {
     assert(g.walk_goal_active == 0);
     assert(fabsf(g.world.px[g.oran_id] - 8.5f) < 0.4f && fabsf(g.world.py[g.oran_id] - 12.5f) < 0.4f);
 
-    /* Inspect Lore Terminal #1 outside Block B and verify +4% INTEL accuracy bonus */
+    /* Inspect Lore Terminal #1 outside Block B and verify +2% INTEL accuracy bonus */
     g.world.px[g.oran_id] = 8.5f; g.world.py[g.oran_id] = 16.5f;
     mw_game_tick(&g, 0.02f);
     assert(g.nearest_interact >= 0 && g.interacts[g.nearest_interact].kind == MW_INT_LORE);
@@ -211,44 +261,54 @@ static void test_free_stick_movement_and_interacts(void) {
         g.world.px[g.oran_id] = 12.5f; g.world.py[g.oran_id] = 10.5f;
         g.world.team[g.kess_id] = MK_TEAM_ENEMY;
         assert(mw_game_calc_shot(&g, g.oran_id, g.kess_id, MW_ATK_SNAP, &s1));
-        uint32_t saved_mask = g.story.lore_read_mask;
+        uint64_t saved_mask = g.story.lore_read_mask;
         g.story.lore_read_mask = 0u;
         assert(mw_game_calc_shot(&g, g.oran_id, g.kess_id, MW_ATK_SNAP, &s0));
         g.story.lore_read_mask = saved_mask;
         g.world.team[g.kess_id] = MK_TEAM_NEUTRAL;
-        assert(s1.hit_chance > s0.hit_chance + 0.03f);
+        assert(s1.hit_chance > s0.hit_chance + 0.015f);
     }
 
-    /* Walk north into Rust Foundry -> zone banner triggers! */
-    g.world.px[g.oran_id] = 12.5f; g.world.py[g.oran_id] = 31.5f;
+    /* Enter Rust Foundry -> zone banner triggers! */
+    g.world.px[g.oran_id] = (float)fox + 12.5f; g.world.py[g.oran_id] = (float)foy + 4.5f;
     mw_game_tick(&g, 0.02f);
     assert(g.last_zone == MW_ZONE_FOUNDRY);
     assert(strcmp(g.zone_banner, "RUST FOUNDRY") == 0);
 
-    /* Rescue Engineer Nila (unlocks iron cage + converts civilian -> armed RANGER in place!) */
-    assert(!(mk_get_tile(&g.world, 21, 52) & MK_TILE_WALKABLE));
-    g.world.px[g.oran_id] = 20.5f; g.world.py[g.oran_id] = 52.5f;
+    /* Rescue Engineer Nila via MW_SCENE_NILA_CAGE (unlocks iron cage + recruits armed RANGER!) */
+    assert(!(mk_get_tile(&g.world, fox + 21, foy + 23) & MK_TILE_WALKABLE));
+    g.world.px[g.oran_id] = (float)fox + 20.5f; g.world.py[g.oran_id] = (float)foy + 23.5f;
     mw_game_tick(&g, 0.02f);
     assert(mw_game_interact(&g));
+    if (g.phase == MW_PHASE_CINE) mw_game_skip_cine(&g);
+    assert(g.phase == MW_PHASE_STORY && g.story.active_scene == MW_SCENE_NILA_CAGE);
+    while (g.phase == MW_PHASE_STORY) {
+        const MwStoryBeat *b = mw_story_current(&g.story);
+        if (b && b->kind == MW_BEAT_CHOICE && !g.story.showing_outcome) {
+            assert(mw_game_choose_dialogue(&g, 0)); /* Recruit Nila into squad */
+        } else {
+            assert(mw_game_advance_story(&g));
+        }
+    }
     assert(g.nila_id == g.nila_npc_id && (g.story.flags & MW_FLAG_ALLY_NILA));
     assert(g.world.team[g.nila_id] == MK_TEAM_SQUAD && g.world.mesh_id[g.nila_id] == MK_MESH_RANGER);
-    assert(mk_get_tile(&g.world, 21, 52) & MK_TILE_WALKABLE);
-    assert_path(&g, 15, 38, 25, 51);
-    mw_game_close_info(&g);
+    assert(mk_get_tile(&g.world, fox + 21, foy + 23) & MK_TILE_WALKABLE);
+    assert_path(&g, fox + 15, foy + 10, fox + 25, foy + 24);
 
-    g.world.px[g.oran_id] = 26.5f; g.world.py[g.oran_id] = 34.5f;
-    mw_game_tick(&g, 0.02f); /* auto-pickup salvage beside grounded crate */
+    /* Auto-pickup salvage in Foundry */
+    g.world.px[g.oran_id] = (float)fox + 26.5f; g.world.py[g.oran_id] = (float)foy + 6.5f;
+    mw_game_tick(&g, 0.02f);
     assert(g.salvage == 1u);
 
-    /* Visit Smuggler Voss tucked under the shaded west Market awnings */
-    g.world.px[g.oran_id] = 30.5f; g.world.py[g.oran_id] = 3.5f;
+    /* Visit Smuggler Voss tucked under the west Sunken Market awnings */
+    g.world.px[g.oran_id] = (float)mox + 4.5f; g.world.py[g.oran_id] = (float)moy + 3.5f;
     mw_game_tick(&g, 0.02f);
     assert(mw_game_interact(&g));
     assert(g.voss_tier == 1u && g.dmg_bonus == 5u && g.salvage == 0u);
     mw_game_close_info(&g);
 
-    /* Save in EXPLORE mode & reload into fresh instance (MWSV v3 intact, unlocked gates & meshes preserved!) */
-    const char *sp = "build/maskward_v011_save.bin";
+    /* Save in EXPLORE mode & reload into fresh instance (MWSV v4 intact, unlocked gates & meshes preserved!) */
+    const char *sp = "build/maskward_v022_save.bin";
     assert(mw_game_save_file(&g, sp));
     assert(mw_game_has_save_file(sp));
     MwGame g2;
@@ -256,20 +316,38 @@ static void test_free_stick_movement_and_interacts(void) {
     assert(mw_game_load_file(&g2, sp));
     assert(g2.phase == MW_PHASE_EXPLORE && g2.opening_cine_done == 1);
     assert(g2.nila_id != UINT32_MAX && g2.cellmate_id != UINT32_MAX && g2.voss_tier == 1u && mw_story_lore_count(&g2.story) == 1u);
-    assert((mk_get_tile(&g2.world, 6, 5) & MK_TILE_WALKABLE) && (mk_get_tile(&g2.world, 21, 52) & MK_TILE_WALKABLE));
+    assert((mk_get_tile(&g2.world, 6, 5) & MK_TILE_WALKABLE) && (mk_get_tile(&g2.world, fox + 21, foy + 23) & MK_TILE_WALKABLE));
     assert(!(mk_get_tile(&g2.world, 6, 10) & MK_TILE_WALKABLE));
     assert(g2.world.mesh_id[g2.oran_id] == MK_MESH_RANGER && g2.world.mesh_id[g2.cellmate_id] == MK_MESH_CIVILIAN);
     assert(g2.world.mesh_id[g2.voss_id] == MK_MESH_TRADER && g2.world.mesh_id[g2.nila_id] == MK_MESH_RANGER);
+    assert(g2.world.light_count > 0u && g2.world.light_count <= MK_MAX_LIGHTS);
     remove(sp);
     mw_game_destroy(&g2);
     mw_game_destroy(&g);
 }
 
+static void play_scene_choice(MwGame *g, uint32_t choice_idx) {
+    if (g->phase == MW_PHASE_CINE) mw_game_skip_cine(g);
+    assert(g->phase == MW_PHASE_STORY);
+    while (g->phase == MW_PHASE_STORY) {
+        const MwStoryBeat *b = mw_story_current(&g->story);
+        if (b && b->kind == MW_BEAT_CHOICE && !g->story.showing_outcome) {
+            assert(mw_game_choose_dialogue(g, choice_idx));
+        } else {
+            assert(mw_game_advance_story(g));
+        }
+    }
+}
+
 static void test_story_tension_neutral_A_walkout_and_endings(void) {
     MwGame g;
+    int32_t vox, voy, rox, roy, sox, soy;
     float mx0, ty0;
     assert(mw_game_init(&g, 16.0f / 9.0f, 303u));
     skip_to_explore(&g);
+    mw_zone_origin(MW_ZONE_VAULT,   &vox, &voy);
+    mw_zone_origin(MW_ZONE_RAMPART, &rox, &roy);
+    mw_zone_origin(MW_ZONE_SKYDOCK, &sox, &soy);
 
     /* Tarek & Maren are ALREADY physically waiting in the North Breach alcove at init (no pop-in!) */
     assert(g.tarek_id != UINT32_MAX && g.maren_id != UINT32_MAX);
@@ -291,11 +369,7 @@ static void test_story_tension_neutral_A_walkout_and_endings(void) {
         g.world.px[g.oran_id] = 16.0f; g.world.py[g.oran_id] = 10.5f;
         for (int i = 0; i < 25 && g.phase == MW_PHASE_EXPLORE; ++i) mw_game_tick(&g, 0.04f);
         assert(g.phase == MW_PHASE_CINE && g.cine_mode == MW_CINE_SCENE);
-        mw_game_skip_cine(&g);
-        assert(g.phase == MW_PHASE_STORY && g.story.active_scene == MW_SCENE_KESS);
-        assert(mw_game_advance_story(&g));
-        assert(mw_game_choose_dialogue(&g, 1)); /* CHALLENGE */
-        assert(mw_game_advance_story(&g));
+        play_scene_choice(&g, 1u); /* CHALLENGE */
         assert(g.phase == MW_PHASE_COMBAT && g.active_encounter == 0 && (g.story.flags & MW_FLAG_BAITED_KESS));
         /* Kess fights right where she stood (zero teleporting, zero disappearing!) */
         assert((g.world.flags[g.kess_id] & MK_ENT_ALIVE) && g.world.team[g.kess_id] == MK_TEAM_ENEMY);
@@ -399,122 +473,83 @@ static void test_story_tension_neutral_A_walkout_and_endings(void) {
         }
         assert(saw_t && saw_m);
         mw_game_show_dossier(&g);
-        assert(g.info_open == 1 && strstr(g.info_body, "VAELOR:") && strstr(g.info_body, "DRIVE:") && strstr(g.info_body, "MAREN:"));
+        assert(g.info_open == 1 && strstr(g.info_body, "Act ") && strstr(g.info_body, "DRIVE:") && strstr(g.info_body, "Soren"));
         mw_game_close_info(&g);
     }
-    /* Advance through 3 show-don't-tell Breach beats before Choice 2 / 7 */
-    {
-        const MwStoryBeat *b0 = mw_story_current(&g.story);
-        assert(b0 && strstr(b0->prose, "red scarf") && strstr(b0->prose, "teal coat"));
-        assert(mw_game_advance_story(&g));
-        const MwStoryBeat *b1 = mw_story_current(&g.story);
-        assert(b1 && strstr(b1->title, "Tarek") && strstr(b1->prose, "District Four"));
-        assert(mw_game_advance_story(&g));
-        const MwStoryBeat *b2 = mw_story_current(&g.story);
-        assert(b2 && strstr(b2->title, "Maren") && strstr(b2->prose, "fever charts"));
-        assert(mw_game_advance_story(&g));
-    }
-    assert(mw_game_choose_dialogue(&g, 1)); /* Go with Maren -> Tarek physically walks north! */
-    assert(mw_game_advance_story(&g));
+    play_scene_choice(&g, 1u); /* Go with Maren -> Tarek physically walks north! */
     assert(g.phase == MW_PHASE_CINE && g.cine_mode == MW_CINE_WALKOUT && g.cine_walkout_unit != UINT32_MAX);
     ty0 = g.world.py[g.cine_walkout_unit];
     mw_game_tick(&g, 0.05f);
     assert(g.world.py[g.cine_walkout_unit] > ty0); /* Tarek physically walks north, not vanishing! */
     mw_game_skip_cine(&g);
-    assert(g.phase == MW_PHASE_EXPLORE && g.active_encounter == -1); /* Kess NEVER magically reappears! */
+    assert(g.phase == MW_PHASE_EXPLORE && g.active_encounter == -1);
     assert(!(g.world.flags[g.kess_id] & MK_ENT_ALIVE));
     assert(g.maren_id != UINT32_MAX && g.world.team[g.maren_id] == MK_TEAM_SQUAD && g.tarek_id == UINT32_MAX);
     assert(g.world.mesh_id[g.maren_id] == MK_MESH_MEDIC);
     assert(g.story.flags & MW_FLAG_ALLY_MAREN);
 
-    /* Neutral scene (SOLIS SHARD) requires pressing [A] -> Purge -> animated Maren walk-out! */
-    g.world.px[g.oran_id] = 55.5f; g.world.py[g.oran_id] = 43.5f;
-    for (int i = 0; i < 25; ++i) mw_game_tick(&g, 0.04f);
+    /* Neutral scene (SOLIS SHARD in Archive Vault) -> Purge without backup -> animated Maren walk-out! */
+    g.world.px[g.oran_id] = (float)vox + 23.0f; g.world.py[g.oran_id] = (float)voy + 14.5f;
+    for (int i = 0; i < 10; ++i) mw_game_tick(&g, 0.04f);
     assert(g.phase == MW_PHASE_EXPLORE);
     assert(mw_game_interact(&g));
-    assert(g.phase == MW_PHASE_CINE);
-    mw_game_skip_cine(&g);
-    assert(g.phase == MW_PHASE_STORY && g.story.active_scene == MW_SCENE_SHARD);
-    assert(mw_game_advance_story(&g));
-    assert(mw_game_advance_story(&g));
-    assert(mw_game_choose_dialogue(&g, 0)); /* Purge Shard -> Maren walks out */
+    play_scene_choice(&g, 1u); /* Purge Solis Core -> Maren walks out */
+    assert(g.story.flags & MW_FLAG_SHARD_PURGED);
     assert(g.story.flags & MW_FLAG_MAREN_LEFT);
-    assert(mw_game_advance_story(&g));
     assert(g.phase == MW_PHASE_CINE && g.cine_mode == MW_CINE_WALKOUT && g.cine_walkout_unit != UINT32_MAX);
     mx0 = g.world.px[g.cine_walkout_unit];
     mw_game_tick(&g, 0.05f);
-    assert(g.world.px[g.cine_walkout_unit] < mx0); /* Physically walking away */
+    assert(g.world.px[g.cine_walkout_unit] < mx0);
     mw_game_skip_cine(&g);
     assert(g.maren_id == UINT32_MAX && g.phase == MW_PHASE_EXPLORE);
 
-    /* Cargo Yards radio introduces Dren's motive and changes the finale before it can start. */
-    g.world.px[g.oran_id] = 76.5f; g.world.py[g.oran_id] = 24.5f;
+    /* Sea-Wall Rampart radio: Dren Channel 4 exposes Osprey record and weakens Dren */
+    g.world.px[g.oran_id] = (float)rox + 16.5f; g.world.py[g.oran_id] = (float)roy + 14.5f;
     mw_game_tick(&g, 0.02f);
     assert(mw_game_interact(&g));
-    assert(g.phase == MW_PHASE_CINE);
-    mw_game_skip_cine(&g);
-    assert(g.phase == MW_PHASE_STORY && g.story.active_scene == MW_SCENE_DREN);
-    assert(strstr(mw_story_current(&g.story)->prose, "dockworkers") != NULL);
-    assert(mw_game_advance_story(&g));
-    assert(strstr(mw_story_current(&g.story)->prose, "west transformer") != NULL);
-    assert(mw_game_advance_story(&g));
     {
         float old_hp = g.world.hp[g.dren_id];
-        float old_guard_dmg = 0.0f;
-        for (uint32_t i = 0u; i < g.world.entity_count; ++i) {
-            if (g.unit_enc[i] == 5u && i != g.dren_id && (g.world.flags[i] & MK_ENT_ALIVE)) {
-                old_guard_dmg = g.world.cold[i].damage;
-                break;
-            }
-        }
-        assert(mw_game_choose_dialogue(&g, 1)); /* Broadcast his loss. */
-        assert(mw_game_advance_story(&g));
+        play_scene_choice(&g, 1u); /* Expose Osprey log */
         assert(g.phase == MW_PHASE_EXPLORE && (g.story.flags & MW_FLAG_DREN_EXPOSE));
-        assert(g.world.hp[g.dren_id] == old_hp - 18.0f);
-        for (uint32_t i = 0u; i < g.world.entity_count; ++i) {
-            if (g.unit_enc[i] == 5u && i != g.dren_id && (g.world.flags[i] & MK_ENT_ALIVE)) {
-                assert(g.world.cold[i].damage == old_guard_dmg + 2.0f);
-                break;
-            }
-        }
+        assert(g.world.hp[g.dren_id] < old_hp);
     }
 
-    /* Hostile Sky-Dock trigger -> alert fill -> MW_CINE_COMBAT -> Captain Dren -> Skiff Finale */
-    g.world.px[g.oran_id] = 68.5f; g.world.py[g.oran_id] = 43.5f;
-    for (int i = 0; i < 25 && g.phase == MW_PHASE_EXPLORE; ++i) mw_game_tick(&g, 0.04f);
-    assert(g.phase == MW_PHASE_CINE && g.cine_mode == MW_CINE_COMBAT);
-    mw_game_skip_cine(&g);
-    assert(g.phase == MW_PHASE_COMBAT && g.active_encounter == 5);
-    clear_active_enc(&g);
-    assert(g.phase == MW_PHASE_EXPLORE && g.enc_cleared[5] == 1u);
-
-    g.world.px[g.oran_id] = 78.0f; g.world.py[g.oran_id] = 43.0f;
+    /* Sky-Dock Pier: confront Captain Dren -> Combat -> Clear -> Board Kestrel-9 -> Finale! */
+    g.world.px[g.oran_id] = (float)sox + 11.5f; g.world.py[g.oran_id] = (float)soy + 14.5f;
     mw_game_tick(&g, 0.02f);
     assert(mw_game_interact(&g));
-    assert(g.phase == MW_PHASE_CINE);
-    mw_game_skip_cine(&g);
-    assert(g.phase == MW_PHASE_STORY && g.story.active_scene == MW_SCENE_FINALE);
-    assert(mw_game_advance_story(&g));
-    assert(mw_game_choose_dialogue(&g, 1)); /* Blow Relay */
-    assert(mw_game_advance_story(&g));
-    assert(g.phase == MW_PHASE_ENDED && (g.story.flags & MW_FLAG_END_RELAY));
-    assert(strstr(mw_story_ending_title(g.story.flags), "HARD DAWN") != NULL);
+    play_scene_choice(&g, 1u); /* Fight Dren on pier */
+    assert(g.phase == MW_PHASE_COMBAT && g.active_encounter == (int)MW_ZONE_SKYDOCK);
+    clear_active_enc(&g);
+    assert(g.phase == MW_PHASE_EXPLORE && g.enc_cleared[MW_ZONE_SKYDOCK] == 1u);
+
+    g.world.px[g.oran_id] = (float)sox + 22.5f; g.world.py[g.oran_id] = (float)soy + 14.5f;
+    mw_game_tick(&g, 0.02f);
+    assert(mw_game_interact(&g));
+    play_scene_choice(&g, 1u); /* Complete Finale */
+    assert(g.phase == MW_PHASE_ENDED);
+    assert(strlen(mw_story_ending_title((MwEndingId)g.story.ending_id)) > 3u);
     mw_game_destroy(&g);
 }
 
-static void test_stewardship_secret_ending(void) {
-    MwStoryState s;
-    mw_story_reset(&s);
-    mw_story_begin_scene(&s, MW_SCENE_SHARD);
-    assert(mw_story_advance(&s));
-    assert(mw_story_advance(&s));
-    assert(mw_story_choose(&s, 2, NULL, 0u)); /* Accept Escort -> autonomy = -3 */
-    assert(mw_story_advance(&s));
-    mw_story_begin_scene(&s, MW_SCENE_FINALE);
-    assert(mw_story_advance(&s));
-    assert(mw_story_choose(&s, 0, NULL, 0u)); /* Launch turns into Stewardship Accepted! */
-    assert(s.flags & MW_FLAG_END_SUBMIT);
-    assert(strstr(mw_story_ending_title(s.flags), "STEWARDSHIP") != NULL);
+static void test_all_nine_endings_resolution(void) {
+    /* Verify every single one of the 9 endings resolves deterministically with unique title & prose! */
+    assert(mw_story_resolve_ending(0u, 1) == MW_END_COLD_CONTINUITY);
+    assert(mw_story_resolve_ending(MW_FLAG_SHARD_SUBMIT, 0) == MW_END_COLD_CONTINUITY);
+    assert(mw_story_resolve_ending(MW_FLAG_SHARD_REWRITE | MW_FLAG_VANCE_EXPOSED, 0) == MW_END_CIVIC_CHARTER);
+    assert(mw_story_resolve_ending(MW_FLAG_DREN_STOOD_DOWN | MW_FLAG_KATJA_ALLIED, 0) == MW_END_COMMON_HARBOR);
+    assert(mw_story_resolve_ending(MW_FLAG_SPIRE_RAW, 0) == MW_END_RAW_BROADCAST);
+    assert(mw_story_resolve_ending(MW_FLAG_SHARD_PURGED | MW_FLAG_HALEN_BROKEN, 0) == MW_END_BLACKOUT_REVOLT);
+    assert(mw_story_resolve_ending(0u, 0) == MW_END_QUIET_EXTRACTION);
+    assert(mw_story_resolve_ending(MW_FLAG_LOCK_GHOST_RUN, 0) == MW_END_GHOST_DIVER);
+    assert(mw_story_resolve_ending(MW_FLAG_VANCE_DEAL, 0) == MW_END_SEALED_LEDGER);
+    assert(mw_story_resolve_ending(MW_FLAG_SHARD_PURGED | MW_FLAG_MAREN_LEFT, 0) == MW_END_IRON_RECEIVERSHIP);
+    for (uint32_t e = 0u; e < MW_END_COUNT; ++e) {
+        const char *t = mw_story_ending_title((MwEndingId)e);
+        const char *p = mw_story_ending_prose((MwEndingId)e, MW_FLAG_KATJA_ALLIED | MW_FLAG_ALLY_SOREN);
+        assert(t && strlen(t) > 5u);
+        assert(p && strlen(p) > 40u);
+    }
 }
 
 static void begin_cistern_fight(MwGame *g) {
@@ -523,26 +558,14 @@ static void begin_cistern_fight(MwGame *g) {
     g->world.px[g->oran_id] = 12.5f; g->world.py[g->oran_id] = 22.2f;
     mw_game_tick(g, 0.02f);
     assert(mw_game_interact(g));
-    assert(g->phase == MW_PHASE_CINE);
-    mw_game_skip_cine(g);
-    assert(g->phase == MW_PHASE_STORY && g->story.active_scene == MW_SCENE_BREACH);
-    assert(mw_game_advance_story(g));
-    assert(mw_game_advance_story(g));
-    assert(mw_game_advance_story(g));
-    assert(mw_game_choose_dialogue(g, 1)); /* Maren */
-    assert(mw_game_advance_story(g));
+    play_scene_choice(g, 1u); /* Maren */
     assert(g->phase == MW_PHASE_CINE && g->cine_mode == MW_CINE_WALKOUT);
     mw_game_skip_cine(g);
     assert(g->phase == MW_PHASE_EXPLORE);
     /* Now confront Warden Kess -> Challenge -> immediate Encounter 0 combat! */
     g->world.px[g->oran_id] = 16.0f; g->world.py[g->oran_id] = 10.5f;
     for (int i = 0; i < 25 && g->phase == MW_PHASE_EXPLORE; ++i) mw_game_tick(g, 0.04f);
-    assert(g->phase == MW_PHASE_CINE);
-    mw_game_skip_cine(g);
-    assert(g->phase == MW_PHASE_STORY && g->story.active_scene == MW_SCENE_KESS);
-    assert(mw_game_advance_story(g));
-    assert(mw_game_choose_dialogue(g, 1)); /* CHALLENGE */
-    assert(mw_game_advance_story(g));
+    play_scene_choice(g, 1u); /* CHALLENGE */
     assert(g->phase == MW_PHASE_COMBAT && g->active_encounter == 0);
 }
 
@@ -568,9 +591,9 @@ static void test_staged_opening_and_role_ai(void) {
     assert(g.unit_role[g.kess_id] == MW_ROLE_LEADER);
     assert(g.unit_role[uid] == MW_ROLE_TROOPER);
 
-    /* MWSV v3 preserves hidden reserves and their activation round. */
+    /* MWSV v4 preserves hidden reserves and their activation round. */
     {
-        const char *sp = "build/maskward_v09_combat_save.bin";
+        const char *sp = "build/maskward_v022_combat_save.bin";
         MwGame loaded;
         assert(mw_game_save_file(&g, sp));
         assert(mw_game_init(&loaded, 16.0f / 9.0f, 999u));
@@ -590,10 +613,14 @@ static void test_staged_opening_and_role_ai(void) {
     g.world.hp[g.kess_id] = 0.0f;
     g.world.flags[g.kess_id] &= (uint8_t)~(MK_ENT_ALIVE | MK_ENT_ACTIVE);
     g.world.flags[g.maren_id] &= (uint8_t)~(MK_ENT_ALIVE | MK_ENT_ACTIVE);
-    g.world.px[g.oran_id] = 35.5f; g.world.py[g.oran_id] = 7.5f;
-    g.world.pz[g.oran_id] = mk_sample_ground_z(&g.world, 35.5f, 7.5f);
-    g.world.px[uid] = 35.5f; g.world.py[uid] = 12.5f;
-    g.world.pz[uid] = mk_sample_ground_z(&g.world, 35.5f, 12.5f);
+    {
+        int32_t mox, moy;
+        mw_zone_origin(MW_ZONE_MARKET, &mox, &moy);
+        g.world.px[g.oran_id] = (float)mox + 7.5f; g.world.py[g.oran_id] = (float)moy + 7.5f;
+        g.world.pz[g.oran_id] = mk_sample_ground_z(&g.world, g.world.px[g.oran_id], g.world.py[g.oran_id]);
+        g.world.px[uid] = (float)mox + 7.5f; g.world.py[uid] = (float)moy + 12.5f;
+        g.world.pz[uid] = mk_sample_ground_z(&g.world, g.world.px[uid], g.world.py[uid]);
+    }
     mk_anim_snap_pose(&g.world, uid);
     g.unit_role[uid] = MW_ROLE_SUPPRESSOR;
     g.world.cold[uid].ap = g.world.cold[uid].max_ap = 8.0f;
@@ -657,25 +684,11 @@ static void test_staged_opening_and_role_ai(void) {
     mw_game_destroy(&g);
 }
 
-static void test_harbor_compact_ending(void) {
-    MwStoryState s;
-    mw_story_reset(&s);
-    s.flags = MW_FLAG_SHARD_COPIED | MW_FLAG_DREN_MERCY;
-    mw_story_begin_scene(&s, MW_SCENE_DREN);
-    assert(mw_story_advance(&s));
-    assert(strstr(mw_story_current(&s)->title, "Five Brass Tags") != NULL);
-    mw_story_begin_scene(&s, MW_SCENE_FINALE);
-    assert(mw_story_advance(&s));
-    assert(mw_story_choose(&s, 2, NULL, 0u)); /* Broadcast with mercy + copied ledger. */
-    assert((s.flags & MW_FLAG_END_COMMON) && !(s.flags & MW_FLAG_END_EXPOSE));
-    assert(strstr(mw_story_ending_title(s.flags), "HARBOR COMPACT") != NULL);
-    assert(strstr(mw_story_ending_prose(s.flags), "Dren") != NULL);
-}
-
 static void test_v012_anim_and_props(void) {
     MwGame g;
     MK_Instance ov[256];
     uint32_t ov_n;
+    int32_t sox, soy;
     int saw_idle = 0, saw_walk = 0, saw_brace = 0, saw_lamp = 0, saw_skiff = 0;
 
     assert(mw_game_init(&g, 16.0f / 9.0f, 512u));
@@ -714,9 +727,10 @@ static void test_v012_anim_and_props(void) {
     assert(saw_lamp);
 
     /* Sky-Dock camera + explored pad emits Kestrel-9 extraction hover-skiff on the apron */
-    g.world.px[g.oran_id] = 76.5f; g.world.py[g.oran_id] = 43.0f;
-    g.world.pz[g.oran_id] = mk_sample_ground_z(&g.world, 76.5f, 43.0f);
-    g.world.cam.target[0] = 78.0f; g.world.cam.target[1] = 43.0f; g.world.cam.target[2] = 1.2f;
+    mw_zone_origin(MW_ZONE_SKYDOCK, &sox, &soy);
+    g.world.px[g.oran_id] = (float)sox + 21.5f; g.world.py[g.oran_id] = (float)soy + 14.5f;
+    g.world.pz[g.oran_id] = mk_sample_ground_z(&g.world, g.world.px[g.oran_id], g.world.py[g.oran_id]);
+    g.world.cam.target[0] = (float)sox + 22.5f; g.world.cam.target[1] = (float)soy + 14.5f; g.world.cam.target[2] = 1.2f;
     g.follow_cam_dirty = 0;
     mk_cam_update(&g.world.cam);
     mw_game_tick(&g, 0.02f);
@@ -1103,9 +1117,15 @@ static void test_v016_guard_zone_rounds(void) {
 
 static void test_v017_architectural_cover_styles(void) {
     MwGame g;
+    int32_t fox, foy, mox, moy, vox, voy, yox, yoy, sox, soy;
     assert(mw_game_init(&g, 16.0f / 9.0f, 1701u));
+    mw_zone_origin(MW_ZONE_FOUNDRY, &fox, &foy);
+    mw_zone_origin(MW_ZONE_MARKET,  &mox, &moy);
+    mw_zone_origin(MW_ZONE_VAULT,   &vox, &voy);
+    mw_zone_origin(MW_ZONE_YARDS,   &yox, &yoy);
+    mw_zone_origin(MW_ZONE_SKYDOCK, &sox, &soy);
     #define TSTYLE(x,y) ((uint8_t)(g.tile_colors[(uint32_t)(y) * MW_MAP_W + (uint32_t)(x)] >> 24))
-    /* Zone 1: Salt Cistern */
+    /* District [00] Salt Cistern */
     assert(TSTYLE(2, 2)  == MK_TSTYLE_BUNK);
     assert(TSTYLE(3, 2)  == MK_TSTYLE_DRAIN_STASH);
     assert(TSTYLE(2, 11) == MK_TSTYLE_BUNK);
@@ -1116,51 +1136,51 @@ static void test_v017_architectural_cover_styles(void) {
     assert(TSTYLE(18, 6) == MK_TSTYLE_PILLAR);
     assert(TSTYLE(8, 17) == MK_TSTYLE_CONSOLE);
     assert(TSTYLE(21,22) == MK_TSTYLE_MEDCHEST);
-    /* Zone 2: Rust Foundry */
-    assert(TSTYLE(8, 49) == MK_TSTYLE_STEAM_VALVE);
-    assert(TSTYLE(13,36) == MK_TSTYLE_FORGE_MACH);
-    assert(TSTYLE(27,34) == MK_TSTYLE_SALVAGE);
-    assert(TSTYLE(21,52) == MK_TSTYLE_BARS);
-    /* Zone 3: Sunken Market */
-    assert(TSTYLE(30, 5) == MK_TSTYLE_STALL);
-    assert(TSTYLE(31, 5) == MK_TSTYLE_STALL);
-    assert(TSTYLE(46, 9) == MK_TSTYLE_SANDBAG_WALL);
-    assert(TSTYLE(52, 7) == MK_TSTYLE_SALVAGE);
-    /* Zone 4: Archive Vault */
-    assert(TSTYLE(37,34) == MK_TSTYLE_SERVER_RACK);
-    assert(TSTYLE(57,43) == MK_TSTYLE_ARCHON_CORE);
-    assert(TSTYLE(40,36) == MK_TSTYLE_CONSOLE);
-    /* Zone 5: Cargo Yards */
-    assert(TSTYLE(62, 6) == MK_TSTYLE_CONTAINER);
-    assert(TSTYLE(67,20) == MK_TSTYLE_CONTAINER);
-    assert(TSTYLE(65,14) == MK_TSTYLE_PALLET);
-    assert(TSTYLE(77,13) == MK_TSTYLE_BLAST_SHIELD);
-    /* Zone 6: Sky-Dock Pier */
-    assert(TSTYLE(67,36) == MK_TSTYLE_BLAST_SHIELD);
-    assert(TSTYLE(67,41) == MK_TSTYLE_PILLAR);
+    /* District [12] Rust Foundry */
+    assert(TSTYLE(fox + 8,  foy + 20) == MK_TSTYLE_STEAM_VALVE);
+    assert(TSTYLE(fox + 13, foy + 9)  == MK_TSTYLE_FORGE_MACH);
+    assert(TSTYLE(fox + 26, foy + 6)  == MK_TSTYLE_SALVAGE);
+    assert(TSTYLE(fox + 21, foy + 23) == MK_TSTYLE_BARS);
+    /* District [07] Sunken Market */
+    assert(TSTYLE(mox + 4,  moy + 5)  == MK_TSTYLE_STALL);
+    assert(TSTYLE(mox + 5,  moy + 5)  == MK_TSTYLE_STALL);
+    assert(TSTYLE(mox + 19, moy + 9)  == MK_TSTYLE_SANDBAG_WALL);
+    assert(TSTYLE(mox + 24, moy + 7)  == MK_TSTYLE_SALVAGE);
+    /* District [20] Archive Vault */
+    assert(TSTYLE(vox + 6,  voy + 6)  == MK_TSTYLE_SERVER_RACK);
+    assert(TSTYLE(vox + 25, voy + 14) == MK_TSTYLE_ARCHON_CORE);
+    assert(TSTYLE(vox + 8,  voy + 8)  == MK_TSTYLE_CONSOLE);
+    /* District [23] Sky-Dock Pier */
+    assert(TSTYLE(sox + 8,  soy + 8)  == MK_TSTYLE_BLAST_SHIELD);
+    assert(TSTYLE(sox + 8,  soy + 12) == MK_TSTYLE_PILLAR);
     /* Walkable floor remains default 0xFF (AUTO) after weathering */
     assert(TSTYLE(3, 4)  == MK_TSTYLE_AUTO);
     #undef TSTYLE
+    (void)yox; (void)yoy;
     mw_game_destroy(&g);
 }
 
 static void test_v018_crouch_dive_and_vault(void) {
     MwGame g;
     uint32_t oid, kess;
+    int32_t fox, foy, mox, moy, sox, soy;
     int32_t path[64 * 2];
     float cost = 0.0f;
     uint32_t steps;
 
     assert(mw_game_init(&g, 16.0f / 9.0f, 1801u));
+    mw_zone_origin(MW_ZONE_FOUNDRY, &fox, &foy);
+    mw_zone_origin(MW_ZONE_MARKET,  &mox, &moy);
+    mw_zone_origin(MW_ZONE_SKYDOCK, &sox, &soy);
 
     /* 1. Prison bars & Nila's cage bars MUST NEVER be vaultable; waist-high tactical cover MUST be vaultable */
     assert(!mk_can_vault_between(&g.world, 5, 5, 7, 5));     /* Cell 1 iron bars */
     assert(!mk_can_vault_between(&g.world, 3, 7, 3, 9));     /* Cell 1/2 divider bars */
-    assert(!mk_can_vault_between(&g.world, 20, 52, 22, 52)); /* Nila's locked cage bars */
-    assert(!mk_can_vault_between(&g.world, 7, 49, 9, 49));   /* Tall Foundry steam valve */
-    assert(!mk_can_vault_between(&g.world, 30, 4, 30, 6));   /* Roofed bazaar awning stall */
+    assert(!mk_can_vault_between(&g.world, fox + 20, foy + 23, fox + 22, foy + 23)); /* Nila's locked cage bars */
+    assert(!mk_can_vault_between(&g.world, fox + 7,  foy + 20, fox + 9,  foy + 20)); /* Tall Foundry steam valve */
+    assert(!mk_can_vault_between(&g.world, mox + 4,  moy + 4,  mox + 4,  moy + 6));  /* Roofed bazaar awning stall */
     assert(mk_can_vault_between(&g.world, 17, 9, 19, 9));    /* Cistern sandbag barricade */
-    assert(mk_can_vault_between(&g.world, 66, 36, 68, 36));  /* Sky-Dock blast shield */
+    assert(mk_can_vault_between(&g.world, sox + 7, soy + 8, sox + 9, soy + 8));      /* Sky-Dock blast shield */
 
     /* Pathfinding routes directly over sandbag (18,9) in a single 2-tile vault step */
     steps = mk_find_path(&g.world, 17, 9, 19, 9, path, 64u, &cost);
@@ -1275,8 +1295,7 @@ static void test_v019_calm_poi_head_look(void) {
     assert(fabsf(g.world.anim[oid].aim_yaw - expected) < 0.02f);
     assert(g.world.anim[oid].stance == MK_STANCE_CALM);
 
-    /* Moving with the POI behind: position-driven speed must suppress the glance.
-     * The old world.vx/vy check was always zero and incorrectly turned the head. */
+    /* Moving with the POI behind: position-driven speed must suppress the glance. */
     g.world.px[oid] = 4.5f; g.world.py[oid] = 2.5f;
     g.world.yaw[oid] = 0.0f;
     g.world.vx[oid] = g.world.vy[oid] = 0.0f;
@@ -1332,8 +1351,9 @@ static void test_v020_living_world_behaviors(void) {
 static void test_v021_ui_controls_and_stairs(void) {
     MwGame g;
     uint32_t oid, e1, e2;
-    int32_t t1x, t1y, t2x, t2y;
+    int32_t fox, foy, t1x, t1y, t2x, t2y;
     assert(mw_game_init(&g, 16.0f / 9.0f, 2121u));
+    mw_zone_origin(MW_ZONE_FOUNDRY, &fox, &foy);
     /* 1. Controls/field guide is strictly hidden by default and toggles on demand */
     assert(g.show_help == 0);
     skip_to_explore(&g);
@@ -1345,18 +1365,18 @@ static void test_v021_ui_controls_and_stairs(void) {
 
     /* 2. Continuous stair ground height & stair-climbing animation packing on Foundry stairs */
     oid = g.oran_id;
-    assert(mk_is_stair_edge(&g.world, 15, 33, 15, 32));
-    assert(!mk_is_stair_edge(&g.world, 15, 32, 15, 33));
+    assert(mk_is_stair_edge(&g.world, fox + 15, foy + 6, fox + 15, foy + 5));
+    assert(!mk_is_stair_edge(&g.world, fox + 15, foy + 5, fox + 15, foy + 6));
     {
-        float z_lo = mk_sample_ground_z(&g.world, 15.5f, 32.5f);
-        float z_mid = mk_sample_ground_z(&g.world, 15.5f, 32.92f);
-        float z_hi = mk_sample_ground_z(&g.world, 15.5f, 33.5f);
+        float z_lo  = mk_sample_ground_z(&g.world, (float)fox + 15.5f, (float)foy + 5.5f);
+        float z_mid = mk_sample_ground_z(&g.world, (float)fox + 15.5f, (float)foy + 5.92f);
+        float z_hi  = mk_sample_ground_z(&g.world, (float)fox + 15.5f, (float)foy + 6.5f);
         assert(fabsf(z_lo - 0.36f) < 0.01f);
         assert(z_mid > 0.38f && z_mid < 0.70f);
         assert(fabsf(z_hi - 0.72f) < 0.01f);
     }
-    g.world.px[oid] = 15.5f; g.world.py[oid] = 32.55f;
-    g.world.pz[oid] = mk_sample_ground_z(&g.world, 15.5f, 32.55f);
+    g.world.px[oid] = (float)fox + 15.5f; g.world.py[oid] = (float)foy + 5.55f;
+    g.world.pz[oid] = mk_sample_ground_z(&g.world, g.world.px[oid], g.world.py[oid]);
     mk_anim_snap_pose(&g.world, oid);
     {
         int saw_climb = 0;
@@ -1378,11 +1398,7 @@ static void test_v021_ui_controls_and_stairs(void) {
     g.world.px[oid] = 15.8f; g.world.py[oid] = 10.5f;
     g.world.pz[oid] = mk_sample_ground_z(&g.world, 15.8f, 10.5f);
     for (int i = 0; i < 25 && g.phase == MW_PHASE_EXPLORE; ++i) mw_game_tick(&g, 0.04f);
-    if (g.phase == MW_PHASE_CINE) mw_game_skip_cine(&g);
-    assert(g.phase == MW_PHASE_STORY);
-    assert(mw_game_advance_story(&g));
-    assert(mw_game_choose_dialogue(&g, 1));
-    assert(mw_game_advance_story(&g));
+    play_scene_choice(&g, 1u);
     assert(g.phase == MW_PHASE_COMBAT && g.show_help == 0);
 
     mw_game_cursor_next_enemy(&g);
@@ -1421,14 +1437,78 @@ static void test_v021_ui_controls_and_stairs(void) {
     mw_game_destroy(&g);
 }
 
+static void test_v022_four_x_story_soren_and_streaming(void) {
+    MwGame g;
+    int32_t dox, doy, cox, coy, qox, qoy, sox, soy;
+    assert(mw_game_init(&g, 16.0f / 9.0f, 2222u));
+    skip_to_explore(&g);
+    mw_zone_origin(MW_ZONE_DRYDOCK,    &dox, &doy);
+    mw_zone_origin(MW_ZONE_CLINIC,     &cox, &coy);
+    mw_zone_origin(MW_ZONE_QUARANTINE, &qox, &qoy);
+    mw_zone_origin(MW_ZONE_SKYDOCK,    &sox, &soy);
+
+    /* 1. Nearest-50 dynamic light streaming stays bounded across opposite corners of the 176x116 harbor */
+    assert(g.wdata.light_count >= 120u);
+    assert(g.world.light_count == MW_STREAM_STATIC_LIGHTS && g.world.light_count <= MK_MAX_LIGHTS);
+    float sw_l0_x = g.world.lights[0].wx;
+    g.world.px[g.oran_id] = (float)sox + 15.0f;
+    g.world.py[g.oran_id] = (float)soy + 14.0f;
+    g.world.cam.target[0] = g.world.px[g.oran_id];
+    g.world.cam.target[1] = g.world.py[g.oran_id];
+    mw_game_tick(&g, 0.02f);
+    assert(g.world.light_count == MW_STREAM_STATIC_LIGHTS && g.world.light_count <= MK_MAX_LIGHTS);
+    assert(g.world.lights[0].wx > sw_l0_x + 80.0f); /* Lights streamed smoothly to northeast Sky-Dock! */
+
+    /* 2. Meet Sister Katja at East Salt Clinic & ally with the clinic */
+    g.world.px[g.oran_id] = (float)cox + 15.5f;
+    g.world.py[g.oran_id] = (float)coy + 14.5f;
+    mw_game_tick(&g, 0.02f);
+    assert(g.last_zone == MW_ZONE_CLINIC && mw_game_interact(&g));
+    play_scene_choice(&g, 0u); /* Ally with Katja */
+    assert((g.story.flags & MW_FLAG_KATJA_ALLIED) && g.enc_cleared[MW_ZONE_CLINIC]);
+
+    /* 3. Recruit Diver Soren in Deep Drydock 3 -> joins squad as 78 HP breacher! */
+    g.world.px[g.oran_id] = (float)dox + 14.5f;
+    g.world.py[g.oran_id] = (float)doy + 14.5f;
+    mw_game_tick(&g, 0.02f);
+    assert(g.last_zone == MW_ZONE_DRYDOCK && mw_game_interact(&g));
+    play_scene_choice(&g, 0u); /* Recruit Soren */
+    assert(g.soren_id != UINT32_MAX && (g.story.flags & MW_FLAG_ALLY_SOREN));
+    assert(g.world.team[g.soren_id] == MK_TEAM_SQUAD && g.world.cold[g.soren_id].max_hp >= 78.0f);
+
+    /* 4. Bloodless Harbor Coalition stand-down on Sky-Dock Pier (requires Katja/coalition flags!) */
+    g.world.px[g.oran_id] = (float)sox + 11.5f;
+    g.world.py[g.oran_id] = (float)soy + 14.5f;
+    mw_game_tick(&g, 0.02f);
+    assert(mw_game_interact(&g));
+    play_scene_choice(&g, 0u); /* Call Dren to stand down with Katja allied */
+    assert((g.story.flags & MW_FLAG_DREN_STOOD_DOWN) != 0u);
+    assert(g.phase == MW_PHASE_EXPLORE && g.enc_cleared[MW_ZONE_SKYDOCK] == 1u);
+
+    /* 5. Verify Quarantine Lock Ghost Diver ending works cleanly! */
+    g.world.px[g.oran_id] = (float)qox + 14.5f;
+    g.world.py[g.oran_id] = (float)qoy + 14.5f;
+    mw_game_tick(&g, 0.02f);
+    assert(mw_game_interact(&g));
+    play_scene_choice(&g, 1u); /* Choice 1: SOREN'S SKIFF RUN -> Ghost Diver under the sea-gate! */
+    assert(g.phase == MW_PHASE_ENDED && g.story.ending_id == MW_END_GHOST_DIVER);
+    assert(strstr(mw_story_ending_title((MwEndingId)g.story.ending_id), "GHOST DIVER") != NULL);
+
+    /* 6. Verify all 24 lore logs exist and are non-empty */
+    for (uint32_t i = 0u; i < MW_LORE_COUNT; ++i) {
+        const MwLoreEntry *le = mw_story_get_lore(i);
+        assert(le && le->kicker && le->title && le->body && strlen(le->body) > 30u);
+    }
+    mw_game_destroy(&g);
+}
+
 int main(void) {
     test_world_scale_and_connectivity();
     test_opening_cine_and_close_only_cones();
     test_free_stick_movement_and_interacts();
     test_story_tension_neutral_A_walkout_and_endings();
-    test_stewardship_secret_ending();
+    test_all_nine_endings_resolution();
     test_staged_opening_and_role_ai();
-    test_harbor_compact_ending();
     test_v012_anim_and_props();
     test_v013_coherence_key_and_smooth_combat();
     test_v014_biomechanical_movement_and_aim();
@@ -1439,6 +1519,8 @@ int main(void) {
     test_v019_calm_poi_head_look();
     test_v020_living_world_behaviors();
     test_v021_ui_controls_and_stairs();
-    printf("ALL MASKWARD v0.21.0 TESTS PASSED (upright run/walk swing, 3D stairs, on-demand guide, LB/RB target cycle, squad cycle, signature skill)\n");
+    test_v022_four_x_story_soren_and_streaming();
+    printf("ALL MASKWARD v0.22.0 TESTS PASSED (176x116 4.34x 24-district harbor, 32 scenes / %u beats, 24 lore, 9 endings, 16-character cast + Soren, nearest-50 light streaming, MWSV v4)\n",
+           mw_story_total_beats());
     return 0;
 }

@@ -11,6 +11,11 @@ static const uint32_t TINT_ORAN_SHIFT = MW_RGBA(110, 206, 248);
 static const uint32_t TINT_TAREK      = MW_RGBA(224, 82, 96);
 static const uint32_t TINT_MAREN      = MW_RGBA(186, 234, 250);
 static const uint32_t TINT_NILA       = MW_RGBA(138, 224, 240);
+static const uint32_t TINT_SOREN      = MW_RGBA(92, 214, 168);
+static const uint32_t TINT_KATJA      = MW_RGBA(220, 238, 232);
+static const uint32_t TINT_YARA       = MW_RGBA(210, 134, 178);
+static const uint32_t TINT_VANCE      = MW_RGBA(164, 184, 212);
+static const uint32_t TINT_HALEN      = MW_RGBA(228, 72, 72);
 static const uint32_t TINT_KESS       = MW_RGBA(236, 178, 72);
 static const uint32_t TINT_BRAM       = MW_RGBA(226, 134, 68);
 static const uint32_t TINT_VOSS       = MW_RGBA(188, 132, 224);
@@ -23,7 +28,7 @@ static const uint32_t TINT_TROOPER    = MW_RGBA(138, 186, 224);
 static const uint32_t TINT_DORMANT    = MW_RGBA(112, 146, 182);
 
 #define MW_SAVE_MAGIC   0x5653574Du /* "MWSV" */
-#define MW_SAVE_VERSION 3u
+#define MW_SAVE_VERSION 4u
 
 static float clampf(float v, float lo, float hi) {
     return v < lo ? lo : (v > hi ? hi : v);
@@ -255,28 +260,34 @@ static void update_entity_tints(MwGame *g) {
     if (g->oran_id < MW_MAX_ENTITIES) {
         g->entity_tints[g->oran_id] = (g->disguised_turns > 0u) ? TINT_ORAN_SHIFT : TINT_ORAN;
     }
-    if (g->tarek_id < MW_MAX_ENTITIES) g->entity_tints[g->tarek_id] = TINT_TAREK;
-    if (g->maren_id < MW_MAX_ENTITIES) g->entity_tints[g->maren_id] = TINT_MAREN;
-    if (g->nila_id  < MW_MAX_ENTITIES) g->entity_tints[g->nila_id]  = TINT_NILA;
-    if (g->kess_id  < MW_MAX_ENTITIES) g->entity_tints[g->kess_id]  = TINT_KESS;
-    if (g->bram_id  < MW_MAX_ENTITIES) g->entity_tints[g->bram_id]  = TINT_BRAM;
-    if (g->voss_id  < MW_MAX_ENTITIES) g->entity_tints[g->voss_id]  = TINT_VOSS;
-    if (g->pip_id      < MW_MAX_ENTITIES) g->entity_tints[g->pip_id]      = TINT_PIP;
-    if (g->cellmate_id < MW_MAX_ENTITIES) g->entity_tints[g->cellmate_id] = TINT_CELLMATE;
-    if (g->nila_npc_id < MW_MAX_ENTITIES && g->nila_id != g->nila_npc_id) g->entity_tints[g->nila_npc_id] = TINT_NILA;
-    if (g->shard_id    < MW_MAX_ENTITIES) {
+    if (g->tarek_id        < MW_MAX_ENTITIES) g->entity_tints[g->tarek_id]        = TINT_TAREK;
+    if (g->maren_id        < MW_MAX_ENTITIES) g->entity_tints[g->maren_id]        = TINT_MAREN;
+    if (g->nila_id         < MW_MAX_ENTITIES) g->entity_tints[g->nila_id]         = TINT_NILA;
+    if (g->soren_id        < MW_MAX_ENTITIES) g->entity_tints[g->soren_id]        = TINT_SOREN;
+    if (g->kess_id         < MW_MAX_ENTITIES) g->entity_tints[g->kess_id]         = TINT_KESS;
+    if (g->bram_id         < MW_MAX_ENTITIES) g->entity_tints[g->bram_id]         = TINT_BRAM;
+    if (g->voss_id         < MW_MAX_ENTITIES) g->entity_tints[g->voss_id]         = TINT_VOSS;
+    if (g->pip_id          < MW_MAX_ENTITIES) g->entity_tints[g->pip_id]          = TINT_PIP;
+    if (g->cellmate_id     < MW_MAX_ENTITIES) g->entity_tints[g->cellmate_id]     = TINT_CELLMATE;
+    if (g->tomas_tunnel_id < MW_MAX_ENTITIES) g->entity_tints[g->tomas_tunnel_id] = TINT_CELLMATE;
+    if (g->nila_npc_id     < MW_MAX_ENTITIES && g->nila_id != g->nila_npc_id) g->entity_tints[g->nila_npc_id] = TINT_NILA;
+    if (g->soren_npc_id    < MW_MAX_ENTITIES && g->soren_id != g->soren_npc_id) g->entity_tints[g->soren_npc_id] = TINT_SOREN;
+    if (g->katja_id        < MW_MAX_ENTITIES) g->entity_tints[g->katja_id]        = TINT_KATJA;
+    if (g->yara_id         < MW_MAX_ENTITIES) g->entity_tints[g->yara_id]         = TINT_YARA;
+    if (g->vance_id        < MW_MAX_ENTITIES) g->entity_tints[g->vance_id]        = TINT_VANCE;
+    if (g->halen_id        < MW_MAX_ENTITIES) g->entity_tints[g->halen_id]        = TINT_HALEN;
+    if (g->halen_bat_id    < MW_MAX_ENTITIES) g->entity_tints[g->halen_bat_id]    = TINT_HALEN;
+    if (g->shard_id        < MW_MAX_ENTITIES) {
         g->entity_tints[g->shard_id] = (g->story.flags & MW_FLAG_SHARD_PURGED) ? TINT_SHARD_DEAD : TINT_SHARD;
     }
-    if (g->dren_id     < MW_MAX_ENTITIES) g->entity_tints[g->dren_id]     = TINT_DREN;
+    if (g->dren_id         < MW_MAX_ENTITIES) g->entity_tints[g->dren_id]         = TINT_DREN;
 
     for (uint32_t i = 0u; i < g->world.entity_count && i < MW_MAX_ENTITIES; ++i) {
         if (i == g->cine_walkout_unit || i == g->cine_walkout_unit2) {
             if (g->entity_tints[i] == 0u) {
                 g->entity_tints[i] = (g->world.mesh_id[i] == MK_MESH_MEDIC) ? TINT_MAREN : TINT_TAREK;
             }
-        } else if (i == g->kess_id || i == g->bram_id || i == g->voss_id ||
-            i == g->pip_id || i == g->cellmate_id || i == g->nila_npc_id ||
-            i == g->shard_id || i == g->dren_id) {
+        } else if (g->entity_tints[i] != 0u) {
             /* keep named tint */
         } else if (g->world.team[i] == MK_TEAM_ENEMY) {
             g->entity_tints[i] = TINT_TROOPER;
@@ -656,86 +667,299 @@ static void open_tomas_cell_gate(MwGame *g) {
     g->tile_colors_dirty = 1;
 }
 
+static int tile_has_unit(const MwGame *g, int32_t tx, int32_t ty) {
+    for (uint32_t i = 0u; i < g->world.entity_count; ++i) {
+        if ((g->world.flags[i] & MK_ENT_ALIVE) &&
+            (int32_t)floorf(g->world.px[i]) == tx && (int32_t)floorf(g->world.py[i]) == ty) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static void find_walkable_near(const MwGame *g, float gx, float gy, float *out_x, float *out_y) {
+    const MK_World *w = &g->world;
+    int32_t sx = (int32_t)floorf(gx), sy = (int32_t)floorf(gy);
+    /* Pass 1: strictly dry, non-difficult (no water / no molten slag), unoccupied tile */
+    for (int32_t r = 0; r <= 8; ++r) {
+        for (int32_t dy = -r; dy <= r; ++dy) {
+            for (int32_t dx = -r; dx <= r; ++dx) {
+                int32_t nx = sx + dx, ny = sy + dy;
+                if (nx < 1 || ny < 1 || (uint32_t)nx >= MW_MAP_W - 1u || (uint32_t)ny >= MW_MAP_H - 1u) continue;
+                uint8_t t = mk_get_tile(w, nx, ny);
+                uint32_t idx = (uint32_t)ny * MW_MAP_W + (uint32_t)nx;
+                if ((t & MK_TILE_WALKABLE) && !(t & MK_TILE_DIFFICULT) &&
+                    !g->wdata.is_water[idx] && !tile_has_unit(g, nx, ny)) {
+                    *out_x = (float)nx; *out_y = (float)ny;
+                    return;
+                }
+            }
+        }
+    }
+    /* Pass 2: fallback to any walkable tile */
+    for (int32_t r = 0; r <= 8; ++r) {
+        for (int32_t dy = -r; dy <= r; ++dy) {
+            for (int32_t dx = -r; dx <= r; ++dx) {
+                int32_t nx = sx + dx, ny = sy + dy;
+                if (mk_get_tile(w, nx, ny) & MK_TILE_WALKABLE) {
+                    *out_x = (float)nx; *out_y = (float)ny;
+                    return;
+                }
+            }
+        }
+    }
+    *out_x = gx; *out_y = gy;
+}
+
+static uint32_t spawn_unit_safe(MwGame *g, float gx, float gy, uint8_t team, uint16_t mesh,
+                                float hp, float dmg, float range, float ap, uint8_t enc, uint8_t role) {
+    float wx, wy;
+    find_walkable_near(g, gx, gy, &wx, &wy);
+    return spawn_unit(g, wx, wy, team, mesh, hp, dmg, range, ap, enc, role);
+}
+
 static void open_nila_cage(MwGame *g) {
+    int32_t ox, oy;
     uint32_t floor_cat = MW_RGBA(118, 92, 76);
-    for (int32_t y = 52; y <= 53; ++y) {
-        uint32_t idx = (uint32_t)y * MW_MAP_W + 21u;
-        mk_set_tile(&g->world, 21, y, MK_TILE_WALKABLE);
-        mk_set_tile_height(&g->world, 21, y, 0.0f);
+    mw_zone_origin(MW_ZONE_FOUNDRY, &ox, &oy);
+    for (int32_t dy = 23; dy <= 24; ++dy) {
+        int32_t tx = ox + 21, ty = oy + dy;
+        uint32_t idx = (uint32_t)ty * MW_MAP_W + (uint32_t)tx;
+        mk_set_tile(&g->world, tx, ty, MK_TILE_WALKABLE);
+        mk_set_tile_height(&g->world, tx, ty, 0.0f);
         g->tile_colors[idx] = floor_cat;
     }
     g->tile_colors_dirty = 1;
 }
 
+static void add_zone_lore(MwGame *g, MwZoneId z, uint8_t lore_idx, float dx, float dy, const char *label) {
+    int32_t ox, oy;
+    mw_zone_origin(z, &ox, &oy);
+    add_interact(g, MW_INT_LORE, 0, lore_idx, (float)ox + dx, (float)oy + dy, 2.6f, 0xFF88D8FFu, label);
+}
+
+static void add_zone_scene(MwGame *g, MwZoneId z, uint8_t auto_trig, MwSceneId sid,
+                           float dx, float dy, float rad, uint32_t abgr, const char *label) {
+    int32_t ox, oy;
+    mw_zone_origin(z, &ox, &oy);
+    add_interact(g, MW_INT_SCENE, auto_trig, (uint8_t)sid, (float)ox + dx, (float)oy + dy, rad, abgr, label);
+}
+
+static void add_zone_enc(MwGame *g, MwZoneId z, uint8_t auto_trig, uint8_t enc_id,
+                         float dx, float dy, float rad, uint32_t abgr, const char *label) {
+    int32_t ox, oy;
+    mw_zone_origin(z, &ox, &oy);
+    add_interact(g, MW_INT_ENCOUNTER, auto_trig, enc_id, (float)ox + dx, (float)oy + dy, rad, abgr, label);
+}
+
 static void populate_interacts(MwGame *g) {
+    int32_t ox, oy;
     g->interact_count = 0u;
-    /* Zone 1: Salt Cistern */
+
+    /* ---- ROW 0: ACT I (Districts 00..05) ---- */
+    /* [00] Salt Cistern */
     add_interact(g, MW_INT_CELL_GATE,0, 0,  3.5f,  2.5f, 2.5f, 0xFF40B8FFu, "DRAIN STASH");
     add_interact(g, MW_INT_CELLMATE, 0, 0,  4.0f, 10.0f, 3.8f, 0xFFF0D060u, "TOMAS");
-    add_interact(g, MW_INT_LORE,     0, 0,  8.5f, 17.5f, 2.4f, 0xFF88D8FFu, "LOG: NOTICE 411");
-    add_interact(g, MW_INT_SCENE,    1, MW_SCENE_KESS,   17.5f, 10.5f, 4.2f, 0xFF44C8FFu, "WARDEN KESS");
-    add_interact(g, MW_INT_SCENE,    0, MW_SCENE_BREACH, 12.5f, 22.8f, 3.8f, 0xFF5555FFu, "NORTH BREACH");
+    add_zone_lore (g, MW_ZONE_CISTERN, 0,  8.5f, 17.5f, "LOG: NOTICE 411");
+    add_zone_scene(g, MW_ZONE_CISTERN, 1, MW_SCENE_KESS,   17.5f, 10.5f, 4.2f, 0xFF44C8FFu, "WARDEN KESS");
+    add_zone_scene(g, MW_ZONE_CISTERN, 0, MW_SCENE_BREACH, 12.5f, 22.8f, 3.8f, 0xFF5555FFu, "NORTH BREACH");
     add_interact(g, MW_INT_MEDCACHE, 1, 0, 21.5f, 22.5f, 2.0f, 0xFF68F088u, "MED-CACHE");
 
-    /* Zone 2: Rust Foundry */
-    add_interact(g, MW_INT_LORE,     0, 1,  3.5f, 36.5f, 2.4f, 0xFF88D8FFu, "LOG: QUOTA");
-    add_interact(g, MW_INT_VALVE,    0, 0,  8.5f, 49.5f, 2.6f, 0xFF42A8FFu, "STEAM VALVE");
-    add_interact(g, MW_INT_SCENE,    1, MW_SCENE_BRAM,   16.5f, 38.5f, 3.6f, 0xFF4298FFu, "FOREMAN BRAM");
-    add_interact(g, MW_INT_NILA,     0, 0, 21.5f, 52.5f, 2.8f, 0xFF78E8FFu, "UNLOCK NILA");
-    add_interact(g, MW_INT_SALVAGE,  1, 0, 27.5f, 34.5f, 2.0f, 0xFF48D8FFu, "SALVAGE CELL");
+    /* [01] Pump Gallery */
+    add_zone_lore (g, MW_ZONE_PUMPS, 1,  6.5f, 24.5f, "LOG: SLUICE SURGE");
+    add_zone_scene(g, MW_ZONE_PUMPS, 0, MW_SCENE_PUMPS, 14.5f, 12.5f, 3.6f, 0xFFE8C842u, "SLUICE MANIFOLD");
+    add_zone_enc  (g, MW_ZONE_PUMPS, 1, 1, 19.5f, 14.5f, 3.6f, 0xFF5577FFu, "PUMP PATROL");
+    mw_zone_origin(MW_ZONE_PUMPS, &ox, &oy);
+    add_interact(g, MW_INT_SALVAGE, 1, 0, (float)ox + 23.5f, (float)oy + 12.5f, 2.0f, 0xFF48D8FFu, "SALVAGE CELL");
 
-    /* Zone 3: Sunken Market & Canal */
-    add_interact(g, MW_INT_PIP,      0, 0, 36.5f,  6.5f, 2.6f, 0xFF80D0F0u, "DOCK KID PIP");
-    add_interact(g, MW_INT_VOSS,     0, 0, 30.5f,  3.5f, 2.8f, 0xFFE888E0u, "SMUGGLER VOSS");
-    add_interact(g, MW_INT_LORE,     0, 2, 33.5f, 20.5f, 2.4f, 0xFF88D8FFu, "LOG: VOTED YES");
-    add_interact(g, MW_INT_SCENE,    1, MW_SCENE_MARKET, 45.5f, 14.5f, 3.8f, 0xFF68C8E8u, "CHECKPOINT");
-    add_interact(g, MW_INT_MEDCACHE, 1, 0, 52.5f,  5.5f, 2.0f, 0xFF68F088u, "MED-CACHE");
-    add_interact(g, MW_INT_SALVAGE,  1, 0, 52.5f,  7.5f, 2.0f, 0xFF48D8FFu, "DEAD-DROP");
+    /* [02] Canal Locks */
+    add_zone_lore (g, MW_ZONE_LOCKS, 2,  6.5f,  5.5f, "LOG: LOCK ORDER");
+    add_zone_scene(g, MW_ZONE_LOCKS, 1, MW_SCENE_LOCKS, 14.5f, 14.5f, 4.0f, 0xFF54A8D8u, "LOCK BRIDGE");
+    mw_zone_origin(MW_ZONE_LOCKS, &ox, &oy);
+    add_interact(g, MW_INT_MEDCACHE, 1, 0, (float)ox + 24.5f, (float)oy + 5.5f, 2.0f, 0xFF68F088u, "MED-CACHE");
 
-    /* Zone 4: Subterranean Archive Vault */
-    add_interact(g, MW_INT_LORE,     0, 3, 40.5f, 36.5f, 2.5f, 0xFF88D8FFu, "LOG: RISK SHEET");
-    add_interact(g, MW_INT_LORE,     0, 4, 40.5f, 50.5f, 2.5f, 0xFF88D8FFu, "LOG: ORAN FILE");
-    add_interact(g, MW_INT_ENCOUNTER,1, 3, 46.5f, 36.5f, 3.8f, 0xFF6AB8FFu, "VAULT WARDENS");
-    add_interact(g, MW_INT_OVERRIDE, 0, 0, 46.5f, 47.5f, 2.7f, 0xFF88F0FFu, "OVERRIDE");
-    add_interact(g, MW_INT_SCENE,    0, MW_SCENE_SHARD,  56.0f, 43.5f, 3.6f, 0xFFFFE870u, "ARCHON SHARD");
+    /* [03] Tenement Piers */
+    add_zone_lore (g, MW_ZONE_TENEMENTS, 3,  6.5f, 23.5f, "LOG: RATION FLYER");
+    add_zone_scene(g, MW_ZONE_TENEMENTS, 0, MW_SCENE_TENEMENTS, 14.5f, 16.5f, 4.0f, 0xFF5286E8u, "OIL CART");
+    add_zone_enc  (g, MW_ZONE_TENEMENTS, 1, 3, 20.5f, 14.5f, 3.6f, 0xFF5577FFu, "PIER SWEEP");
+    mw_zone_origin(MW_ZONE_TENEMENTS, &ox, &oy);
+    add_interact(g, MW_INT_SALVAGE, 1, 0, (float)ox + 23.5f, (float)oy + 23.5f, 2.0f, 0xFF48D8FFu, "SALVAGE CELL");
 
-    /* Zone 5: Cargo Yards */
-    add_interact(g, MW_INT_LORE,     0, 5, 63.5f, 22.5f, 2.4f, 0xFF88D8FFu, "LOG: MANIFEST");
-    add_interact(g, MW_INT_MEDCACHE, 1, 0, 65.5f, 22.5f, 2.0f, 0xFF68F088u, "MED-CACHE");
-    add_interact(g, MW_INT_ENCOUNTER,1, 4, 66.5f, 14.5f, 4.0f, 0xFF5898D9u, "YARD AMBUSH");
-    add_interact(g, MW_INT_SALVAGE,  1, 0, 77.5f,  5.5f, 2.0f, 0xFF48D8FFu, "SALVAGE CELL");
-    add_interact(g, MW_INT_SCENE,    0, MW_SCENE_DREN, 76.5f, 24.5f, 3.4f, 0xFFFF9858u, "DREN RADIO");
+    /* [04] Cold Storage */
+    add_zone_lore (g, MW_ZONE_COLDSTORE, 4, 15.5f, 22.5f, "LOG: MANIFEST #88");
+    add_zone_scene(g, MW_ZONE_COLDSTORE, 0, MW_SCENE_COLDSTORE, 14.5f, 14.5f, 4.0f, 0xFFF8E272u, "SERUM PALLET");
 
-    /* Zone 6: Sky-Dock Pier */
-    add_interact(g, MW_INT_ENCOUNTER,1, 5, 68.5f, 43.5f, 4.2f, 0xFF4E7EF2u, "CAPT. DREN");
-    add_interact(g, MW_INT_SKIFF,    0, 0, 78.0f, 43.0f, 3.6f, 0xFF88FF66u, "KESTREL-9");
+    /* [05] Breakwater Quay */
+    add_zone_lore (g, MW_ZONE_BREAKWATER, 5, 10.5f,  7.5f, "LOG: TRUNK DROP");
+    add_zone_scene(g, MW_ZONE_BREAKWATER, 0, MW_SCENE_BREAKWATER, 21.5f, 14.5f, 4.0f, 0xFFC8E45Au, "CUT CABLE");
+    add_zone_scene(g, MW_ZONE_BREAKWATER, 0, MW_SCENE_CABLE_CLUE, 10.5f, 10.5f, 3.8f, 0xFFF2D872u, "CHECKSUM III");
+
+    /* ---- ROW 1: ACT II (Districts 06..11) ---- */
+    /* [06] Drainage Tunnels */
+    add_zone_lore (g, MW_ZONE_TUNNELS, 6, 10.5f,  6.5f, "LOG: CRANE SHEET");
+    add_zone_scene(g, MW_ZONE_TUNNELS, 0, MW_SCENE_TUNNELS, 14.5f, 15.5f, 3.8f, 0xFF68C8E8u, "TOMAS RISER");
+    add_zone_enc  (g, MW_ZONE_TUNNELS, 1, 6, 19.5f, 10.5f, 3.4f, 0xFF5577FFu, "SEWER PATROL");
+    mw_zone_origin(MW_ZONE_TUNNELS, &ox, &oy);
+    add_interact(g, MW_INT_SALVAGE, 1, 0, (float)ox + 19.5f, (float)oy + 24.5f, 2.0f, 0xFF48D8FFu, "SALVAGE CELL");
+
+    /* [07] Sunken Market */
+    mw_zone_origin(MW_ZONE_MARKET, &ox, &oy);
+    add_interact(g, MW_INT_VOSS, 0, 0, (float)ox + 4.5f, (float)oy + 3.5f, 2.8f, 0xFFE888E0u, "SMUGGLER VOSS");
+    add_interact(g, MW_INT_PIP,  0, 0, (float)ox + 8.5f, (float)oy + 6.5f, 2.8f, 0xFF80D0F0u, "DOCK KID PIP");
+    add_zone_lore (g, MW_ZONE_MARKET, 7,  7.5f, 22.5f, "LOG: VOTED YES");
+    add_zone_scene(g, MW_ZONE_MARKET, 1, MW_SCENE_MARKET,    18.5f, 14.5f, 4.0f, 0xFF68C8E8u, "CANAL SWEEP");
+    add_zone_scene(g, MW_ZONE_MARKET, 0, MW_SCENE_VOSS_YARA,  6.5f,  5.5f, 3.2f, 0xFFE896CEu, "VOSS'S TAB");
+    add_interact(g, MW_INT_MEDCACHE, 1, 0, (float)ox + 24.5f, (float)oy + 5.5f, 2.0f, 0xFF68F088u, "MED-CACHE");
+    add_interact(g, MW_INT_SALVAGE,  1, 0, (float)ox + 24.5f, (float)oy + 7.5f, 2.0f, 0xFF48D8FFu, "DEAD-DROP");
+
+    /* [08] East Salt Clinic */
+    add_zone_lore (g, MW_ZONE_CLINIC, 8, 12.5f, 12.5f, "LOG: FEVER CHART");
+    add_zone_scene(g, MW_ZONE_CLINIC, 0, MW_SCENE_CLINIC, 15.5f, 14.5f, 3.8f, 0xFFD8E87Cu, "SISTER KATJA");
+    add_zone_enc  (g, MW_ZONE_CLINIC, 1, 8, 22.5f, 14.5f, 3.4f, 0xFF5577FFu, "CLINIC RAIDERS");
+    mw_zone_origin(MW_ZONE_CLINIC, &ox, &oy);
+    add_interact(g, MW_INT_MEDCACHE, 1, 0, (float)ox + 17.5f, (float)oy + 17.5f, 2.0f, 0xFF68F088u, "WARD STASH");
+
+    /* [09] Old Quarter */
+    add_zone_lore (g, MW_ZONE_OLDQUARTER, 9, 20.5f, 17.5f, "LOG: 1998 TALLY");
+    add_zone_scene(g, MW_ZONE_OLDQUARTER, 0, MW_SCENE_OLDQUARTER, 18.5f, 14.5f, 3.8f, 0xFFB892D4u, "YARA ARCHIVE");
+    add_zone_enc  (g, MW_ZONE_OLDQUARTER, 1, 9, 10.5f, 15.5f, 3.4f, 0xFF5577FFu, "CANAL AGENTS");
+    mw_zone_origin(MW_ZONE_OLDQUARTER, &ox, &oy);
+    add_interact(g, MW_INT_SALVAGE, 1, 0, (float)ox + 24.5f, (float)oy + 5.5f, 2.0f, 0xFF48D8FFu, "SALVAGE CELL");
+
+    /* [10] Deep Drydock 3 */
+    add_zone_lore (g, MW_ZONE_DRYDOCK, 10, 24.5f,  8.5f, "LOG: DIVE ORDER");
+    add_zone_scene(g, MW_ZONE_DRYDOCK, 0, MW_SCENE_DRYDOCK, 14.5f, 14.5f, 4.0f, 0xFFA8D458u, "DIVER SOREN");
+    mw_zone_origin(MW_ZONE_DRYDOCK, &ox, &oy);
+    add_interact(g, MW_INT_MEDCACHE, 1, 0, (float)ox + 4.5f, (float)oy + 24.5f, 2.0f, 0xFF68F088u, "MED-CACHE");
+
+    /* [11] Cargo Yards */
+    add_zone_lore (g, MW_ZONE_YARDS, 11,  8.5f, 23.5f, "LOG: KESTREL LOG");
+    add_zone_scene(g, MW_ZONE_YARDS, 1, MW_SCENE_YARDS_AMBUS,  14.5f, 14.5f, 4.0f, 0xFF5898D9u, "YARD VANGUARD");
+    add_zone_scene(g, MW_ZONE_YARDS, 0, MW_SCENE_ACT2_COUNCIL, 23.5f, 14.5f, 3.6f, 0xFFB4F572u, "04:10 HUDDLE");
+    mw_zone_origin(MW_ZONE_YARDS, &ox, &oy);
+    add_interact(g, MW_INT_SALVAGE, 1, 0, (float)ox + 24.5f, (float)oy + 5.5f, 2.0f, 0xFF48D8FFu, "SALVAGE CELL");
+
+    /* ---- ROW 2: ACT III (Districts 12..17) ---- */
+    /* [12] Rust Foundry */
+    add_zone_lore (g, MW_ZONE_FOUNDRY, 12,  4.5f, 10.5f, "LOG: ORE THREAT");
+    mw_zone_origin(MW_ZONE_FOUNDRY, &ox, &oy);
+    add_interact(g, MW_INT_VALVE, 0, 0, (float)ox + 8.5f, (float)oy + 20.5f, 2.6f, 0xFF42A8FFu, "STEAM VALVE");
+    add_zone_scene(g, MW_ZONE_FOUNDRY, 1, MW_SCENE_BRAM,      14.5f, 12.5f, 3.8f, 0xFF4296FFu, "FOREMAN BRAM");
+    add_zone_scene(g, MW_ZONE_FOUNDRY, 0, MW_SCENE_NILA_CAGE, 20.5f, 23.5f, 3.2f, 0xFFF0E27Cu, "NILA'S CAGE");
+    add_interact(g, MW_INT_SALVAGE, 1, 0, (float)ox + 26.5f, (float)oy + 6.5f, 2.0f, 0xFF48D8FFu, "SALVAGE CELL");
+
+    /* [13] Smelter Yards */
+    add_zone_lore (g, MW_ZONE_SMELTER, 13, 23.5f, 10.5f, "LOG: SAPPER TAPE");
+    add_zone_scene(g, MW_ZONE_SMELTER, 0, MW_SCENE_SMELTER, 14.5f, 14.5f, 4.0f, 0xFF6052E0u, "VAELOR KILN");
+    mw_zone_origin(MW_ZONE_SMELTER, &ox, &oy);
+    add_interact(g, MW_INT_MEDCACHE, 1, 0, (float)ox + 23.5f, (float)oy + 20.5f, 2.0f, 0xFF68F088u, "MED-CACHE");
+
+    /* [14] Substation Four */
+    add_zone_lore (g, MW_ZONE_SUBSTATION, 14, 18.5f, 12.5f, "LOG: LOAD SPLIT");
+    add_zone_scene(g, MW_ZONE_SUBSTATION, 0, MW_SCENE_SUBSTATION, 14.5f, 15.5f, 3.8f, 0xFFFFB860u, "LOAD BOARD");
+    add_zone_enc  (g, MW_ZONE_SUBSTATION, 1, 14, 14.5f,  7.5f, 3.4f, 0xFF5577FFu, "GRID GUARD");
+    mw_zone_origin(MW_ZONE_SUBSTATION, &ox, &oy);
+    add_interact(g, MW_INT_SALVAGE, 1, 0, (float)ox + 4.5f, (float)oy + 25.5f, 2.0f, 0xFF48D8FFu, "SALVAGE CELL");
+
+    /* [15] Customs House */
+    add_zone_lore (g, MW_ZONE_CUSTOMS, 15,  6.5f, 22.5f, "LOG: IV-409-AUDIT");
+    add_zone_scene(g, MW_ZONE_CUSTOMS, 0, MW_SCENE_VANCE, 14.5f, 20.5f, 4.0f, 0xFFD4B498u, "COUNCILOR VANCE");
+    mw_zone_origin(MW_ZONE_CUSTOMS, &ox, &oy);
+    add_interact(g, MW_INT_MEDCACHE, 1, 0, (float)ox + 23.5f, (float)oy + 6.5f, 2.0f, 0xFF68F088u, "MED-CACHE");
+
+    /* [16] Railhead Depot */
+    add_zone_lore (g, MW_ZONE_RAILHEAD, 16, 10.5f, 24.5f, "LOG: RIDER 7");
+    add_zone_scene(g, MW_ZONE_RAILHEAD, 1, MW_SCENE_HALEN, 14.5f, 14.5f, 4.2f, 0xFF4A4AE8u, "COMMISSAR HALEN");
+    mw_zone_origin(MW_ZONE_RAILHEAD, &ox, &oy);
+    add_interact(g, MW_INT_SALVAGE, 1, 0, (float)ox + 21.5f, (float)oy + 5.5f, 2.0f, 0xFF48D8FFu, "SALVAGE CELL");
+
+    /* [17] Sea-Wall Rampart */
+    add_zone_lore (g, MW_ZONE_RAMPART, 17, 10.5f, 22.5f, "LOG: OSPREY LOG");
+    add_zone_scene(g, MW_ZONE_RAMPART, 0, MW_SCENE_RAMPART,   16.5f, 14.5f, 3.8f, 0xFF5898FFu, "DREN CHANNEL 4");
+    add_zone_scene(g, MW_ZONE_RAMPART, 0, MW_SCENE_ACT3_DAWN, 14.5f, 24.5f, 3.6f, 0xFFFFB898u, "04:35 FOGHORN");
+    add_zone_enc  (g, MW_ZONE_RAMPART, 1, 17, 10.5f, 11.5f, 3.4f, 0xFF5577FFu, "RAMPART WATCH");
+    mw_zone_origin(MW_ZONE_RAMPART, &ox, &oy);
+    add_interact(g, MW_INT_MEDCACHE, 1, 0, (float)ox + 5.5f, (float)oy + 6.5f, 2.0f, 0xFF68F088u, "MED-CACHE");
+
+    /* ---- ROW 3: ACT IV (Districts 18..23) ---- */
+    /* [18] North Battery */
+    add_zone_lore (g, MW_ZONE_BATTERY, 18,  7.5f, 11.5f, "LOG: PENSIONS");
+    add_zone_scene(g, MW_ZONE_BATTERY, 0, MW_SCENE_BATTERY, 14.5f, 18.5f, 4.2f, 0xFF5252E8u, "BATTERY MORTAR");
+    mw_zone_origin(MW_ZONE_BATTERY, &ox, &oy);
+    add_interact(g, MW_INT_SALVAGE, 1, 0, (float)ox + 22.5f, (float)oy + 23.5f, 2.0f, 0xFF48D8FFu, "SALVAGE CELL");
+
+    /* [19] Relay Spire */
+    add_zone_lore (g, MW_ZONE_SPIRE, 19,  6.5f, 23.5f, "LOG: CARRIER JAM");
+    add_zone_scene(g, MW_ZONE_SPIRE, 0, MW_SCENE_SPIRE, 13.5f, 14.5f, 3.8f, 0xFFFFE860u, "BROADCAST DISH");
+    add_zone_enc  (g, MW_ZONE_SPIRE, 1, 19, 14.5f,  7.5f, 3.4f, 0xFF5577FFu, "SPIRE DETAIL");
+
+    /* [20] Archive Vault */
+    add_zone_lore (g, MW_ZONE_VAULT, 20,  8.5f,  8.5f, "LOG: 40M CURVE");
+    mw_zone_origin(MW_ZONE_VAULT, &ox, &oy);
+    add_interact(g, MW_INT_OVERRIDE, 0, 0, (float)ox + 14.5f, (float)oy + 19.5f, 2.8f, 0xFF88F0FFu, "VAULT BREAKER");
+    add_zone_enc  (g, MW_ZONE_VAULT, 1, 20, 14.5f, 10.5f, 3.8f, 0xFF6AB8FFu, "VAULT WARDENS");
+    add_zone_scene(g, MW_ZONE_VAULT, 0, MW_SCENE_SHARD, 23.5f, 14.5f, 3.8f, 0xFFFFE870u, "ARCHON SOLIS");
+
+    /* [21] Quarantine Lock */
+    add_zone_lore (g, MW_ZONE_QUARANTINE, 21,  6.5f, 14.5f, "LOG: SEA-GATE");
+    add_zone_scene(g, MW_ZONE_QUARANTINE, 0, MW_SCENE_QUARANTINE, 14.5f, 14.5f, 4.0f, 0xFFC2D448u, "SEA-GATE LOCK");
+
+    /* [22] Lighthouse Point */
+    add_zone_lore (g, MW_ZONE_LIGHTHOUSE, 22,  7.5f, 22.5f, "LOG: SERUM VAULT");
+    add_zone_scene(g, MW_ZONE_LIGHTHOUSE, 0, MW_SCENE_LIGHTHOUSE, 14.5f, 15.5f, 4.0f, 0xFF62C8F4u, "BEACON LAMP");
+
+    /* [23] Sky-Dock Pier */
+    add_zone_lore (g, MW_ZONE_SKYDOCK, 23,  5.5f, 24.5f, "LOG: DRAFT LETTER");
+    add_zone_scene(g, MW_ZONE_SKYDOCK, 0, MW_SCENE_DREN_PIER, 11.5f, 14.5f, 4.2f, 0xFF5898FFu, "CAPT. DREN");
+    mw_zone_origin(MW_ZONE_SKYDOCK, &ox, &oy);
+    add_interact(g, MW_INT_SKIFF, 0, 0, (float)ox + 22.5f, (float)oy + 14.5f, 3.8f, 0xFF88FF66u, "KESTREL-9");
+}
+
+static void spawn_district_guards(MwGame *g, MwZoneId z, uint8_t enc,
+                                  float hp, float dmg, float range,
+                                  uint32_t *out_leader) {
+    int32_t ox, oy;
+    uint32_t u0, u3;
+    float base_x;
+    mw_zone_origin(z, &ox, &oy);
+    base_x = (z == MW_ZONE_CLINIC || z == MW_ZONE_DRYDOCK) ? 22.0f : 16.0f;
+    u0 = spawn_unit_safe(g, (float)ox + base_x, (float)oy + 14.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY,
+                         hp + 10.0f, dmg + 2.0f, range + 0.5f, 8.5f, enc, MW_ROLE_LEADER);
+    (void)spawn_unit_safe(g, (float)ox + base_x + 2.0f, (float)oy + 10.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY,
+                          hp, dmg, range, 8.0f, enc, MW_ROLE_RIFLEMAN);
+    (void)spawn_unit_safe(g, (float)ox + base_x + 2.0f, (float)oy + 18.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY,
+                          hp, dmg, range, 8.0f, enc, MW_ROLE_SUPPRESSOR);
+    u3 = spawn_unit_safe(g, (float)ox + 25.0f, (float)oy + 14.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY,
+                         hp - 2.0f, dmg + 1.0f, range, 8.0f, enc, MW_ROLE_SCOUT);
+    set_unit_reserve(g, u3, 3u);
+    if (out_leader) *out_leader = u0;
 }
 
 static void populate_cast(MwGame *g) {
-    /* Player starts solo and unarmed in locked Cell 1 of Block B */
+    int32_t ox, oy;
+    g->soren_id = UINT32_MAX;
+    g->nila_id  = UINT32_MAX;
+    g->soren_npc_id = UINT32_MAX;
+    g->katja_id = UINT32_MAX;
+    g->yara_id  = UINT32_MAX;
+    g->vance_id = UINT32_MAX;
+    g->halen_id = UINT32_MAX;
+    g->halen_bat_id = UINT32_MAX;
+    g->tomas_tunnel_id = UINT32_MAX;
+
+    /* ---- Player & Opening Salt Cistern Cast ---- */
     g->oran_id = spawn_unit(g, 3.0f, 5.0f, MK_TEAM_SQUAD, MK_MESH_CIVILIAN,
                             64.0f, 16.0f, 11.5f, 10.0f, 255u, 0u);
-    /* Tarek & Maren are already physically waiting behind the North Breach sandbags (zero pop-in!) */
     g->tarek_id = spawn_unit(g, 11.0f, 24.0f, MK_TEAM_NEUTRAL, MK_MESH_RANGER,
                              52.0f, 22.0f, 10.5f, 9.0f, 255u, 2u);
     if (g->tarek_id != UINT32_MAX) g->world.yaw[g->tarek_id] = -1.30f;
     g->maren_id = spawn_unit(g, 14.0f, 24.0f, MK_TEAM_NEUTRAL, MK_MESH_MEDIC,
-                             40.0f, 13.0f, 10.0f, 9.0f, 255u, 2u);
+                             42.0f, 13.0f, 10.0f, 9.0f, 255u, 2u);
     if (g->maren_id != UINT32_MAX) g->world.yaw[g->maren_id] = -1.84f;
-    g->nila_id  = UINT32_MAX;
-
-    /* Friendly / Narrative NPCs with distinct unarmed / coat / trader silhouettes */
     g->cellmate_id = spawn_unit(g, 4.0f, 10.0f, MK_TEAM_NEUTRAL, MK_MESH_CIVILIAN, 30.0f, 0.0f, 1.0f, 0.0f, 255u, 2u);
-    if (g->cellmate_id != UINT32_MAX) g->world.yaw[g->cellmate_id] = 0.0f;
-    g->nila_npc_id = spawn_unit(g, 25.0f, 51.0f, MK_TEAM_NEUTRAL, MK_MESH_CIVILIAN, 44.0f, 0.0f, 1.0f, 0.0f, 255u, 2u);
-    if (g->nila_npc_id != UINT32_MAX) g->world.yaw[g->nila_npc_id] = -2.35f;
-    g->voss_id  = spawn_unit(g, 30.0f,  3.0f, MK_TEAM_NEUTRAL, MK_MESH_TRADER, 40.0f, 0.0f, 1.0f, 0.0f, 255u, 2u);
-    if (g->voss_id != UINT32_MAX) g->world.yaw[g->voss_id] = 0.78f;
-    g->pip_id   = spawn_unit(g, 36.0f,  6.0f, MK_TEAM_NEUTRAL, MK_MESH_CIVILIAN, 30.0f, 0.0f, 1.0f, 0.0f, 255u, 2u);
-    g->shard_id = spawn_unit(g, 55.5f, 43.0f, MK_TEAM_NEUTRAL, MK_MESH_MARKER, 99.0f, 0.0f, 1.0f, 0.0f, 255u, 3u);
 
-    /* Encounter 0: two initial combatants; two reserves arrive on round 3. */
-    g->kess_id = spawn_unit(g, 17.0f, 10.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 34.0f, 10.0f, 10.0f, 8.0f, 0u, MW_ROLE_LEADER);
+    /* Encounter 0: Warden Kess & Block B Guards */
+    g->kess_id = spawn_unit(g, 17.0f, 10.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 36.0f, 10.0f, 10.0f, 8.0f, 0u, MW_ROLE_LEADER);
     if (g->kess_id != UINT32_MAX) g->world.yaw[g->kess_id] = MK_PI_F;
     {
         uint32_t g0 = spawn_unit(g, 19.0f,  7.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 24.0f,  9.0f, 10.0f, 8.0f, 0u, MW_ROLE_TROOPER);
@@ -748,55 +972,57 @@ static void populate_cast(MwGame *g) {
         if (g2 != UINT32_MAX) g->world.yaw[g2] = MK_PI_F;
     }
 
-    /* Later fights also stage their fourth combatant instead of alpha-striking. */
-    g->bram_id = spawn_unit(g, 16.0f, 38.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 42.0f, 13.0f, 10.5f, 8.0f, 1u, MW_ROLE_LEADER);
-    if (g->bram_id != UINT32_MAX) g->world.yaw[g->bram_id] = -MK_PI_F * 0.5f;
-    (void)spawn_unit(g, 14.0f, 43.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 30.0f, 12.0f, 10.5f, 8.0f, 1u, MW_ROLE_RIFLEMAN);
-    (void)spawn_unit(g, 24.0f, 45.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 30.0f, 12.0f, 10.5f, 8.0f, 1u, MW_ROLE_SUPPRESSOR);
-    {
-        uint32_t u = spawn_unit(g,  6.0f, 46.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 28.0f, 11.0f, 10.0f, 8.0f, 1u, MW_ROLE_SCOUT);
-        set_unit_reserve(g, u, 3u);
+    /* ---- Named Harbor Figures (Act II..IV) ---- */
+    mw_zone_origin(MW_ZONE_TUNNELS, &ox, &oy);
+    g->tomas_tunnel_id = spawn_unit_safe(g, (float)ox + 14.0f, (float)oy + 15.0f, MK_TEAM_NEUTRAL, MK_MESH_CIVILIAN, 34.0f, 0.0f, 1.0f, 0.0f, 255u, 2u);
+
+    mw_zone_origin(MW_ZONE_MARKET, &ox, &oy);
+    g->voss_id = spawn_unit_safe(g, (float)ox + 4.0f, (float)oy + 3.0f, MK_TEAM_NEUTRAL, MK_MESH_TRADER, 40.0f, 0.0f, 1.0f, 0.0f, 255u, 2u);
+    g->pip_id  = spawn_unit_safe(g, (float)ox + 8.0f, (float)oy + 6.0f, MK_TEAM_NEUTRAL, MK_MESH_CIVILIAN, 30.0f, 0.0f, 1.0f, 0.0f, 255u, 2u);
+
+    mw_zone_origin(MW_ZONE_CLINIC, &ox, &oy);
+    g->katja_id = spawn_unit_safe(g, (float)ox + 15.0f, (float)oy + 14.0f, MK_TEAM_NEUTRAL, MK_MESH_MEDIC, 48.0f, 0.0f, 1.0f, 0.0f, 255u, 2u);
+
+    mw_zone_origin(MW_ZONE_OLDQUARTER, &ox, &oy);
+    g->yara_id = spawn_unit_safe(g, (float)ox + 18.0f, (float)oy + 14.0f, MK_TEAM_NEUTRAL, MK_MESH_TRADER, 42.0f, 0.0f, 1.0f, 0.0f, 255u, 2u);
+
+    mw_zone_origin(MW_ZONE_DRYDOCK, &ox, &oy);
+    g->soren_npc_id = spawn_unit_safe(g, (float)ox + 14.0f, (float)oy + 14.0f, MK_TEAM_NEUTRAL, MK_MESH_RANGER, 78.0f, 20.0f, 9.5f, 9.5f, 255u, 2u);
+
+    mw_zone_origin(MW_ZONE_FOUNDRY, &ox, &oy);
+    g->nila_npc_id = spawn_unit_safe(g, (float)ox + 25.0f, (float)oy + 24.0f, MK_TEAM_NEUTRAL, MK_MESH_CIVILIAN, 46.0f, 0.0f, 1.0f, 0.0f, 255u, 2u);
+
+    mw_zone_origin(MW_ZONE_CUSTOMS, &ox, &oy);
+    g->vance_id = spawn_unit_safe(g, (float)ox + 14.0f, (float)oy + 20.0f, MK_TEAM_NEUTRAL, MK_MESH_CIVILIAN, 48.0f, 0.0f, 1.0f, 0.0f, 255u, 2u);
+
+    mw_zone_origin(MW_ZONE_VAULT, &ox, &oy);
+    g->shard_id = spawn_unit_safe(g, (float)ox + 23.0f, (float)oy + 14.0f, MK_TEAM_NEUTRAL, MK_MESH_MARKER, 99.0f, 0.0f, 1.0f, 0.0f, 255u, 3u);
+
+    /* ---- Tactical Encounters 1..23 (one per remaining district, scaled smoothly across Acts I-IV!) ---- */
+    for (uint32_t zi = 1u; zi < MW_ZONE_COUNT; ++zi) {
+        uint32_t act = mw_zone_act_tag((MwZoneId)zi);
+        float hp = 26.0f + (float)(act - 1u) * 6.0f;
+        float dmg = 10.0f + (float)(act - 1u) * 2.0f;
+        float rng = 10.5f + (float)(act - 1u) * 0.6f;
+        uint32_t ldr = UINT32_MAX;
+        spawn_district_guards(g, (MwZoneId)zi, (uint8_t)zi, hp, dmg, rng, &ldr);
+        if (zi == MW_ZONE_FOUNDRY)  g->bram_id      = ldr;
+        if (zi == MW_ZONE_RAILHEAD) g->halen_id     = ldr;
+        if (zi == MW_ZONE_BATTERY)  g->halen_bat_id = ldr;
+        if (zi == MW_ZONE_SKYDOCK) {
+            g->dren_id = ldr;
+            if (ldr != UINT32_MAX) {
+                g->world.cold[ldr].max_hp = 78.0f;
+                g->world.hp[ldr] = 78.0f;
+                g->world.cold[ldr].damage = 18.0f;
+                g->world.cold[ldr].max_ap = 10.0f;
+                g->world.cold[ldr].ap = 10.0f;
+            }
+        }
     }
 
-    /* Encounter 2: Sunken Market Canal Bridge */
-    (void)spawn_unit(g, 47.0f, 10.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 32.0f, 12.0f, 11.0f, 8.0f, 2u, MW_ROLE_SCOUT);
-    (void)spawn_unit(g, 47.0f, 18.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 32.0f, 12.0f, 11.0f, 8.0f, 2u, MW_ROLE_RIFLEMAN);
-    (void)spawn_unit(g, 51.0f, 12.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 30.0f, 12.0f, 11.0f, 8.0f, 2u, MW_ROLE_SUPPRESSOR);
-    {
-        uint32_t u = spawn_unit(g, 52.0f, 17.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 30.0f, 13.0f, 11.0f, 8.0f, 2u, MW_ROLE_TROOPER);
-        set_unit_reserve(g, u, 3u);
-    }
-
-    /* Encounter 3: Archive Vault Wardens */
-    (void)spawn_unit(g, 45.0f, 38.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 34.0f, 13.0f, 11.0f, 8.0f, 3u, MW_ROLE_RIFLEMAN);
-    (void)spawn_unit(g, 49.0f, 41.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 34.0f, 13.0f, 11.5f, 8.0f, 3u, MW_ROLE_SUPPRESSOR);
-    (void)spawn_unit(g, 43.0f, 45.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 32.0f, 12.0f, 11.0f, 8.0f, 3u, MW_ROLE_SCOUT);
-    {
-        uint32_t u = spawn_unit(g, 50.0f, 47.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 34.0f, 13.0f, 11.5f, 8.0f, 3u, MW_ROLE_TROOPER);
-        set_unit_reserve(g, u, 3u);
-    }
-
-    /* Encounter 4: Cargo Yard Gauntlet (with crane deck sniper!) */
-    (void)spawn_unit(g, 70.0f, 14.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 34.0f, 13.0f, 11.5f, 8.0f, 4u, MW_ROLE_TROOPER);
-    (void)spawn_unit(g, 73.0f, 19.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 32.0f, 13.0f, 11.5f, 8.0f, 4u, MW_ROLE_SCOUT);
-    (void)spawn_unit(g, 74.0f,  9.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 32.0f, 13.0f, 11.5f, 8.0f, 4u, MW_ROLE_SUPPRESSOR);
-    {
-        uint32_t u = spawn_unit(g, 78.0f, 14.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 38.0f, 16.0f, 14.5f, 8.0f, 4u, MW_ROLE_RIFLEMAN);
-        set_unit_reserve(g, u, 3u);
-    }
-
-    /* Encounter 5: Sky-Dock Pier Finale (Captain Dren BOSS!) */
-    g->dren_id = spawn_unit(g, 73.0f, 43.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 72.0f, 17.0f, 12.5f, 10.0f, 5u, MW_ROLE_LEADER);
-    (void)spawn_unit(g, 71.0f, 38.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 36.0f, 13.0f, 11.5f, 8.0f, 5u, MW_ROLE_RIFLEMAN);
-    (void)spawn_unit(g, 71.0f, 48.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 36.0f, 13.0f, 11.5f, 8.0f, 5u, MW_ROLE_SUPPRESSOR);
-    {
-        uint32_t u = spawn_unit(g, 75.0f, 41.0f, MK_TEAM_NEUTRAL, MK_MESH_ENEMY, 34.0f, 14.0f, 12.0f, 8.0f, 5u, MW_ROLE_SCOUT);
-        set_unit_reserve(g, u, 3u);
-    }
-
-    /* Face dormant encounter guards toward incoming player lanes and record base yaw */
     for (uint32_t i = 0u; i < g->world.entity_count && i < MW_MAX_ENTITIES; ++i) {
-        if (g->unit_enc[i] >= 2u && g->unit_enc[i] <= 5u) {
+        if (g->unit_enc[i] >= 1u && g->unit_enc[i] < MW_ENC_COUNT) {
             g->world.yaw[i] = MK_PI_F;
         }
         g->unit_base_yaw[i] = g->world.yaw[i];
@@ -977,7 +1203,7 @@ static void reset_world_and_campaign(MwGame *g, uint32_t seed) {
     mk_world_reset(&g->world);
     mw_world_build(&g->world, g->tile_colors, &g->wdata, g->tide_level);
     g->tile_colors_dirty = 1;
-    mw_world_setup_lights(&g->world, 0, 0, 0);
+    mw_world_rebuild_light_catalog(&g->wdata, g->story.flags);
 
     populate_cast(g);
     populate_interacts(g);
@@ -987,6 +1213,7 @@ static void reset_world_and_campaign(MwGame *g, uint32_t seed) {
     }
     update_entity_tints(g);
     reset_camera_to_oran(g);
+    mw_world_stream_lights(&g->world, &g->wdata, g->world.cam.target[0], g->world.cam.target[1], 1);
     step_world(g, 0.016f);
     set_log(g, "Cell 1 is locked. Check the loose drain grate inside your cell.");
 }
@@ -1054,19 +1281,23 @@ static void show_info(MwGame *g, const char *kicker, const char *title, const ch
 }
 
 void mw_game_show_dossier(MwGame *g) {
+    char body[768];
+    char sum[220];
     if (!g) return;
     if (g->info_open) { mw_game_close_info(g); return; }
-    show_info(g, "NOTES · VERKH HARBOR", "What You Remember",
-              "DRIVE: District Four vote count + winter clinic logs on one glass drive.\n"
-              "SKIFF: Kestrel-9 lifts off at 05:00 from the east Sky-Dock.\n\n"
-              "CONCORD: Harbor authority (wants the drive burned).\n"
-              "VAELOR: Red-scarf rebels (want only the vote file leaked).\n\n"
-              "TOMAS: Locked in Cell 2.\n"
-              "KESS: Block B warden, keys on her belt.\n"
-              "TAREK: Red scarf, heavy rifle.\n"
-              "MAREN: Teal clinic coat, med satchel.\n"
-              "VOSS: Wide hat behind the west Market awnings.\n"
-              "DREN: Pier captain on Kestrel-9's channel.");
+    mw_story_flag_summary(g->story.flags, sum, sizeof(sum));
+    snprintf(body, sizeof(body),
+             "DRIVE: 3 layers — Vote Shave + Clinic Ledger + %s.\n"
+             "STATUS: %s\n"
+             "PROGRESS: Act %u · %u/24 zones · %u/24 logs · %u/31 choices.\n\n"
+             "SQUAD / ALLIES: Tarek (Vaelor rifle), Maren (Clinic medic), Nila (Foundry EMP), Soren (Drydock diver).\n"
+             "KEY FIGURES: Katja (East Clinic), Yara (Old Quarter paper boxes), Vance (Customs auditor), "
+             "Halen (Railhead/Battery commissar), Bram (Foundry boss), Voss & Pip (Market), Solis (Vault AI), Dren (Sky-Dock).\n"
+             "DEADLINE: 05:00 storm lock — reach Sky-Dock Pier (NE) or Soren's Quarantine skiff.",
+             (g->story.flags & MW_FLAG_CHECKSUM_FOUND) ? "IV-409-AUDIT (Vance)" : "Locked Checksum III",
+             sum, mw_zone_act_tag((MwZoneId)g->last_zone), g->enc_cleared_count,
+             mw_story_lore_count(&g->story), (unsigned)g->story.picks_made);
+    show_info(g, "NOTES · GREATER VERKH HARBOR", "Case Ledger & Harbor Cast", body);
 }
 
 static void start_encounter(MwGame *g, int enc_id) {
@@ -1076,7 +1307,6 @@ static void start_encounter(MwGame *g, int enc_id) {
         g->active_encounter = -1;
         return;
     }
-    /* Activate only the initial fireteam. Reserves stay hidden until their round. */
     uint32_t spawned = 0u, pending = 0u;
     for (uint32_t i = 0u; i < g->world.entity_count && i < MW_MAX_ENTITIES; ++i) {
         if (g->unit_enc[i] != (uint8_t)enc_id || !(g->world.flags[i] & MK_ENT_ALIVE)) continue;
@@ -1096,7 +1326,6 @@ static void start_encounter(MwGame *g, int enc_id) {
         g->active_encounter = -1;
         return;
     }
-    /* Disable auto-trigger for this encounter so it doesn't re-fire */
     for (uint32_t i = 0u; i < g->interact_count; ++i) {
         if (g->interacts[i].kind == MW_INT_ENCOUNTER && g->interacts[i].param == (uint8_t)enc_id) {
             g->interacts[i].used = 1u;
@@ -1119,8 +1348,8 @@ static void start_encounter(MwGame *g, int enc_id) {
     mk_tactical_start(&g->world, g->rng_seed ^ (uint32_t)(enc_id * 7919));
     g->ai_prev_round = g->world.tactical.round_index;
 
-    /* Apply tactical modifiers earned from exploration & story choices (zero teleporting!) */
-    if (enc_id == 0) {
+    /* Apply tactical modifiers earned from exploration & 4-Act story choices */
+    if (enc_id == (int)MW_ZONE_CISTERN) {
         if (g->story.flags & MW_FLAG_BAITED_KESS) {
             g->tide_start_round = 2u;
             if (g->kess_id != UINT32_MAX && (g->world.flags[g->kess_id] & MK_ENT_ALIVE)) {
@@ -1131,11 +1360,24 @@ static void start_encounter(MwGame *g, int enc_id) {
             g->world.cold[g->oran_id].ap += 2.0f;
         }
     }
-    if (enc_id == 1 && (g->story.flags & MW_FLAG_STEAM_VENTED)) {
+    if (enc_id == (int)MW_ZONE_FOUNDRY && (g->story.flags & MW_FLAG_STEAM_VENTED)) {
         for (uint32_t i = 0u; i < g->world.entity_count; ++i) {
-            if (g->unit_enc[i] == 1u && (g->world.flags[i] & MK_ENT_ALIVE)) {
-                g->world.hp[i] -= 10.0f;
-                if (g->world.hp[i] < 8.0f) g->world.hp[i] = 8.0f;
+            if (g->unit_enc[i] == (uint8_t)MW_ZONE_FOUNDRY && (g->world.flags[i] & MK_ENT_ALIVE)) {
+                g->world.hp[i] = fmaxf(8.0f, g->world.hp[i] - 10.0f);
+            }
+        }
+    }
+    if ((enc_id == (int)MW_ZONE_BATTERY || enc_id == (int)MW_ZONE_VAULT) && (g->story.flags & MW_FLAG_GRID_OVERLOAD)) {
+        for (uint32_t i = 0u; i < g->world.entity_count; ++i) {
+            if (g->unit_enc[i] == (uint8_t)enc_id && (g->world.flags[i] & MK_ENT_ALIVE)) {
+                g->world.hp[i] = fmaxf(10.0f, g->world.hp[i] - 12.0f);
+            }
+        }
+    }
+    if ((g->story.flags & MW_FLAG_DREN_SABOTAGE) && enc_id == (int)MW_ZONE_SKYDOCK) {
+        for (uint32_t i = 0u; i < g->world.entity_count; ++i) {
+            if ((g->world.flags[i] & MK_ENT_ALIVE) && g->world.team[i] == MK_TEAM_SQUAD) {
+                g->world.cold[i].ap += 2.0f;
             }
         }
     }
@@ -1152,20 +1394,16 @@ static void start_encounter(MwGame *g, int enc_id) {
     step_world(g, 0.016f);
     g->save_dirty = 1;
     push_sound(g, MW_SND_BREACH);
-    if ((g->story.flags & MW_FLAG_DREN_SABOTAGE) && enc_id == 5) {
-        for (uint32_t i = 0u; i < g->world.entity_count; ++i) {
-            if ((g->world.flags[i] & MK_ENT_ALIVE) && g->world.team[i] == MK_TEAM_SQUAD) {
-                g->world.cold[i].ap += 2.0f;
-            }
-        }
-    }
-    if (enc_id == 0) {
-        set_log(g, "WARDEN KESS: Kess + 1 guard now; 2 reserves on R3. Defeat Kess for the Cell 2 key!");
-    } else if (enc_id == 5) {
-        set_log(g, "DREN: aimed leader, rifleman & suppressor. Their scout arrives on R3.");
+    if (enc_id == (int)MW_ZONE_CISTERN) {
+        set_log(g, "WARDEN KESS: Defeat Kess to take her Cell 2 padlock key!");
+    } else if (enc_id == (int)MW_ZONE_SKYDOCK) {
+        set_log(g, "CAPTAIN DREN: Sky-Dock Pier climax — clear the extraction apron!");
+    } else if (enc_id == (int)MW_ZONE_BATTERY || enc_id == (int)MW_ZONE_RAILHEAD) {
+        set_log(g, "COMMISSAR HALEN: Riot garrison engaged — watch flanking scouts!");
     } else {
         char msg[160];
-        snprintf(msg, sizeof(msg), "CONTACT: %u initial + %u reserve(s). Guards flank and take cover; use BRACE!", spawned, pending);
+        snprintf(msg, sizeof(msg), "%s CONTACT: %u active + %u reserve(s).",
+                 mw_zone_name((MwZoneId)enc_id), spawned, pending);
         set_log(g, msg);
     }
 }
@@ -1211,19 +1449,44 @@ static void start_walkout_cine(MwGame *g,
     update_entity_tints(g);
 }
 
+static void clear_encounter_peacefully(MwGame *g, uint8_t enc) {
+    if (!g || enc >= MW_ENC_COUNT) return;
+    if (!g->enc_cleared[enc]) {
+        g->enc_cleared[enc] = 1u;
+        g->enc_cleared_count++;
+    }
+    for (uint32_t i = 0u; i < g->world.entity_count && i < MW_MAX_ENTITIES; ++i) {
+        if (g->unit_enc[i] == enc) g->unit_enc[i] = 255u;
+    }
+    for (uint32_t i = 0u; i < g->interact_count; ++i) {
+        if (g->interacts[i].kind == MW_INT_ENCOUNTER && g->interacts[i].param == enc) {
+            g->interacts[i].used = 1u;
+        }
+    }
+}
+
+static void weaken_encounter_remove_one(MwGame *g, uint8_t enc, uint32_t keep_uid) {
+    if (!g || enc >= MW_ENC_COUNT) return;
+    for (uint32_t i = 0u; i < g->world.entity_count && i < MW_MAX_ENTITIES; ++i) {
+        if (g->unit_enc[i] == enc && i != keep_uid && (g->world.flags[i] & MK_ENT_ALIVE)) {
+            g->world.flags[i] &= (uint8_t)~(MK_ENT_ALIVE | MK_ENT_ACTIVE);
+            break;
+        }
+    }
+}
+
+static void refresh_streamed_lights(MwGame *g) {
+    mw_world_rebuild_light_catalog(&g->wdata, g->story.flags);
+    mw_world_stream_lights(&g->world, &g->wdata, g->world.cam.target[0], g->world.cam.target[1], 1);
+}
+
 static void apply_scene_consequences(MwGame *g, MwSceneId sid) {
-    uint32_t f = g->story.flags;
+    uint64_t f = g->story.flags;
     if (sid == MW_SCENE_KESS) {
         if (f & MW_FLAG_BRIBED_KESS) {
             uint32_t kid = g->kess_id;
             g->story.flags |= MW_FLAG_CELL2_KEY;
-            if (!g->enc_cleared[0]) {
-                g->enc_cleared[0] = 1u;
-                g->enc_cleared_count++;
-            }
-            for (uint32_t i = 0u; i < g->world.entity_count && i < MW_MAX_ENTITIES; ++i) {
-                if (g->unit_enc[i] == 0u) g->unit_enc[i] = 255u;
-            }
+            clear_encounter_peacefully(g, MW_ZONE_CISTERN);
             if (kid != UINT32_MAX && kid < g->world.entity_count && (g->world.flags[kid] & MK_ENT_ALIVE)) {
                 spawn_popup(g, g->world.px[kid], g->world.py[kid], g->world.pz[kid] + 0.4f, "+ CELL 2 KEY", 0xFFFFDF50u);
                 push_sound(g, MW_SND_UI_CONFIRM);
@@ -1234,14 +1497,12 @@ static void apply_scene_consequences(MwGame *g, MwSceneId sid) {
             }
             g->phase = MW_PHASE_EXPLORE;
         } else if (f & MW_FLAG_BAITED_KESS) {
-            /* Confronting / challenging Kess starts combat right where she stands! */
-            g->pending_enc_after_scene = 0;
+            g->pending_enc_after_scene = (int)MW_ZONE_CISTERN;
         } else {
-            /* SLIP PAST: Kess stays visibly on post; convert her interactable to manual [A] Fight Kess */
             for (uint32_t i = 0u; i < g->interact_count; ++i) {
                 if (g->interacts[i].kind == MW_INT_SCENE && g->interacts[i].param == MW_SCENE_KESS) {
                     g->interacts[i].kind = MW_INT_ENCOUNTER;
-                    g->interacts[i].param = 0u;
+                    g->interacts[i].param = (uint8_t)MW_ZONE_CISTERN;
                     g->interacts[i].auto_trigger = 0u;
                     g->interacts[i].used = 0u;
                     snprintf(g->interacts[i].label, sizeof(g->interacts[i].label), "FIGHT KESS");
@@ -1253,23 +1514,22 @@ static void apply_scene_consequences(MwGame *g, MwSceneId sid) {
             g->phase = MW_PHASE_EXPLORE;
         }
     } else if (sid == MW_SCENE_BREACH) {
-        /* Tarek & Maren are already physically present; recruit chosen ally and walk out the other(s) north! */
-        mw_world_setup_lights(&g->world, 1, (f & MW_FLAG_SHARD_PURGED) ? 1 : 0, (f & MW_FLAG_STEAM_VENTED) ? 1 : 0);
+        refresh_streamed_lights(g);
         if (f & MW_FLAG_ALLY_TAREK) {
             uint32_t leave_m = g->maren_id;
             if (g->tarek_id != UINT32_MAX && g->tarek_id < g->world.entity_count) {
                 g->world.team[g->tarek_id] = MK_TEAM_SQUAD;
                 g->world.flags[g->tarek_id] |= MK_ENT_HAS_VISION;
-                g->world.cold[g->tarek_id].max_hp = 52.0f + (float)g->max_hp_bonus;
+                g->world.cold[g->tarek_id].max_hp = 54.0f + (float)g->max_hp_bonus;
                 g->world.hp[g->tarek_id] = g->world.cold[g->tarek_id].max_hp;
                 g->world.cold[g->tarek_id].damage = 22.0f + (float)g->dmg_bonus;
                 g->unit_role[g->tarek_id] = 0u;
             }
             g->maren_id = UINT32_MAX;
-            set_log(g, "Tarek joined your squad! Maren heads north through the Foundry breach.");
+            set_log(g, "Tarek joined your squad! Maren heads east toward the Salt Clinic.");
             if (leave_m != UINT32_MAX && leave_m < g->world.entity_count && (g->world.flags[leave_m] & MK_ENT_ALIVE)) {
-                start_walkout_cine(g, leave_m, -0.25f, 1.0f, UINT32_MAX, 0.0f, 0.0f,
-                                   1.15f, "MAREN HEADS NORTH", "Slips into the Foundry alone", 0xFF72D8F2u, -1);
+                start_walkout_cine(g, leave_m, 0.45f, 0.9f, UINT32_MAX, 0.0f, 0.0f,
+                                   1.15f, "MAREN BREAKS NORTH", "Slips toward the Drainage Tunnels", 0xFF72D8F2u, -1);
                 return;
             }
         } else if (f & MW_FLAG_ALLY_MAREN) {
@@ -1277,40 +1537,199 @@ static void apply_scene_consequences(MwGame *g, MwSceneId sid) {
             if (g->maren_id != UINT32_MAX && g->maren_id < g->world.entity_count) {
                 g->world.team[g->maren_id] = MK_TEAM_SQUAD;
                 g->world.flags[g->maren_id] |= MK_ENT_HAS_VISION;
-                g->world.cold[g->maren_id].max_hp = 40.0f + (float)g->max_hp_bonus;
+                g->world.cold[g->maren_id].max_hp = 44.0f + (float)g->max_hp_bonus;
                 g->world.hp[g->maren_id] = g->world.cold[g->maren_id].max_hp;
-                g->world.cold[g->maren_id].damage = 13.0f + (float)g->dmg_bonus;
+                g->world.cold[g->maren_id].damage = 14.0f + (float)g->dmg_bonus;
                 g->unit_role[g->maren_id] = 0u;
             }
             g->tarek_id = UINT32_MAX;
-            set_log(g, "Maren joined your squad! Tarek shoulders north into the Foundry.");
+            set_log(g, "Maren joined your squad! Tarek shoulders toward the Smelter Yards.");
             if (leave_t != UINT32_MAX && leave_t < g->world.entity_count && (g->world.flags[leave_t] & MK_ENT_ALIVE)) {
-                start_walkout_cine(g, leave_t, 0.25f, 1.0f, UINT32_MAX, 0.0f, 0.0f,
-                                   1.15f, "TAREK HEADS NORTH", "Breaks off into the Rust Foundry", 0xFFE05260u, -1);
+                start_walkout_cine(g, leave_t, -0.25f, 1.0f, UINT32_MAX, 0.0f, 0.0f,
+                                   1.15f, "TAREK BREAKS NORTH", "Heads into the outer quay alone", 0xFFE05260u, -1);
                 return;
             }
         } else if (f & MW_FLAG_WENT_SOLO) {
             uint32_t leave_t = g->tarek_id;
             uint32_t leave_m = g->maren_id;
-            uint8_t target_enc = g->enc_cleared[0] ? 1u : 0u;
+            uint8_t target_enc = g->enc_cleared[MW_ZONE_CISTERN] ? (uint8_t)MW_ZONE_PUMPS : (uint8_t)MW_ZONE_CISTERN;
             g->tarek_id = UINT32_MAX;
             g->maren_id = UINT32_MAX;
-            /* Remove 1 patrol guard ahead as promised */
-            for (uint32_t i = 0u; i < g->world.entity_count; ++i) {
-                if (g->unit_enc[i] == target_enc && i != g->kess_id && i != g->bram_id &&
-                    (g->world.flags[i] & MK_ENT_ALIVE)) {
-                    g->world.flags[i] &= (uint8_t)~(MK_ENT_ALIVE | MK_ENT_ACTIVE);
-                    break;
-                }
-            }
-            set_log(g, "Going solo (+2 opening AP). Tarek and Maren head north on separate tracks.");
+            weaken_encounter_remove_one(g, target_enc, g->kess_id);
+            set_log(g, "Going solo (+2 opening AP). Tarek and Maren split across the harbor.");
             if ((leave_t != UINT32_MAX && leave_t < g->world.entity_count) ||
                 (leave_m != UINT32_MAX && leave_m < g->world.entity_count)) {
                 start_walkout_cine(g, leave_t, 0.15f, 1.0f, leave_m, -0.15f, 1.0f,
-                                   1.15f, "GOING SOLO", "Tarek and Maren head north without you", 0xFF88D8FFu, -1);
+                                   1.15f, "GOING SOLO", "Tarek and Maren head out without you", 0xFF88D8FFu, -1);
                 return;
             }
         }
+    } else if (sid == MW_SCENE_PUMPS) {
+        if (f & MW_FLAG_PUMPS_DRAINED) {
+            g->tide_level = 0u;
+            mw_world_update_water(g->tile_colors, &g->wdata, g->tide_level);
+            g->tile_colors_dirty = 1;
+            weaken_encounter_remove_one(g, MW_ZONE_LOCKS, UINT32_MAX);
+            push_sound(g, MW_SND_TIDE);
+            set_log(g, "Sluices drained! Tide reset to 0 and Canal Locks patrol thinned.");
+        } else if (f & MW_FLAG_PUMPS_FLOODED) {
+            g->tide_level = 2u;
+            mw_world_update_water(g->tile_colors, &g->wdata, g->tide_level);
+            g->tile_colors_dirty = 1;
+            weaken_encounter_remove_one(g, MW_ZONE_PUMPS, UINT32_MAX);
+            heal_squad(g, 8.0f);
+            push_sound(g, MW_SND_TIDE);
+            set_log(g, "Canal flooded! Patrol forced back across the catwalk (+8 HP).");
+        } else {
+            clear_encounter_peacefully(g, MW_ZONE_PUMPS);
+            set_log(g, "Pump pressure stabilized. Patrol keeps its distance.");
+        }
+    } else if (sid == MW_SCENE_LOCKS) {
+        if (f & MW_FLAG_LOCKS_FOUGHT) {
+            g->salvage += 1u;
+            g->pending_enc_after_scene = (int)MW_ZONE_LOCKS;
+        } else {
+            clear_encounter_peacefully(g, MW_ZONE_LOCKS);
+            set_log(g, (f & MW_FLAG_LOCKS_BLUFFED)
+                       ? "Bluffed the Canal Lock garrison. Bridge open east toward Tenement Piers."
+                       : "Slipped the lock toll quietly. Bridge patrols stay off your heels.");
+        }
+    } else if (sid == MW_SCENE_TENEMENTS) {
+        if (f & MW_FLAG_TENEMENT_BACKED) {
+            g->salvage += 1u;
+            weaken_encounter_remove_one(g, MW_ZONE_TENEMENTS, UINT32_MAX);
+            set_log(g, "Backed the Vaelor fuel cart (+1 Salvage). Pier sweep thinned.");
+        } else if (f & MW_FLAG_TENEMENT_SPLIT) {
+            heal_squad(g, 16.0f);
+            clear_encounter_peacefully(g, MW_ZONE_TENEMENTS);
+            set_log(g, "Split the heating oil fairly (+16 HP). Pier crews stand down.");
+        } else {
+            set_log(g, "Moved past the Tenement Piers before the curfew bell.");
+        }
+    } else if (sid == MW_SCENE_COLDSTORE) {
+        if (f & MW_FLAG_SERUM_REROUTED) {
+            g->salvage += 1u;
+            heal_squad(g, 18.0f);
+            clear_encounter_peacefully(g, MW_ZONE_COLDSTORE);
+            set_log(g, "Typhus serum crates rerouted to East Salt Clinic (+18 HP, +1 Salvage)!");
+        } else if (f & MW_FLAG_SERUM_COPIED) {
+            clear_encounter_peacefully(g, MW_ZONE_COLDSTORE);
+            set_log(g, "Manifest #88 copied cleanly. Breakwater Quay lies directly east.");
+        } else {
+            g->pending_enc_after_scene = (int)MW_ZONE_COLDSTORE;
+        }
+    } else if (sid == MW_SCENE_BREAKWATER) {
+        if (f & MW_FLAG_CABLE_FLANGE) {
+            g->salvage += 1u;
+            clear_encounter_peacefully(g, MW_ZONE_BREAKWATER);
+            set_log(g, "Bagged the sheared brass cable flange (+1 Salvage). Inspect Checksum III!");
+        } else if (f & MW_FLAG_KESS_FERRY_CODE) {
+            if (g->shift_charges < 2u) g->shift_charges++;
+            clear_encounter_peacefully(g, MW_ZONE_BREAKWATER);
+            set_log(g, "Secured Kess's ferry code (+1 SHIFT charge). Checksum III awaits nearby.");
+        } else {
+            g->pending_enc_after_scene = (int)MW_ZONE_BREAKWATER;
+        }
+    } else if (sid == MW_SCENE_CABLE_CLUE) {
+        if (g->shift_charges < 2u) g->shift_charges++;
+        set_log(g, "Checksum III cracked: IV-409-AUDIT! Act II opens north across the Harbor Web.");
+    } else if (sid == MW_SCENE_TUNNELS) {
+        if (f & MW_FLAG_TOMAS_BYPASS) {
+            weaken_encounter_remove_one(g, MW_ZONE_TUNNELS, UINT32_MAX);
+            weaken_encounter_remove_one(g, MW_ZONE_MARKET, UINT32_MAX);
+            set_log(g, "Tomas handed over the breaker bypass. Tunnel & Market patrols thinned.");
+        } else if (f & MW_FLAG_TOMAS_CLINIC) {
+            heal_squad(g, 15.0f);
+            clear_encounter_peacefully(g, MW_ZONE_TUNNELS);
+            set_log(g, "Guided Tomas toward East Salt Clinic (+15 HP). Tunnel patrols cleared.");
+        } else {
+            clear_encounter_peacefully(g, MW_ZONE_TUNNELS);
+            set_log(g, "Left the drainage riser humming and pushed on toward Sunken Market.");
+        }
+    } else if (sid == MW_SCENE_MARKET) {
+        if (f & MW_FLAG_MARKET_PAID) {
+            clear_encounter_peacefully(g, MW_ZONE_MARKET);
+            set_log(g, "Paid the Market canal toll. Bridge clear to East Salt Clinic.");
+        } else {
+            if (f & MW_FLAG_MARKET_EXPOSE) {
+                g->salvage += 1u;
+                weaken_encounter_remove_one(g, MW_ZONE_MARKET, UINT32_MAX);
+            } else if (f & MW_FLAG_MARKET_AMBUSH) {
+                g->salvage += 1u;
+            }
+            g->pending_enc_after_scene = (int)MW_ZONE_MARKET;
+        }
+    } else if (sid == MW_SCENE_VOSS_YARA) {
+        if (f & MW_FLAG_VOSS_SCRAMBLER) {
+            if (g->shift_charges < 3u) g->shift_charges++;
+            weaken_encounter_remove_one(g, MW_ZONE_OLDQUARTER, UINT32_MAX);
+            set_log(g, "Voss tuned your relay scrambler (+1 SHIFT charge).");
+        } else if (f & MW_FLAG_PIP_SCHEDULE) {
+            weaken_encounter_remove_one(g, MW_ZONE_YARDS, UINT32_MAX);
+            set_log(g, "Pip's patrol sheet marks blind spots in the Cargo Yards.");
+        } else {
+            g->salvage += 1u;
+            set_log(g, "Settled Voss's tab (+1 Salvage Cell).");
+        }
+    } else if (sid == MW_SCENE_CLINIC) {
+        refresh_streamed_lights(g);
+        if (f & (MW_FLAG_KATJA_ALLIED | MW_FLAG_KATJA_PLEDGE)) {
+            heal_squad(g, 32.0f);
+            clear_encounter_peacefully(g, MW_ZONE_CLINIC);
+            set_log(g, "Sister Katja patched up the squad (+32 HP) and backed the dock coalition!");
+        } else {
+            g->salvage += 1u;
+            set_log(g, "Took the Clinic field kit (+1 Salvage). Raiders still prowl the east courtyard.");
+        }
+    } else if (sid == MW_SCENE_OLDQUARTER) {
+        if (f & (MW_FLAG_YARA_LEDGER | MW_FLAG_VANCE_KEY)) {
+            g->salvage += 1u;
+            clear_encounter_peacefully(g, MW_ZONE_OLDQUARTER);
+            set_log(g, "Secured Yara's 1998 ballot archive (+1 Salvage). Canal agents dispersed.");
+        } else {
+            g->pending_enc_after_scene = (int)MW_ZONE_OLDQUARTER;
+        }
+    } else if (sid == MW_SCENE_DRYDOCK) {
+        clear_encounter_peacefully(g, MW_ZONE_DRYDOCK);
+        if (f & MW_FLAG_ALLY_SOREN) {
+            if (g->soren_npc_id != UINT32_MAX && g->soren_npc_id < g->world.entity_count &&
+                (g->world.flags[g->soren_npc_id] & MK_ENT_ALIVE)) {
+                uint32_t sid_u = g->soren_npc_id;
+                g->world.mesh_id[sid_u] = MK_MESH_RANGER;
+                g->world.team[sid_u] = MK_TEAM_SQUAD;
+                g->world.flags[sid_u] |= MK_ENT_HAS_VISION;
+                g->world.cold[sid_u].max_hp = 78.0f + (float)g->max_hp_bonus;
+                g->world.hp[sid_u] = g->world.cold[sid_u].max_hp;
+                g->world.cold[sid_u].damage = 20.0f + (float)g->dmg_bonus;
+                g->world.cold[sid_u].weapon_range = 9.5f;
+                g->world.cold[sid_u].max_ap = 9.5f;
+                g->world.cold[sid_u].ap = 9.5f;
+                g->unit_role[sid_u] = 0u;
+                g->soren_id = sid_u;
+            }
+            spawn_popup(g, g->world.px[g->oran_id], g->world.py[g->oran_id],
+                        g->world.pz[g->oran_id] + 1.0f, "SOREN JOINED!", 0xFF88F5B0u);
+            push_sound(g, MW_SND_HEAL);
+            set_log(g, "Diver Soren joined your squad (78 HP breacher)! Unlocks Quarantine skiff & Relay splice.");
+        } else if (f & MW_FLAG_SOREN_SPLICE) {
+            weaken_encounter_remove_one(g, MW_ZONE_SPIRE, UINT32_MAX);
+            set_log(g, "Soren rigged a waterproof jumper for the Relay Spire dish.");
+        } else {
+            g->salvage += 1u;
+            set_log(g, "Soren stayed with the drydock caisson (+1 Salvage Cell).");
+        }
+    } else if (sid == MW_SCENE_YARDS_AMBUS) {
+        if (f & MW_FLAG_YARDS_BYPASS) {
+            clear_encounter_peacefully(g, MW_ZONE_YARDS);
+            set_log(g, "Slipped under the gantry cranes without alerting the sniper deck.");
+        } else {
+            g->salvage += 1u;
+            g->pending_enc_after_scene = (int)MW_ZONE_YARDS;
+        }
+    } else if (sid == MW_SCENE_ACT2_COUNCIL) {
+        heal_squad(g, 20.0f);
+        if (g->shift_charges < 2u) g->shift_charges = 2u;
+        set_log(g, "04:10 huddle adjourned (+20 HP). Act III: Foundry, Customs & Railhead lie north.");
     } else if (sid == MW_SCENE_BRAM) {
         if ((f & MW_FLAG_BRAM_BLUFFED) || (f & MW_FLAG_BRAM_PAID)) {
             if (f & MW_FLAG_BRAM_BLUFFED) {
@@ -1318,36 +1737,145 @@ static void apply_scene_consequences(MwGame *g, MwSceneId sid) {
                 if (g->world.hp[g->oran_id] < 10.0f) g->world.hp[g->oran_id] = 10.0f;
                 push_sound(g, MW_SND_SHIFT);
             }
-            /* Skip Foundry combat peacefully! */
-            g->enc_cleared[1] = 1u;
-            g->enc_cleared_count++;
-            set_log(g, "Bram lets you pass. Explore the Foundry or head east to the Archive Vault.");
-            g->phase = MW_PHASE_EXPLORE;
+            clear_encounter_peacefully(g, MW_ZONE_FOUNDRY);
+            set_log(g, "Foreman Bram lowers the catwalk rail. Free Nila or push east to the Smelter.");
         } else {
             g->salvage += 1u;
-            g->pending_enc_after_scene = 1;
+            g->pending_enc_after_scene = (int)MW_ZONE_FOUNDRY;
         }
-    } else if (sid == MW_SCENE_MARKET) {
-        if (f & MW_FLAG_MARKET_EXPOSE) {
+    } else if (sid == MW_SCENE_NILA_CAGE) {
+        open_nila_cage(g);
+        if (f & MW_FLAG_ALLY_NILA) {
+            if (g->nila_npc_id != UINT32_MAX && g->nila_npc_id < g->world.entity_count &&
+                (g->world.flags[g->nila_npc_id] & MK_ENT_ALIVE)) {
+                uint32_t nid = g->nila_npc_id;
+                g->world.mesh_id[nid] = MK_MESH_RANGER;
+                g->world.team[nid] = MK_TEAM_SQUAD;
+                g->world.flags[nid] |= MK_ENT_HAS_VISION;
+                g->world.cold[nid].max_hp = 46.0f + (float)g->max_hp_bonus;
+                g->world.hp[nid] = g->world.cold[nid].max_hp;
+                g->world.cold[nid].damage = 16.0f + (float)g->dmg_bonus;
+                g->world.cold[nid].weapon_range = 11.0f;
+                g->world.cold[nid].max_ap = 9.5f;
+                g->world.cold[nid].ap = 9.5f;
+                g->unit_role[nid] = 0u;
+                g->nila_id = nid;
+            }
+            push_sound(g, MW_SND_HEAL);
+            set_log(g, "Nila joined your squad with her EMP pulse rig (-6 AP stun)!");
+        } else if (f & MW_FLAG_NILA_GRID) {
+            uint32_t nid = g->nila_npc_id;
+            weaken_encounter_remove_one(g, MW_ZONE_SUBSTATION, UINT32_MAX);
+            weaken_encounter_remove_one(g, MW_ZONE_VAULT, UINT32_MAX);
+            set_log(g, "Nila heads east to stabilize Substation Four and drop a Vault breaker.");
+            if (nid != UINT32_MAX && nid < g->world.entity_count && (g->world.flags[nid] & MK_ENT_ALIVE)) {
+                start_walkout_cine(g, nid, 1.0f, 0.1f, UINT32_MAX, 0.0f, 0.0f,
+                                   1.15f, "NILA TO THE GRID", "Runs east to guard Substation Four", 0xFFF0E27Cu, -1);
+                return;
+            }
+        } else {
             g->salvage += 1u;
-            for (uint32_t i = 0u; i < g->world.entity_count; ++i) {
-                if (g->unit_enc[i] == 2u && (g->world.flags[i] & MK_ENT_ALIVE)) {
-                    g->world.flags[i] &= (uint8_t)~(MK_ENT_ALIVE | MK_ENT_ACTIVE);
-                    break;
-                }
-            }
+            set_log(g, "Unlocked Nila's cage (+1 Salvage Cell).");
         }
-        g->pending_enc_after_scene = 2;
-    } else if (sid == MW_SCENE_SHARD) {
-        mw_world_setup_lights(&g->world, 1, (f & MW_FLAG_SHARD_PURGED) ? 1 : 0, (f & MW_FLAG_STEAM_VENTED) ? 1 : 0);
-        if ((f & MW_FLAG_SHARD_PURGED) || (f & MW_FLAG_SHARD_ESCORT)) {
-            /* Weakens Sky-Dock finale by 1 elite guard */
-            for (uint32_t i = 0u; i < g->world.entity_count; ++i) {
-                if (g->unit_enc[i] == 5u && i != g->dren_id && (g->world.flags[i] & MK_ENT_ALIVE)) {
-                    g->world.flags[i] &= (uint8_t)~(MK_ENT_ALIVE | MK_ENT_ACTIVE);
-                    break;
-                }
+    } else if (sid == MW_SCENE_SMELTER) {
+        clear_encounter_peacefully(g, MW_ZONE_SMELTER);
+        if (f & MW_FLAG_TAREK_RECONCILE) {
+            heal_squad(g, 16.0f);
+            set_log(g, "Talked Tarek off the kiln bomb (+16 HP). Vaelor sappers stand down.");
+        } else if ((f & MW_FLAG_MAREN_LEFT) && g->maren_id != UINT32_MAX) {
+            uint32_t wid = g->maren_id;
+            g->maren_id = UINT32_MAX;
+            start_walkout_cine(g, wid, -1.0f, -0.35f, UINT32_MAX, 0.0f, 0.0f,
+                               1.10f, "MAREN WALKS OUT", "Refuses to watch the hospital grid burn", 0xFFE0525Cu, -1);
+            return;
+        } else if ((f & MW_FLAG_TAREK_LEFT) && g->tarek_id != UINT32_MAX) {
+            uint32_t wid = g->tarek_id;
+            g->tarek_id = UINT32_MAX;
+            start_walkout_cine(g, wid, 1.0f, -0.35f, UINT32_MAX, 0.0f, 0.0f,
+                               1.10f, "TAREK BREAKS RANKS", "Disappears into the smelter smoke", 0xFFE0525Cu, -1);
+            return;
+        } else {
+            set_log(g, "Smelter kiln cooled. Substation Four lies directly east.");
+        }
+    } else if (sid == MW_SCENE_SUBSTATION) {
+        refresh_streamed_lights(g);
+        if (f & MW_FLAG_GRID_SPIRE) {
+            weaken_encounter_remove_one(g, MW_ZONE_SPIRE, UINT32_MAX);
+            set_log(g, "Megawatts routed to Clinic & Relay Spire! Broadcast array powered.");
+        } else if (f & MW_FLAG_GRID_SKYDOCK) {
+            weaken_encounter_remove_one(g, MW_ZONE_SKYDOCK, g->dren_id);
+            set_log(g, "Megawatts routed to Clinic & Sky-Dock! Launch pad cranes energized.");
+        } else {
+            clear_encounter_peacefully(g, MW_ZONE_SUBSTATION);
+            weaken_encounter_remove_one(g, MW_ZONE_VAULT, UINT32_MAX);
+            set_log(g, "Grid overloaded! Substation arcs shut down a Vault defense squad.");
+        }
+    } else if (sid == MW_SCENE_VANCE) {
+        if (f & MW_FLAG_VANCE_DEAL) {
+            clear_encounter_peacefully(g, MW_ZONE_CUSTOMS);
+            if ((f & MW_FLAG_TAREK_LEFT) && g->tarek_id != UINT32_MAX) {
+                uint32_t wid = g->tarek_id;
+                g->tarek_id = UINT32_MAX;
+                start_walkout_cine(g, wid, -1.0f, -0.25f, UINT32_MAX, 0.0f, 0.0f,
+                                   1.15f, "TAREK WALKS OUT", "Spits on Vance's scrubbed ledger", 0xFFE0525Cu, -1);
+                return;
             }
+            set_log(g, "Accepted Vance's scrubbed pass. Customs Hall stands down.");
+        } else {
+            g->salvage += 1u;
+            g->pending_enc_after_scene = (int)MW_ZONE_CUSTOMS;
+        }
+    } else if (sid == MW_SCENE_HALEN) {
+        if (f & MW_FLAG_HALEN_WARRANT) {
+            g->salvage += 1u;
+            g->pending_enc_after_scene = (int)MW_ZONE_RAILHEAD;
+        } else {
+            clear_encounter_peacefully(g, MW_ZONE_RAILHEAD);
+            set_log(g, "Slipped past the armored train spur toward Sea-Wall Rampart.");
+        }
+    } else if (sid == MW_SCENE_RAMPART) {
+        if (f & MW_FLAG_DREN_COALITION) {
+            heal_squad(g, 18.0f);
+            weaken_encounter_remove_one(g, MW_ZONE_RAMPART, UINT32_MAX);
+            set_log(g, "Shared the harbor coalition proof with Dren (+18 HP).");
+        } else if (f & MW_FLAG_DREN_EXPOSE) {
+            if (g->dren_id != UINT32_MAX) {
+                g->world.hp[g->dren_id] = fmaxf(24.0f, g->world.hp[g->dren_id] - 18.0f);
+            }
+            set_log(g, "Broadcast Dren's Osprey record on Channel 4 — his pier guard is rattled.");
+        } else if (f & MW_FLAG_DREN_SABOTAGE) {
+            for (uint32_t i = 0u; i < g->world.entity_count && i < MW_MAX_ENTITIES; ++i) {
+                if (g->unit_enc[i] == MW_ZONE_SKYDOCK && g->unit_reserve[i] > 0u) g->unit_reserve[i] = 4u;
+            }
+            set_log(g, "Sabotaged the pier comm relay — Sky-Dock reserves delayed.");
+        }
+    } else if (sid == MW_SCENE_ACT3_DAWN) {
+        heal_squad(g, 20.0f);
+        if (g->shift_charges < 2u) g->shift_charges = 2u;
+        set_log(g, "04:35 foghorn sounds (+20 HP). Act IV Apex lies north across the ridge!");
+    } else if (sid == MW_SCENE_BATTERY) {
+        if (f & MW_FLAG_HALEN_BROKEN) {
+            g->salvage += 1u;
+            clear_encounter_peacefully(g, MW_ZONE_BATTERY);
+            set_log(g, "Halen's battery garrison laid down rifles over Rider 7 (+1 Salvage)!");
+        } else {
+            g->pending_enc_after_scene = (int)MW_ZONE_BATTERY;
+        }
+    } else if (sid == MW_SCENE_SPIRE) {
+        refresh_streamed_lights(g);
+        clear_encounter_peacefully(g, MW_ZONE_SPIRE);
+        if (f & (MW_FLAG_SPIRE_RAW | MW_FLAG_SPIRE_VAELOR)) {
+            weaken_encounter_remove_one(g, MW_ZONE_SKYDOCK, g->dren_id);
+            set_log(g, (f & MW_FLAG_SPIRE_RAW)
+                       ? "RAW BROADCAST SENT across Verkh Bay! Sky-Dock perimeter cracks!"
+                       : "Vaelor rising broadcast live! Harbor patrols pulled off the Sky-Dock.");
+        } else {
+            set_log(g, "Relay Spire dish locked down.");
+        }
+    } else if (sid == MW_SCENE_SHARD) {
+        refresh_streamed_lights(g);
+        if (f & (MW_FLAG_SHARD_PURGED | MW_FLAG_SHARD_REWRITE)) {
+            weaken_encounter_remove_one(g, MW_ZONE_SKYDOCK, g->dren_id);
         }
         if ((f & MW_FLAG_MAREN_LEFT) && g->maren_id != UINT32_MAX) {
             uint32_t wid = g->maren_id;
@@ -1363,28 +1891,39 @@ static void apply_scene_consequences(MwGame *g, MwSceneId sid) {
                                1.05f, "TAREK WALKS OUT", "Breaks ranks into the Vault shadows", 0xFFE0525Cu, -1);
             return;
         }
+        set_log(g, "Archon Solis's fate is sealed. Head east to Quarantine, Lighthouse, or Sky-Dock Pier!");
         g->phase = MW_PHASE_EXPLORE;
-    } else if (sid == MW_SCENE_DREN) {
-        if ((f & MW_FLAG_DREN_MERCY) && g->dren_id != UINT32_MAX) {
-            heal_squad(g, 18.0f);
-            g->world.cold[g->dren_id].max_hp += 12.0f;
-            g->world.hp[g->dren_id] += 12.0f;
-        } else if (f & MW_FLAG_DREN_EXPOSE) {
-            if (g->dren_id != UINT32_MAX) {
-                g->world.hp[g->dren_id] = fmaxf(20.0f, g->world.hp[g->dren_id] - 18.0f);
-            }
-            for (uint32_t i = 0u; i < g->world.entity_count; ++i) {
-                if (g->unit_enc[i] == 5u && i != g->dren_id && (g->world.flags[i] & MK_ENT_ALIVE)) {
-                    g->world.cold[i].damage += 2.0f;
-                }
-            }
-        } else if (f & MW_FLAG_DREN_SABOTAGE) {
-            for (uint32_t i = 0u; i < g->world.entity_count && i < MW_MAX_ENTITIES; ++i) {
-                if (g->unit_enc[i] == 5u && g->unit_reserve[i] > 0u) g->unit_reserve[i] = 2u;
-            }
+    } else if (sid == MW_SCENE_QUARANTINE) {
+        if (f & MW_FLAG_LOCK_GHOST_RUN) {
+            g->story.ending_id = (uint8_t)mw_story_resolve_ending(g->story.flags, 0);
+            g->outcome = MW_OUTCOME_EXTRACTED;
+            g->phase = MW_PHASE_ENDED;
+            return;
         }
-        set_log(g, "Dren's radio call is over. The Sky-Dock launch lock is now exposed.");
+        clear_encounter_peacefully(g, MW_ZONE_QUARANTINE);
+        heal_squad(g, 15.0f);
+        set_log(g, "Sea-gate cleared (+15 HP). Lighthouse Point & Sky-Dock Pier lie east.");
+    } else if (sid == MW_SCENE_LIGHTHOUSE) {
+        refresh_streamed_lights(g);
+        clear_encounter_peacefully(g, MW_ZONE_LIGHTHOUSE);
+        if (f & MW_FLAG_BEACON_SEIZED) {
+            g->salvage += 1u;
+            heal_squad(g, 20.0f);
+            set_log(g, "Beacon lamp seized and serum vault opened (+20 HP)! Sky-Dock Pier is east.");
+        } else {
+            set_log(g, "Beacon lamp lit over Verkh Bay. Sky-Dock Pier awaits east.");
+        }
+    } else if (sid == MW_SCENE_DREN_PIER) {
+        if (f & (MW_FLAG_DREN_STOOD_DOWN | MW_FLAG_SHARD_SUBMIT)) {
+            clear_encounter_peacefully(g, MW_ZONE_SKYDOCK);
+            set_log(g, (f & MW_FLAG_DREN_STOOD_DOWN)
+                       ? "Captain Dren stood down! Walk onto the Kestrel-9 ramp and press [A] for dawn."
+                       : "Pier garrison holds fire. Walk onto the Kestrel-9 ramp to conclude the night.");
+        } else {
+            g->pending_enc_after_scene = (int)MW_ZONE_SKYDOCK;
+        }
     } else if (sid == MW_SCENE_FINALE) {
+        g->story.ending_id = (uint8_t)mw_story_resolve_ending(g->story.flags, 0);
         g->outcome = MW_OUTCOME_EXTRACTED;
         g->phase = MW_PHASE_ENDED;
         return;
@@ -1414,12 +1953,12 @@ static int guard_vision_spec(const MwGame *g, uint32_t uid, float *out_range, fl
     if (g->world.team[uid] != MK_TEAM_NEUTRAL) return 0;
     enc = g->unit_enc[uid];
     if (enc >= MW_ENC_COUNT || g->enc_cleared[enc] || g->unit_reserve[uid] > 0u) return 0;
-    if (enc == 5u && !(g->story.scenes_done_mask & (1u << MW_SCENE_DREN))) return 0;
+    if (enc == MW_ZONE_SKYDOCK && !(g->story.scenes_done_mask & (UINT64_C(1) << MW_SCENE_DREN_PIER))) return 0;
     if (uid == g->kess_id) {
         *out_range = 7.2f; *out_half_fov = 0.56f; return 1;
     }
-    if (uid == g->bram_id) {
-        *out_range = 7.2f; *out_half_fov = 0.59f; return 1;
+    if (uid == g->bram_id || uid == g->halen_id || uid == g->halen_bat_id) {
+        *out_range = 7.4f; *out_half_fov = 0.59f; return 1;
     }
     if (uid == g->dren_id) {
         *out_range = 8.4f; *out_half_fov = 0.66f; return 1;
@@ -1447,15 +1986,33 @@ int mw_game_point_in_guard_cone(const MwGame *g, uint32_t gid, float wx, float w
 }
 
 static uint32_t find_speaker_for_scene(const MwGame *g, MwSceneId sid) {
-    if (sid == MW_SCENE_KESS)  return g->kess_id;
-    if (sid == MW_SCENE_BRAM)  return g->bram_id;
-    if (sid == MW_SCENE_SHARD) return g->shard_id;
-    if (sid == MW_SCENE_MARKET) {
-        for (uint32_t i = 0u; i < g->world.entity_count; ++i) {
-            if (g->unit_enc[i] == 2u && (g->world.flags[i] & MK_ENT_ALIVE)) return i;
-        }
+    switch (sid) {
+        case MW_SCENE_KESS:       return g->kess_id;
+        case MW_SCENE_TUNNELS:    return g->tomas_tunnel_id;
+        case MW_SCENE_VOSS_YARA:  return g->voss_id;
+        case MW_SCENE_CLINIC:     return g->katja_id;
+        case MW_SCENE_OLDQUARTER: return g->yara_id;
+        case MW_SCENE_DRYDOCK:    return (g->soren_id != UINT32_MAX) ? g->soren_id : g->soren_npc_id;
+        case MW_SCENE_BRAM:       return g->bram_id;
+        case MW_SCENE_NILA_CAGE:  return (g->nila_id != UINT32_MAX) ? g->nila_id : g->nila_npc_id;
+        case MW_SCENE_VANCE:      return g->vance_id;
+        case MW_SCENE_HALEN:      return g->halen_id;
+        case MW_SCENE_BATTERY:    return g->halen_bat_id;
+        case MW_SCENE_SHARD:      return g->shard_id;
+        case MW_SCENE_DREN_PIER:  return g->dren_id;
+        case MW_SCENE_MARKET:
+            for (uint32_t i = 0u; i < g->world.entity_count; ++i) {
+                if (g->unit_enc[i] == MW_ZONE_MARKET && (g->world.flags[i] & MK_ENT_ALIVE)) return i;
+            }
+            return UINT32_MAX;
+        case MW_SCENE_LOCKS:
+            for (uint32_t i = 0u; i < g->world.entity_count; ++i) {
+                if (g->unit_enc[i] == MW_ZONE_LOCKS && (g->world.flags[i] & MK_ENT_ALIVE)) return i;
+            }
+            return UINT32_MAX;
+        default:
+            return UINT32_MAX;
     }
-    return UINT32_MAX;
 }
 
 static void start_cine_opening(MwGame *g) {
@@ -1554,18 +2111,22 @@ static void start_cine_combat(MwGame *g, int enc_id, uint32_t spotter_uid, float
     g->cine_yaw_from = g->cine_yaw_to = g->world.cam.yaw;
     g->cine_dist_from = g->world.cam.distance;
     g->cine_dist_to = 15.8f;
-    if (enc_id == 5) {
+    if (enc_id == (int)MW_ZONE_SKYDOCK) {
         snprintf(g->cine_strap_title, sizeof(g->cine_strap_title), "CAPTAIN DREN");
         snprintf(g->cine_strap_sub, sizeof(g->cine_strap_sub), "Sky-Dock Commander · Blocks the Extraction Skiff");
-    } else if (enc_id == 4) {
+    } else if (enc_id == (int)MW_ZONE_YARDS) {
         snprintf(g->cine_strap_title, sizeof(g->cine_strap_title), "CARGO YARD AMBUSH");
         snprintf(g->cine_strap_sub, sizeof(g->cine_strap_sub), "Spotted! Sniper holding the crane deck");
-    } else if (enc_id == 3) {
+    } else if (enc_id == (int)MW_ZONE_VAULT) {
         snprintf(g->cine_strap_title, sizeof(g->cine_strap_title), "ARCHIVE WARDENS");
-        snprintf(g->cine_strap_sub, sizeof(g->cine_strap_sub), "Security alert; rifles raised");
+        snprintf(g->cine_strap_sub, sizeof(g->cine_strap_sub), "Security alert; rifles raised around Solis");
+    } else if (enc_id == (int)MW_ZONE_RAILHEAD || enc_id == (int)MW_ZONE_BATTERY) {
+        snprintf(g->cine_strap_title, sizeof(g->cine_strap_title), "COMMISSAR HALEN");
+        snprintf(g->cine_strap_sub, sizeof(g->cine_strap_sub), "Harbor Security · Enforcing Receivership Rider 7");
     } else {
-        snprintf(g->cine_strap_title, sizeof(g->cine_strap_title), "CONTACT!");
-        snprintf(g->cine_strap_sub, sizeof(g->cine_strap_sub), "Hostile squad engaged");
+        snprintf(g->cine_strap_title, sizeof(g->cine_strap_title), "%s",
+                 (enc_id >= 0 && enc_id < (int)MW_ZONE_COUNT) ? mw_zone_name((MwZoneId)enc_id) : "CONTACT!");
+        snprintf(g->cine_strap_sub, sizeof(g->cine_strap_sub), "Hostile patrol engaged");
     }
     g->cine_strap_argb = 0xFFFF5A5Au;
     g->phase = MW_PHASE_CINE;
@@ -1817,24 +2378,29 @@ static int trigger_interact(MwGame *g, uint32_t idx) {
     switch ((MwInteractKind)it->kind) {
         case MW_INT_LORE: {
             const MwLoreEntry *le = mw_story_get_lore(it->param);
-            if (!le) return 0;
-            uint32_t bit = 1u << it->param;
+            if (!le || it->param >= MW_LORE_COUNT) return 0;
+            uint64_t bit = UINT64_C(1) << it->param;
             int fresh = (g->story.lore_read_mask & bit) == 0u;
             g->story.lore_read_mask |= bit;
             if (fresh) {
                 uint32_t lc = mw_story_lore_count(&g->story);
+                uint32_t pct = lc * 2u;
+                if (pct > 24u) pct = 24u;
                 spawn_popup(g, it->wx, it->wy, mk_sample_ground_z(&g->world, it->wx, it->wy) + 1.0f,
-                            "+4% INTEL!", 0xFF68E8FFu);
+                            "+2% INTEL!", 0xFF68E8FFu);
                 push_sound(g, MW_SND_UI_CONFIRM);
-                if (lc == 3u) {
+                if (lc > 0u && (lc % 6u) == 0u) {
                     g->salvage += 1u;
                     spawn_popup(g, g->world.px[g->oran_id], g->world.py[g->oran_id],
                                 g->world.pz[g->oran_id] + 1.2f, "+1 SALVAGE", 0xFFFFD870u);
-                    set_log(g, "Intel milestone (3/6 logs): +1 Salvage Cell! Squad accuracy +12%.");
+                    char msg[160];
+                    snprintf(msg, sizeof(msg), "Intel milestone (%u/%u logs): +1 Salvage Cell! Squad accuracy +%u%%.",
+                             lc, MW_LORE_COUNT, pct);
+                    set_log(g, msg);
                 } else {
                     char msg[160];
-                    snprintf(msg, sizeof(msg), "Log decrypted (%u/6): Squad accuracy +%u%% against all targets.",
-                             lc, lc * 4u);
+                    snprintf(msg, sizeof(msg), "Log decrypted (%u/%u): Squad accuracy +%u%% against all targets.",
+                             lc, MW_LORE_COUNT, pct);
                     set_log(g, msg);
                 }
             }
@@ -1843,22 +2409,10 @@ static int trigger_interact(MwGame *g, uint32_t idx) {
             return 1;
         }
         case MW_INT_SCENE:
-            if (it->param == MW_SCENE_DREN && !(g->story.scenes_done_mask & (1u << MW_SCENE_SHARD))) {
-                show_info(g, "ENCRYPTED RADIO · CARGO YARDS", "Solis Is Jamming Dren's Channel",
-                          "Decide the Archon Shard's fate in the Archive Vault first. Its routing codes will unscramble "
-                          "Captain Dren's private channel and reveal why he refuses to abandon the pier.");
-                return 1;
-            }
             it->used = 1u;
             start_cine_scene(g, (MwSceneId)it->param, find_speaker_for_scene(g, (MwSceneId)it->param), it->wx, it->wy);
             return 1;
         case MW_INT_ENCOUNTER:
-            if (it->param == 5u && !(g->story.scenes_done_mask & (1u << MW_SCENE_DREN))) {
-                show_info(g, "SKY-DOCK LOCK", "Answer Dren's Radio First",
-                          "Dren's private channel is coming through the Cargo Yards relay. Follow the objective to "
-                          "the DREN RADIO marker and hear his terms before assaulting the pier.");
-                return 1;
-            }
             it->used = 1u;
             start_cine_combat(g, (int)it->param, UINT32_MAX, it->wx, it->wy);
             return 1;
@@ -1875,7 +2429,7 @@ static int trigger_interact(MwGame *g, uint32_t idx) {
                         "CELL UNLOCKED", 0xFF68E8FFu);
             push_sound(g, MW_SND_SHIFT);
             show_info(g, "CELL 1 · DRAIN STASH", "Drive & Pistol Recovered",
-                      "You pull the District Four glass drive and your short pistol from the dry drain pipe.\n\n"
+                      "You pull the three-layer District Four glass drive and your short pistol from the dry drain pipe.\n\n"
                       "Inside the damp breaker box, the mag-latch clicks dead. Your gate slides open. "
                       "Tomas's padlock across the rail is still shut.");
             set_log(g, "Cell 1 unlocked! Check on Tomas, meet the Breach crew north, or face Kess.");
@@ -1903,8 +2457,7 @@ static int trigger_interact(MwGame *g, uint32_t idx) {
             it->used = 1u;
             if (g->oran_id != UINT32_MAX) mk_anim_trigger(&g->world, g->oran_id, MK_ANIM_HEAL_USE, 0.55f);
             g->story.flags |= MW_FLAG_STEAM_VENTED;
-            mw_world_setup_lights(&g->world, (g->story.scenes_done_mask & (1u << MW_SCENE_BREACH)) ? 1 : 0,
-                                  (g->story.flags & MW_FLAG_SHARD_PURGED) ? 1 : 0, 1);
+            refresh_streamed_lights(g);
             spawn_vfx_ring(g, it->wx, it->wy, 0.25f, 0xFFFFD8C0u);
             push_sound(g, MW_SND_TIDE);
             show_info(g, "RUST FOUNDRY · STEAM LINE", "Valves Cracked Open",
@@ -1916,18 +2469,15 @@ static int trigger_interact(MwGame *g, uint32_t idx) {
             it->used = 1u;
             if (g->oran_id != UINT32_MAX) mk_anim_trigger(&g->world, g->oran_id, MK_ANIM_HEAL_USE, 0.55f);
             g->story.flags |= MW_FLAG_VAULT_OVERRIDE;
-            for (uint32_t i = 0u; i < g->world.entity_count; ++i) {
-                if (g->unit_enc[i] == 3u && (g->world.flags[i] & MK_ENT_ALIVE)) {
-                    g->world.flags[i] &= (uint8_t)~(MK_ENT_ALIVE | MK_ENT_ACTIVE);
-                    break;
-                }
-            }
+            weaken_encounter_remove_one(g, MW_ZONE_VAULT, UINT32_MAX);
             push_sound(g, MW_SND_SHIFT);
             show_info(g, "ARCHIVE VAULT", "Breaker Pulled",
-                      "One of the Vault guards drops offline when his relay feed goes dead.");
+                      "One of the Vault wardens drops offline when his relay feed goes dead.");
             g->save_dirty = 1;
             return 1;
-        case MW_INT_NILA:
+        case MW_INT_NILA: {
+            int32_t fox, foy;
+            mw_zone_origin(MW_ZONE_FOUNDRY, &fox, &foy);
             it->used = 1u;
             if (g->oran_id != UINT32_MAX) mk_anim_trigger(&g->world, g->oran_id, MK_ANIM_HEAL_USE, 0.52f);
             g->story.flags |= MW_FLAG_ALLY_NILA;
@@ -1939,17 +2489,17 @@ static int trigger_interact(MwGame *g, uint32_t idx) {
                 g->world.mesh_id[nid] = MK_MESH_RANGER;
                 g->world.team[nid] = MK_TEAM_SQUAD;
                 g->world.flags[nid] |= MK_ENT_HAS_VISION;
-                g->world.cold[nid].max_hp = 44.0f + (float)g->max_hp_bonus;
+                g->world.cold[nid].max_hp = 46.0f + (float)g->max_hp_bonus;
                 g->world.hp[nid] = g->world.cold[nid].max_hp;
-                g->world.cold[nid].damage = 15.0f + (float)g->dmg_bonus;
+                g->world.cold[nid].damage = 16.0f + (float)g->dmg_bonus;
                 g->world.cold[nid].weapon_range = 11.0f;
                 g->world.cold[nid].max_ap = 9.5f;
                 g->world.cold[nid].ap = 9.5f;
                 g->unit_role[nid] = 0u;
                 g->nila_id = nid;
             } else {
-                g->nila_id = spawn_unit(g, 24.5f, 51.0f, MK_TEAM_SQUAD, MK_MESH_RANGER,
-                                        44.0f + (float)g->max_hp_bonus, 15.0f + (float)g->dmg_bonus, 11.0f, 9.5f, 255u, 0u);
+                g->nila_id = spawn_unit_safe(g, (float)fox + 24.5f, (float)foy + 24.0f, MK_TEAM_SQUAD, MK_MESH_RANGER,
+                                             46.0f + (float)g->max_hp_bonus, 16.0f + (float)g->dmg_bonus, 11.0f, 9.5f, 255u, 0u);
             }
             update_entity_tints(g);
             push_sound(g, MW_SND_HEAL);
@@ -1959,6 +2509,7 @@ static int trigger_interact(MwGame *g, uint32_t idx) {
                       "straight off his vest.\"");
             g->save_dirty = 1;
             return 1;
+        }
         case MW_INT_VOSS:
             if (g->salvage > 0u && g->voss_tier == 0u) {
                 g->salvage--;
@@ -1984,7 +2535,7 @@ static int trigger_interact(MwGame *g, uint32_t idx) {
                 }
                 push_sound(g, MW_SND_HEAL);
                 show_info(g, "VOSS · UNDER THE AWNING", "Lined Vests (+15 Max HP)",
-                          "\"Last plates out of my pack. Full patch, +15 Max HP. Now move before patrols check receipts.\"");
+                          "\"Last plates out of my pack. Full patch, +15 Max HP. Ask my sister Yara in Old Quarter about 1998.\"");
                 g->save_dirty = 1;
             } else if (g->voss_tier >= 2u) {
                 show_info(g, "VOSS · UNDER THE AWNING", "Packed Up",
@@ -1992,20 +2543,20 @@ static int trigger_interact(MwGame *g, uint32_t idx) {
             } else {
                 show_info(g, "VOSS · UNDER THE AWNING", "Keep Low",
                           "He stays crouched behind the canvas, counting copper cells in his pack. "
-                          "\"No receipts, no bridge. Bring a salvage cell from the Foundry, alley, or Yards "
+                          "\"No receipts, no bridge. Bring a salvage cell from any quay or yard "
                           "and I'll rewind your coils.\"");
             }
             return 1;
         case MW_INT_PIP:
             show_info(g, "SUNKEN MARKET · RUNNER", "Pip",
                       "Pip watches boots crossing the stone bridge, shoulders hunched inside an oversized coat. "
-                      "\"Red scarves left something under the east red awning. If morning shift finds it, "
-                      "I'm clearing out before sunrise.\"");
+                      "\"Red scarves left a dead-drop under the east awning, and Katja at the Salt Clinic east "
+                      "of here is down to six ampoules. Hurry.\"");
             return 1;
         case MW_INT_CELLMATE:
             if (g->story.flags & MW_FLAG_CELL_OPENED) {
                 show_info(g, "CELL 2 · UNLOCKED", "Tomas",
-                          "\"Door's open and I can breathe again. Don't burn your launch window on me — "
+                          "\"Door's open and I can breathe again. I'll wait by the Drainage Tunnel riser north — "
                           "catch Kestrel-9 before 05:00.\"");
             } else if (g->story.flags & MW_FLAG_CELL2_KEY) {
                 if (g->oran_id != UINT32_MAX) mk_anim_trigger(&g->world, g->oran_id, MK_ANIM_HEAL_USE, 0.52f);
@@ -2031,8 +2582,8 @@ static int trigger_interact(MwGame *g, uint32_t idx) {
                 show_info(g, "CELL 2 · UNLOCKED", "Tomas Freed (+1 Salvage)",
                           "Kess's brass ring turns clean in the padlock and the iron gate swings wide. "
                           "Tomas steps into the hall, rubbing his wrists.\n\n"
-                          "\"You actually brought her key back. Take this spare relay cell I kept in my boot — "
-                          "Voss behind the west Market awnings will wire your gun for it. Go catch Kestrel-9.\"");
+                          "\"You actually brought her key back. Take this spare relay cell from my boot — "
+                          "Voss behind the Market awnings will wire your rail for it. Meet me in the Drainage Tunnels.\"");
                 set_log(g, "Tomas freed! Received +1 Salvage Cell (+2 Conscience).");
                 g->save_dirty = 1;
             } else {
@@ -2043,19 +2594,24 @@ static int trigger_interact(MwGame *g, uint32_t idx) {
                           "two outsiders crawled in an hour ago.\"");
             }
             return 1;
-        case MW_INT_SKIFF:
-            if (!(g->story.scenes_done_mask & (1u << MW_SCENE_SHARD))) {
+        case MW_INT_SKIFF: {
+            uint64_t apex_mask = (UINT64_C(1) << MW_SCENE_SHARD) | (UINT64_C(1) << MW_SCENE_SPIRE) |
+                                 (UINT64_C(1) << MW_SCENE_LIGHTHOUSE);
+            if (!(g->story.scenes_done_mask & apex_mask)) {
                 show_info(g, "SKY-DOCK PIER", "Transponder Locked",
-                          "Kestrel-9's launch lock won't clear until you deal with Archon Solis in the Archive Vault.");
+                          "Kestrel-9's launch lock won't clear until you decide the harbor's fate at the "
+                          "Archive Vault (Solis), Relay Spire, or Lighthouse Point.");
                 return 1;
             }
-            if (!g->enc_cleared[5]) {
+            if (!g->enc_cleared[MW_ZONE_SKYDOCK]) {
                 show_info(g, "SKY-DOCK PIER", "Ramp Sealed",
-                          "Captain Dren holds the ramp lock. Clear his squad off the pier to board Kestrel-9.");
+                          "Captain Dren holds the ramp lock on the west deck. Speak with him or clear his squad "
+                          "to board Kestrel-9.");
                 return 1;
             }
             start_cine_scene(g, MW_SCENE_FINALE, UINT32_MAX, it->wx, it->wy);
             return 1;
+        }
         default:
             return 0;
     }
@@ -2074,24 +2630,47 @@ int mw_game_interact(MwGame *g) {
 }
 
 void mw_game_get_objective(const MwGame *g, float *out_wx, float *out_wy, char *buf, uint32_t buf_sz) {
-    float tx = 78.0f, ty = 43.0f;
-    const char *txt = "Board Kestrel-9 on the Sky-Dock Pier";
+    int32_t zx, zy;
+    float tx, ty;
+    const char *txt = "Board Kestrel-9 on Sky-Dock Pier";
     if (!g) return;
+    mw_zone_origin(MW_ZONE_SKYDOCK, &zx, &zy);
+    tx = (float)zx + 22.5f;
+    ty = (float)zy + 14.5f;
+
     if (!(g->story.flags & MW_FLAG_CELL_UNLOCKED)) {
-        tx = 3.5f; ty = 2.5f; txt = "Pry the drain grate in Cell 1 for your drive";
+        tx = 3.5f; ty = 2.5f; txt = "Act I · Pry the drain grate in Cell 1 for your drive";
     } else if ((g->story.flags & MW_FLAG_CELL2_KEY) && !(g->story.flags & MW_FLAG_CELL_OPENED) &&
                g->last_zone == MW_ZONE_CISTERN) {
-        tx = 4.0f; ty = 10.0f; txt = "Unlock Cell 2 with Kess's key (+1 Salvage)";
-    } else if (!(g->story.scenes_done_mask & (1u << MW_SCENE_KESS))) {
-        tx = 17.5f; ty = 10.5f; txt = "Meet Breach crew north or face Warden Kess";
-    } else if (!(g->story.scenes_done_mask & (1u << MW_SCENE_BREACH))) {
-        tx = 12.5f; ty = 22.8f; txt = "Speak with Tarek & Maren at the North Breach";
-    } else if (!(g->story.scenes_done_mask & (1u << MW_SCENE_SHARD))) {
-        tx = 56.0f; ty = 43.5f; txt = "Take the drive to Solis in the Archive Vault";
-    } else if (!(g->story.scenes_done_mask & (1u << MW_SCENE_DREN))) {
-        tx = 76.5f; ty = 24.5f; txt = "Answer Captain Dren on the Yards radio";
-    } else if (!g->enc_cleared[5]) {
-        tx = 70.0f; ty = 43.0f; txt = "Clear Captain Dren off the pier";
+        tx = 4.0f; ty = 10.0f; txt = "Act I · Unlock Cell 2 with Kess's key (+1 Salvage)";
+    } else if (!(g->story.scenes_done_mask & (UINT64_C(1) << MW_SCENE_KESS))) {
+        tx = 17.5f; ty = 10.5f; txt = "Act I · Face Warden Kess or meet the Breach crew north";
+    } else if (!(g->story.scenes_done_mask & (UINT64_C(1) << MW_SCENE_BREACH))) {
+        tx = 12.5f; ty = 22.8f; txt = "Act I · Speak with Tarek & Maren at the North Breach";
+    } else if (!(g->story.scenes_done_mask & (UINT64_C(1) << MW_SCENE_CABLE_CLUE))) {
+        mw_zone_origin(MW_ZONE_BREAKWATER, &zx, &zy);
+        tx = (float)zx + 10.5f; ty = (float)zy + 10.5f;
+        txt = "Act I · Trace the cut undersea cable to Breakwater Quay";
+    } else if (!(g->story.scenes_done_mask & (UINT64_C(1) << MW_SCENE_CLINIC))) {
+        mw_zone_origin(MW_ZONE_CLINIC, &zx, &zy);
+        tx = (float)zx + 15.5f; ty = (float)zy + 14.5f;
+        txt = "Act II · Meet Sister Katja at East Salt Clinic";
+    } else if (!(g->story.scenes_done_mask & (UINT64_C(1) << MW_SCENE_DRYDOCK))) {
+        mw_zone_origin(MW_ZONE_DRYDOCK, &zx, &zy);
+        tx = (float)zx + 14.5f; ty = (float)zy + 14.5f;
+        txt = "Act II · Find salvage diver Soren in Deep Drydock 3";
+    } else if (!(g->story.scenes_done_mask & (UINT64_C(1) << MW_SCENE_VANCE))) {
+        mw_zone_origin(MW_ZONE_CUSTOMS, &zx, &zy);
+        tx = (float)zx + 14.5f; ty = (float)zy + 20.5f;
+        txt = "Act III · Confront Councilor Vance in the Customs House";
+    } else if (!(g->story.scenes_done_mask & (UINT64_C(1) << MW_SCENE_SHARD))) {
+        mw_zone_origin(MW_ZONE_VAULT, &zx, &zy);
+        tx = (float)zx + 23.5f; ty = (float)zy + 14.5f;
+        txt = "Act IV · Take IV-409-AUDIT to Solis in the Archive Vault";
+    } else if (!g->enc_cleared[MW_ZONE_SKYDOCK]) {
+        mw_zone_origin(MW_ZONE_SKYDOCK, &zx, &zy);
+        tx = (float)zx + 11.5f; ty = (float)zy + 14.5f;
+        txt = "Act IV · Confront Captain Dren on Sky-Dock Pier";
     }
     if (out_wx) *out_wx = tx;
     if (out_wy) *out_wy = ty;
@@ -2196,32 +2775,21 @@ static void update_explore(MwGame *g, float dt) {
     }
 
     if (fabsf(vx) > 0.01f || fabsf(vy) > 0.01f) {
-        float prev_ox = ox, prev_oy = oy, step_d;
+        float prev_ox = ox, step_d;
         nx = ox + vx * dt;
         ny = oy + vy * dt;
         if (circle_walkable(w, nx, oy, 0.32f)) ox = nx;
         if (circle_walkable(w, ox, ny, 0.32f)) oy = ny;
-        /* Prevent bypassing Warden Kess via the East Harbor Arch */
-        if (!(g->story.scenes_done_mask & (1u << MW_SCENE_KESS)) &&
-            g->last_zone == MW_ZONE_CISTERN && prev_ox < 24.0f && ox >= 24.0f &&
+        /* Prevent bypassing Warden Kess via the East Cistern Arch before addressing her */
+        if (!(g->story.scenes_done_mask & (UINT64_C(1) << MW_SCENE_KESS)) &&
+            g->last_zone == MW_ZONE_CISTERN && prev_ox < 27.5f && ox >= 27.5f &&
             oy >= 12.0f && oy <= 17.0f) {
-            ox = 23.95f;
+            ox = 27.45f;
             g->walk_goal_active = 0; g->walk_path_len = 0u; g->walk_path_idx = 0u;
             if (g->bark_cooldown <= 0.0f) {
                 g->bark_cooldown = 2.0f;
                 push_sound(g, MW_SND_UI_TICK);
                 set_log(g, "East arch is locked down. Deal with Warden Kess first.");
-            }
-        }
-        /* Prevent skipping Archon Solis by cutting straight from Cargo Yards onto Sky-Dock */
-        if (!(g->story.scenes_done_mask & (1u << MW_SCENE_SHARD)) &&
-            prev_oy < 27.0f && oy >= 27.0f && ox >= 69.5f && ox <= 73.5f) {
-            oy = 26.95f;
-            g->walk_goal_active = 0; g->walk_path_len = 0u; g->walk_path_idx = 0u;
-            if (g->bark_cooldown <= 0.0f) {
-                g->bark_cooldown = 2.0f;
-                push_sound(g, MW_SND_UI_TICK);
-                set_log(g, "Pier ramp is locked. Take your drive to Solis in the Archive Vault first.");
             }
         }
         step_d = sqrtf((ox - w->px[oid]) * (ox - w->px[oid]) + (oy - w->py[oid]) * (oy - w->py[oid]));
@@ -2268,24 +2836,24 @@ static void update_explore(MwGame *g, float dt) {
         set_log(g, "Tomas calls through the bars of Cell 2. Press [A] to talk.");
     }
 
-    /* Smoothly trail ONLY recruited squad allies in a loose natural flank formation behind Oran */
+    /* Smoothly trail ONLY recruited squad allies (up to 4: Tarek/Maren/Nila/Soren) in flank formation */
     {
-        uint32_t allies[3] = { g->tarek_id, g->maren_id, g->nila_id };
-        uint32_t offsets[3] = { 2u, 4u, 6u };
-        const float lat_off[3] = { -0.72f, 0.72f, 0.0f };
+        uint32_t allies[4] = { g->tarek_id, g->maren_id, g->nila_id, g->soren_id };
+        uint32_t offsets[4] = { 2u, 4u, 6u, 8u };
+        const float lat_off[4] = { -0.72f, 0.72f, -0.35f, 0.35f };
         float oyaw = w->yaw[oid];
         float perp_x = -sinf(oyaw), perp_y = cosf(oyaw);
-        for (int a = 0; a < 3; ++a) {
+        for (int a = 0; a < 4; ++a) {
             uint32_t id = allies[a];
             uint32_t ci;
-            float gx, gy, tx, ty, dx, dy, d;
+            float gx, gy, tx_a, ty_a, dx, dy, d;
             if (id == UINT32_MAX || !(w->flags[id] & MK_ENT_ALIVE) || w->team[id] != MK_TEAM_SQUAD) continue;
             ci = (g->crumb_head + 16u - offsets[a]) & 15u;
             gx = g->crumb_x[ci];
             gy = g->crumb_y[ci];
-            tx = gx + perp_x * lat_off[a];
-            ty = gy + perp_y * lat_off[a];
-            if (circle_walkable(w, tx, ty, 0.28f)) { gx = tx; gy = ty; }
+            tx_a = gx + perp_x * lat_off[a];
+            ty_a = gy + perp_y * lat_off[a];
+            if (circle_walkable(w, tx_a, ty_a, 0.28f)) { gx = tx_a; gy = ty_a; }
             dx = gx - w->px[id]; dy = gy - w->py[id];
             d = sqrtf(dx * dx + dy * dy);
             if (d > 0.38f) {
@@ -2326,13 +2894,18 @@ static void update_explore(MwGame *g, float dt) {
     int spotted_inter = -1;
     int spotted_is_scene = 0;
     for (uint32_t i = 0u; i < g->world.entity_count && i < MW_MAX_ENTITIES; ++i) {
-        float range = 0.0f, hfov = 0.0f;
+        float range = 0.0f, hfov = 0.0f, gdx, gdy;
         if (!guard_vision_spec(g, i, &range, &hfov)) {
             g->unit_alert[i] = 0.0f;
             continue;
         }
+        gdx = g->world.px[i] - ox;
+        gdy = g->world.py[i] - oy;
+        if (gdx * gdx + gdy * gdy > 484.0f) {
+            g->unit_alert[i] = 0.0f;
+            continue;
+        }
         if (g->unit_alert[i] < 0.02f) {
-            /* Natural watch-and-pause plateau sweep (dwell ~2.5s per sector instead of continuous oscillation) */
             float raw = sinf(g->sim_time * 0.48f + (float)i * 1.73f) * 2.15f;
             float u = clampf(raw, -1.0f, 1.0f);
             float hold = u * (1.5f - 0.5f * u * u);
@@ -2351,11 +2924,15 @@ static void update_explore(MwGame *g, float dt) {
         for (uint32_t k = 0u; k < g->interact_count; ++k) {
             const MwInteract *it = &g->interacts[k];
             if (it->used) continue;
-            if (enc == 0u && it->kind == MW_INT_SCENE && it->param == MW_SCENE_KESS)   { target_inter = (int)k; is_scn = 1; break; }
-            if (enc == 0u && it->kind == MW_INT_ENCOUNTER && it->param == 0u && g->bark_cooldown <= 0.0f) { target_inter = (int)k; is_scn = 0; break; }
-            if (enc == 1u && it->kind == MW_INT_SCENE && it->param == MW_SCENE_BRAM)   { target_inter = (int)k; is_scn = 1; break; }
-            if (enc == 2u && it->kind == MW_INT_SCENE && it->param == MW_SCENE_MARKET) { target_inter = (int)k; is_scn = 1; break; }
-            if (enc >= 3u && it->kind == MW_INT_ENCOUNTER && it->param == enc)         { target_inter = (int)k; is_scn = 0; break; }
+            if (enc == MW_ZONE_CISTERN && it->kind == MW_INT_SCENE && it->param == MW_SCENE_KESS)         { target_inter = (int)k; is_scn = 1; break; }
+            if (enc == MW_ZONE_CISTERN && it->kind == MW_INT_ENCOUNTER && it->param == 0u && g->bark_cooldown <= 0.0f) { target_inter = (int)k; is_scn = 0; break; }
+            if (enc == MW_ZONE_LOCKS   && it->kind == MW_INT_SCENE && it->param == MW_SCENE_LOCKS)        { target_inter = (int)k; is_scn = 1; break; }
+            if (enc == MW_ZONE_MARKET  && it->kind == MW_INT_SCENE && it->param == MW_SCENE_MARKET)       { target_inter = (int)k; is_scn = 1; break; }
+            if (enc == MW_ZONE_YARDS   && it->kind == MW_INT_SCENE && it->param == MW_SCENE_YARDS_AMBUS)  { target_inter = (int)k; is_scn = 1; break; }
+            if (enc == MW_ZONE_FOUNDRY && it->kind == MW_INT_SCENE && it->param == MW_SCENE_BRAM)         { target_inter = (int)k; is_scn = 1; break; }
+            if (enc == MW_ZONE_RAILHEAD && it->kind == MW_INT_SCENE && it->param == MW_SCENE_HALEN)       { target_inter = (int)k; is_scn = 1; break; }
+            if (enc == MW_ZONE_SKYDOCK && it->kind == MW_INT_SCENE && it->param == MW_SCENE_DREN_PIER)    { target_inter = (int)k; is_scn = 1; break; }
+            if (it->kind == MW_INT_ENCOUNTER && it->param == enc)                                         { target_inter = (int)k; is_scn = 0; break; }
         }
         if (target_inter < 0) {
             g->unit_alert[i] = fmaxf(0.0f, g->unit_alert[i] - dt * 2.0f);
@@ -2382,6 +2959,7 @@ static void update_explore(MwGame *g, float dt) {
             continue;
         }
         dx = it->wx - ox; dy = it->wy - oy;
+        if (dx * dx + dy * dy > 144.0f) continue;
         d = sqrtf(dx * dx + dy * dy);
         /* Instant pickups (med-cache / salvage) */
         if ((it->kind == MW_INT_MEDCACHE || it->kind == MW_INT_SALVAGE) && !it->used && d <= it->radius) {
@@ -2401,18 +2979,6 @@ static void update_explore(MwGame *g, float dt) {
                 spawn_popup(g, bx, by, mk_sample_ground_z(&g->world, bx, by), bark, 0xFFFFD870u);
                 push_sound(g, MW_SND_UI_TICK);
             }
-        }
-        /* The finale cannot be skipped before Dren's motivation and terms are known. */
-        if (it->kind == MW_INT_ENCOUNTER && it->param == 5u &&
-            !(g->story.scenes_done_mask & (1u << MW_SCENE_DREN))) {
-            if (d <= it->radius && !g->interact_barked[i]) {
-                g->interact_barked[i] = 1u;
-                show_info(g, "SKY-DOCK LOCK", "Answer Dren's Radio First",
-                          "Follow the objective back to the Cargo Yards DREN RADIO marker. Dren will explain his "
-                          "terms and you can decide how to weaken or supply the final fight.");
-                return;
-            }
-            continue;
         }
         /* Hostile auto-trigger rings feed tension meter instead of hard-cutting */
         if (it->auto_trigger && !it->used &&
@@ -2532,7 +3098,7 @@ int mw_game_calc_shot(const MwGame *g, uint32_t att, uint32_t tgt, MwAttackMode 
 
     float hit = p.hit_chance + hit_d;
     if (att < g->world.entity_count && g->world.team[att] == MK_TEAM_SQUAD) {
-        hit += 0.04f * (float)mw_story_lore_count(&g->story);
+        hit += fminf(0.24f, 0.02f * (float)mw_story_lore_count(&g->story));
     }
     if (out->target_braced) { hit -= (p.cover_tier > 0 ? 0.35f : 0.25f); crit = 0.0f; }
     if (out->attacker_pinned) hit -= 0.25f;
@@ -2553,6 +3119,7 @@ static void grant_kess_key(MwGame *g, float wx, float wy, float wz) {
 static void check_end_conditions(MwGame *g) {
     if (g->phase != MW_PHASE_COMBAT) return;
     if (count_alive_squad(g) == 0u) {
+        g->story.ending_id = (uint8_t)MW_END_COLD_CONTINUITY;
         g->phase = MW_PHASE_ENDED;
         g->outcome = MW_OUTCOME_CAPTURED;
         g->ai_turn_running = 0; g->ai_q_head = g->ai_q_tail = 0u;
@@ -2563,8 +3130,10 @@ static void check_end_conditions(MwGame *g) {
     if (count_alive_enemies(g) == 0u && g->active_encounter >= 0 && g->active_encounter < (int)MW_ENC_COUNT &&
         count_pending_reserves(g, g->active_encounter) == 0u) {
         int enc = g->active_encounter;
-        g->enc_cleared[enc] = 1u;
-        g->enc_cleared_count++;
+        if (!g->enc_cleared[enc]) {
+            g->enc_cleared[enc] = 1u;
+            g->enc_cleared_count++;
+        }
         g->active_encounter = -1;
         g->ai_turn_running = 0; g->ai_q_head = g->ai_q_tail = 0u;
         g->combat_move.active = 0;
@@ -2572,8 +3141,8 @@ static void check_end_conditions(MwGame *g) {
         g->goal_tx = -1; g->goal_ty = -1;
         g->cursor_active = 0;
         memset(g->unit_stance, 0, sizeof(g->unit_stance));
-        heal_squad(g, 10.0f);
-        if (enc == 0 && !(g->story.flags & MW_FLAG_CELL2_KEY)) {
+        heal_squad(g, 12.0f);
+        if (enc == (int)MW_ZONE_CISTERN && !(g->story.flags & MW_FLAG_CELL2_KEY)) {
             uint32_t ref = (g->kess_id != UINT32_MAX && g->kess_id < g->world.entity_count) ? g->kess_id : g->oran_id;
             if (ref != UINT32_MAX && ref < g->world.entity_count) {
                 grant_kess_key(g, g->world.px[ref], g->world.py[ref], g->world.pz[ref]);
@@ -2581,17 +3150,20 @@ static void check_end_conditions(MwGame *g) {
                 g->story.flags |= MW_FLAG_CELL2_KEY;
             }
         }
-        if (enc == 1 || enc == 4) g->salvage += 1u;
+        if (enc == (int)MW_ZONE_FOUNDRY || enc == (int)MW_ZONE_YARDS ||
+            enc == (int)MW_ZONE_CUSTOMS || enc == (int)MW_ZONE_RAILHEAD || enc == (int)MW_ZONE_BATTERY) {
+            g->salvage += 1u;
+        }
         if (g->shift_charges < 1u) g->shift_charges = 1u;
         g->phase = MW_PHASE_EXPLORE;
         g->save_dirty = 1;
         push_sound(g, MW_SND_HEAL);
-        if (enc == 5) {
-            set_log(g, "Captain Dren defeated! Walk onto the green SKIFF RAMP and press [A] to finish.");
-        } else if (enc == 0 && !(g->story.flags & MW_FLAG_CELL_OPENED)) {
-            set_log(g, "Warden Kess defeated — took her Cell 2 padlock key (+10 HP)! Return to Cell 2 to free Tomas.");
+        if (enc == (int)MW_ZONE_SKYDOCK) {
+            set_log(g, "Captain Dren defeated! Walk onto the green KESTREL-9 RAMP and press [A] for dawn.");
+        } else if (enc == (int)MW_ZONE_CISTERN && !(g->story.flags & MW_FLAG_CELL_OPENED)) {
+            set_log(g, "Warden Kess defeated — took her Cell 2 padlock key (+12 HP)! Return to Cell 2 to free Tomas.");
         } else {
-            set_log(g, "AREA CLEARED (+10 HP)! Move freely with the stick to continue.");
+            set_log(g, "DISTRICT CLEARED (+12 HP)! Move freely across Greater Verkh Harbor.");
         }
     }
 }
@@ -3373,6 +3945,7 @@ static const char *squad_unit_name(const MwGame *g, uint32_t u) {
     if (u == g->tarek_id) return "TAREK";
     if (u == g->maren_id) return "MAREN";
     if (u == g->nila_id)  return "NILA";
+    if (u == g->soren_id) return "SOREN";
     return "ORAN";
 }
 
@@ -3716,7 +4289,7 @@ void mw_game_recenter_cam(MwGame *g) {
     push_sound(g, MW_SND_UI_TICK);
 }
 
-/* ---- Versioned Save / Load (MWSV v3 + FNV-1a checksum) ---- */
+/* ---- Versioned Save / Load (MWSV v4 + FNV-1a checksum) ---- */
 typedef struct MwSaveEnt {
     float px, py, pz, yaw, hp, max_hp, dmg, range, max_ap, ap;
     uint8_t team, flags, enc, role, stance, reserve;
@@ -3733,7 +4306,10 @@ typedef struct MwSaveBlob {
     uint8_t  interact_used[MW_MAX_INTERACTS];
     uint8_t  last_zone;
     uint8_t  pad0;
-    uint32_t oran_id, tarek_id, maren_id, nila_id, kess_id, bram_id, voss_id, pip_id, shard_id, dren_id;
+    uint32_t oran_id, tarek_id, maren_id, nila_id, soren_id;
+    uint32_t kess_id, bram_id, voss_id, pip_id, shard_id, dren_id;
+    uint32_t cellmate_id, nila_npc_id, soren_npc_id;
+    uint32_t katja_id, yara_id, vance_id, halen_id, halen_bat_id, tomas_tunnel_id;
     MwStoryState     story;
     MK_TacticalState tactical;
     uint32_t entity_count;
@@ -3779,9 +4355,13 @@ int mw_game_save_file(const MwGame *g, const char *path) {
         b.interact_used[i] = g->interacts[i].used;
     }
     b.last_zone = g->last_zone;
-    b.oran_id = g->oran_id; b.tarek_id = g->tarek_id; b.maren_id = g->maren_id; b.nila_id = g->nila_id;
-    b.kess_id = g->kess_id; b.bram_id = g->bram_id; b.voss_id = g->voss_id; b.pip_id = g->pip_id;
-    b.shard_id = g->shard_id; b.dren_id = g->dren_id;
+    b.oran_id = g->oran_id; b.tarek_id = g->tarek_id; b.maren_id = g->maren_id;
+    b.nila_id = g->nila_id; b.soren_id = g->soren_id;
+    b.kess_id = g->kess_id; b.bram_id = g->bram_id; b.voss_id = g->voss_id;
+    b.pip_id = g->pip_id; b.shard_id = g->shard_id; b.dren_id = g->dren_id;
+    b.cellmate_id = g->cellmate_id; b.nila_npc_id = g->nila_npc_id; b.soren_npc_id = g->soren_npc_id;
+    b.katja_id = g->katja_id; b.yara_id = g->yara_id; b.vance_id = g->vance_id;
+    b.halen_id = g->halen_id; b.halen_bat_id = g->halen_bat_id; b.tomas_tunnel_id = g->tomas_tunnel_id;
     b.story = g->story;
     b.tactical = g->world.tactical;
     b.entity_count = g->world.entity_count < MW_MAX_ENTITIES ? g->world.entity_count : MW_MAX_ENTITIES;
@@ -3844,10 +4424,13 @@ int mw_game_load_file(MwGame *g, const char *path) {
     memcpy(g->enc_cleared, b.enc_cleared, sizeof(g->enc_cleared));
     g->story = b.story;
     g->last_zone = b.last_zone;
-    g->oran_id = b.oran_id; g->tarek_id = b.tarek_id; g->maren_id = b.maren_id; g->nila_id = b.nila_id;
-    g->kess_id = b.kess_id; g->bram_id = b.bram_id; g->voss_id = b.voss_id; g->pip_id = b.pip_id;
-    g->shard_id = b.shard_id; g->dren_id = b.dren_id;
-    g->cellmate_id = UINT32_MAX; g->nila_npc_id = UINT32_MAX;
+    g->oran_id = b.oran_id; g->tarek_id = b.tarek_id; g->maren_id = b.maren_id;
+    g->nila_id = b.nila_id; g->soren_id = b.soren_id;
+    g->kess_id = b.kess_id; g->bram_id = b.bram_id; g->voss_id = b.voss_id;
+    g->pip_id = b.pip_id; g->shard_id = b.shard_id; g->dren_id = b.dren_id;
+    g->cellmate_id = b.cellmate_id; g->nila_npc_id = b.nila_npc_id; g->soren_npc_id = b.soren_npc_id;
+    g->katja_id = b.katja_id; g->yara_id = b.yara_id; g->vance_id = b.vance_id;
+    g->halen_id = b.halen_id; g->halen_bat_id = b.halen_bat_id; g->tomas_tunnel_id = b.tomas_tunnel_id;
     g->cellmate_called = 1;
     g->info_open = 0; g->ai_turn_running = 0; g->ai_q_head = g->ai_q_tail = 0u;
     memset(&g->combat_move, 0, sizeof(g->combat_move));
@@ -3869,18 +4452,16 @@ int mw_game_load_file(MwGame *g, const char *path) {
     mw_world_build(&g->world, g->tile_colors, &g->wdata, g->tide_level);
     if (g->story.flags & MW_FLAG_CELL_UNLOCKED) open_oran_cell_gate(g);
     if (g->story.flags & MW_FLAG_CELL_OPENED)   open_tomas_cell_gate(g);
-    if (g->story.flags & MW_FLAG_ALLY_NILA)     open_nila_cage(g);
+    if (g->story.flags & (MW_FLAG_ALLY_NILA | MW_FLAG_NILA_GRID)) open_nila_cage(g);
     g->tile_colors_dirty = 1;
-    mw_world_setup_lights(&g->world, (g->story.scenes_done_mask & (1u << MW_SCENE_BREACH)) ? 1 : 0,
-                          (g->story.flags & MW_FLAG_SHARD_PURGED) ? 1 : 0,
-                          (g->story.flags & MW_FLAG_STEAM_VENTED) ? 1 : 0);
+    mw_world_rebuild_light_catalog(&g->wdata, g->story.flags);
     populate_interacts(g);
     for (uint32_t i = 0u; i < g->interact_count && i < MW_MAX_INTERACTS; ++i) {
         g->interacts[i].used = b.interact_used[i];
         if (g->interacts[i].kind == MW_INT_SCENE && g->interacts[i].param == MW_SCENE_KESS &&
-            (g->story.flags & MW_FLAG_LEFT_ENGINEER) && !g->enc_cleared[0]) {
+            (g->story.flags & MW_FLAG_LEFT_ENGINEER) && !g->enc_cleared[MW_ZONE_CISTERN]) {
             g->interacts[i].kind = MW_INT_ENCOUNTER;
-            g->interacts[i].param = 0u;
+            g->interacts[i].param = (uint8_t)MW_ZONE_CISTERN;
             g->interacts[i].auto_trigger = 0u;
             g->interacts[i].used = 0u;
             snprintf(g->interacts[i].label, sizeof(g->interacts[i].label), "FIGHT KESS");
@@ -3906,19 +4487,7 @@ int mw_game_load_file(MwGame *g, const char *path) {
             g->guard_tx[id] = -1;
             g->guard_ty[id] = -1;
             mk_anim_snap_pose(&g->world, id);
-            if (e->role == 2u && e->team == MK_TEAM_NEUTRAL) {
-                if (e->px >= 2.5f && e->px <= 9.0f && fabsf(e->py - 10.5f) < 1.5f) g->cellmate_id = id;
-                if (fabsf(e->px - 25.5f) < 1.2f && fabsf(e->py - 51.5f) < 1.2f) g->nila_npc_id = id;
-            }
         }
-    }
-    if (g->cellmate_id == UINT32_MAX && g->world.entity_count < MW_MAX_ENTITIES) {
-        g->cellmate_id = spawn_unit(g, 4.0f, 10.0f, MK_TEAM_NEUTRAL, MK_MESH_CIVILIAN, 30.0f, 0.0f, 1.0f, 0.0f, 255u, 2u);
-        if (g->cellmate_id != UINT32_MAX) g->world.yaw[g->cellmate_id] = 0.0f;
-    }
-    if (g->nila_npc_id == UINT32_MAX && g->nila_id == UINT32_MAX && g->world.entity_count < MW_MAX_ENTITIES) {
-        g->nila_npc_id = spawn_unit(g, 25.0f, 51.0f, MK_TEAM_NEUTRAL, MK_MESH_CIVILIAN, 44.0f, 0.0f, 1.0f, 0.0f, 255u, 2u);
-        if (g->nila_npc_id != UINT32_MAX) g->world.yaw[g->nila_npc_id] = -2.35f;
     }
     if (g->oran_id < g->world.entity_count) {
         g->world.mesh_id[g->oran_id] = (g->story.flags & MW_FLAG_CELL_UNLOCKED) ? MK_MESH_RANGER : MK_MESH_CIVILIAN;
@@ -3926,16 +4495,22 @@ int mw_game_load_file(MwGame *g, const char *path) {
     if (g->cellmate_id < g->world.entity_count) g->world.mesh_id[g->cellmate_id] = MK_MESH_CIVILIAN;
     if (g->nila_npc_id < g->world.entity_count && g->nila_id != g->nila_npc_id) g->world.mesh_id[g->nila_npc_id] = MK_MESH_CIVILIAN;
     if (g->nila_id < g->world.entity_count) g->world.mesh_id[g->nila_id] = MK_MESH_RANGER;
+    if (g->soren_id < g->world.entity_count) g->world.mesh_id[g->soren_id] = MK_MESH_RANGER;
     if (g->voss_id < g->world.entity_count) g->world.mesh_id[g->voss_id] = MK_MESH_TRADER;
     if (g->pip_id < g->world.entity_count) g->world.mesh_id[g->pip_id] = MK_MESH_CIVILIAN;
     if (g->maren_id < g->world.entity_count) g->world.mesh_id[g->maren_id] = MK_MESH_MEDIC;
+    if (g->katja_id < g->world.entity_count) g->world.mesh_id[g->katja_id] = MK_MESH_MEDIC;
+    if (g->yara_id < g->world.entity_count) g->world.mesh_id[g->yara_id] = MK_MESH_TRADER;
     g->world.tactical = b.tactical;
-    for (uint32_t i = 0u; i < 16u; ++i) {
-        g->crumb_x[i] = g->world.px[g->oran_id];
-        g->crumb_y[i] = g->world.py[g->oran_id];
+    if (g->oran_id < g->world.entity_count) {
+        for (uint32_t i = 0u; i < 16u; ++i) {
+            g->crumb_x[i] = g->world.px[g->oran_id];
+            g->crumb_y[i] = g->world.py[g->oran_id];
+        }
     }
     update_entity_tints(g);
     reset_camera_to_oran(g);
+    mw_world_stream_lights(&g->world, &g->wdata, g->world.cam.target[0], g->world.cam.target[1], 1);
     step_world(g, 0.016f);
     snprintf(g->event_log, sizeof(g->event_log), "%s", b.event_log);
     push_sound(g, MW_SND_UI_CONFIRM);
@@ -4014,10 +4589,16 @@ void mw_game_tick(MwGame *g, float dt) {
         g->world.cam.target[1] += g->shake_oy;
     }
     mk_cam_update(&g->world.cam);
+    /* Dynamically stream the nearest 50 lights out of the 144-light harbor catalog around the camera */
+    mw_world_stream_lights(&g->world, &g->wdata, g->world.cam.target[0], g->world.cam.target[1], 0);
     update_entity_tints(g);
     step_world(g, dt);
 
-    /* Append dynamic muzzle/tracer glow lights */
+    /* Append dynamic muzzle/tracer glow lights (after trimming any prior VFX slots above static count) */
+    {
+        uint32_t static_n = g->wdata.light_count < MW_STREAM_STATIC_LIGHTS ? g->wdata.light_count : MW_STREAM_STATIC_LIGHTS;
+        if (g->world.light_count > static_n) g->world.light_count = static_n;
+    }
     for (uint32_t i = 0u; i < MW_MAX_VFX && g->world.light_count < MK_MAX_LIGHTS; ++i) {
         const MwVfx *v = &g->vfx[i];
         if (v->kind == MW_VFX_MUZZLE && v->age >= 0.0f) {
@@ -4076,7 +4657,8 @@ uint32_t mw_game_build_labels(const MwGame *g, MwLabel *out, uint32_t max_out) {
         dx = g->world.px[i] - ox; dy = g->world.py[i] - oy;
         dist = sqrtf(dx * dx + dy * dy);
         if (g->phase == MW_PHASE_EXPLORE && dist > 15.0f && g->world.team[i] != MK_TEAM_SQUAD) continue;
-        if (g->phase == MW_PHASE_STORY && dist > 14.0f && i != g->tarek_id && i != g->maren_id && i != g->oran_id) continue;
+        if (g->phase == MW_PHASE_STORY && dist > 14.0f && i != g->tarek_id && i != g->maren_id &&
+            i != g->oran_id && i != g->soren_id) continue;
         if (g->phase == MW_PHASE_CINE && i != g->oran_id && i != g->kess_id &&
             i != g->tarek_id && i != g->maren_id) continue;
         if (g->phase == MW_PHASE_COMBAT && g->world.team[i] == MK_TEAM_NEUTRAL && dist > 14.0f) continue;
@@ -4102,10 +4684,17 @@ uint32_t mw_game_build_labels(const MwGame *g, MwLabel *out, uint32_t max_out) {
         else if (i == g->tarek_id) { l->kind = MW_LBL_ALLY; snprintf(l->text, sizeof(l->text), "%s", breach_story ? "TAREK · VAELOR REBEL" : (role_mode ? "TAREK · REBEL" : "TAREK")); }
         else if (i == g->maren_id) { l->kind = MW_LBL_MAREN; snprintf(l->text, sizeof(l->text), "%s", breach_story ? "MAREN · CONCORD MEDIC" : (role_mode ? "MAREN · MEDIC" : "MAREN")); }
         else if (i == g->nila_id)  { l->kind = MW_LBL_NILA; snprintf(l->text, sizeof(l->text), "%s", role_mode ? "NILA · EMP" : "NILA"); }
+        else if (i == g->soren_id) { l->kind = MW_LBL_SOREN; snprintf(l->text, sizeof(l->text), "%s", role_mode ? "SOREN · DIVER" : "SOREN"); }
+        else if (i == g->soren_npc_id && g->soren_id != g->soren_npc_id) { l->kind = MW_LBL_SOREN; snprintf(l->text, sizeof(l->text), "SOREN · RIGGER"); }
         else if (i == g->kess_id)  { l->kind = MW_LBL_WARDEN; snprintf(l->text, sizeof(l->text), "%s%s", al_pfx, role_mode ? "KESS · JAILER" : "KESS"); }
         else if (i == g->bram_id)  { l->kind = MW_LBL_WARDEN; snprintf(l->text, sizeof(l->text), "%s%s", al_pfx, role_mode ? "BRAM · FOREMAN" : "BRAM"); }
-        else if (i == g->voss_id)     { l->kind = MW_LBL_NPC; snprintf(l->text, sizeof(l->text), "VOSS · SMUGGLER"); }
-        else if (i == g->pip_id)      { l->kind = MW_LBL_NPC; snprintf(l->text, sizeof(l->text), "PIP · DOCK KID"); }
+        else if (i == g->halen_id || i == g->halen_bat_id) { l->kind = MW_LBL_BOSS; snprintf(l->text, sizeof(l->text), "%s%s", al_pfx, role_mode ? "HALEN · COMMISSAR" : "HALEN"); }
+        else if (i == g->katja_id) { l->kind = MW_LBL_MAREN; snprintf(l->text, sizeof(l->text), "SISTER KATJA · CLINIC"); }
+        else if (i == g->yara_id)  { l->kind = MW_LBL_NPC; snprintf(l->text, sizeof(l->text), "YARA · ARCHIVIST"); }
+        else if (i == g->vance_id) { l->kind = MW_LBL_WARDEN; snprintf(l->text, sizeof(l->text), "COUNCILOR VANCE"); }
+        else if (i == g->voss_id)  { l->kind = MW_LBL_NPC; snprintf(l->text, sizeof(l->text), "VOSS · SMUGGLER"); }
+        else if (i == g->pip_id)   { l->kind = MW_LBL_NPC; snprintf(l->text, sizeof(l->text), "PIP · DOCK KID"); }
+        else if (i == g->tomas_tunnel_id) { l->kind = MW_LBL_PRISONER; snprintf(l->text, sizeof(l->text), "TOMAS · RUNNER"); }
         else if (i == g->cellmate_id) { l->kind = MW_LBL_PRISONER; snprintf(l->text, sizeof(l->text), "%s", (g->story.flags & MW_FLAG_CELL_OPENED) ? "TOMAS · FREED" : ((g->story.flags & MW_FLAG_CELL2_KEY) ? "TOMAS · [A] UNLOCK" : "TOMAS · INMATE")); }
         else if (i == g->nila_npc_id && g->nila_id != g->nila_npc_id) { l->kind = MW_LBL_NILA; snprintf(l->text, sizeof(l->text), "NILA · CAGED"); }
         else if (i == g->shard_id)    { l->kind = MW_LBL_EXTRACT; snprintf(l->text, sizeof(l->text), "SOLIS · AI CORE"); }
@@ -4197,8 +4786,8 @@ typedef struct MwWorldProp {
     uint32_t abgr;
 } MwWorldProp;
 
-static const MwWorldProp MW_WORLD_PROPS[] = {
-    /* Zone 1: Salt Cistern (cells, drain manifolds, breach barricades, lanterns) */
+static const MwWorldProp MW_CISTERN_PROPS[] = {
+    /* District [00] Salt Cistern: handcrafted cells, drain manifolds, breach barricades, lanterns */
     {  1.6f,  5.5f, 0.00f,  0.00f, 1.00f, MK_MESH_LAMP_POST,   0xFFD8D0C4u },
     {  1.6f, 11.2f, 0.00f,  0.00f, 1.00f, MK_MESH_LAMP_POST,   0xFFD8D0C4u },
     { 19.4f,  5.4f, 0.00f,  1.57f, 1.00f, MK_MESH_LAMP_POST,   0xFFD8D0C4u },
@@ -4216,132 +4805,142 @@ static const MwWorldProp MW_WORLD_PROPS[] = {
     {  2.4f, 15.2f, 0.00f,  1.57f, 0.95f, MK_MESH_CRATE_STACK, 0xFFD4C8B8u },
     { 17.2f,  4.2f, 0.00f,  0.00f, 0.96f, MK_MESH_FUEL_BARREL, 0xFFE8D8D0u },
     { 16.4f,  3.8f, 0.00f,  0.50f, 0.90f, MK_MESH_FUEL_BARREL, 0xFFE8D8D0u },
-    { 18.6f, 20.6f, 0.00f,  0.00f, 0.96f, MK_MESH_FUEL_BARREL, 0xFFE8D8D0u },
-
-    /* Zone 2: Rust Foundry (forge pipes, catwalk lamps, furnace desk, hazard barrels) */
-    { 12.4f, 34.0f, 0.72f,  0.00f, 1.00f, MK_MESH_LAMP_POST,   0xFFD0C4B8u },
-    { 18.4f, 44.5f, 0.72f,  3.14f, 1.00f, MK_MESH_LAMP_POST,   0xFFD0C4B8u },
-    { 20.2f, 50.8f, 0.00f,  0.00f, 1.00f, MK_MESH_LAMP_POST,   0xFFD0C4B8u },
-    { 29.2f, 40.5f, 0.00f,  3.14f, 1.00f, MK_MESH_LAMP_POST,   0xFFD0C4B8u },
-    {  2.4f, 39.5f, 0.00f,  1.57f, 1.15f, MK_MESH_PIPE_ARCH,   0xFFB8A090u },
-    { 28.5f, 38.5f, 0.00f,  1.57f, 1.15f, MK_MESH_PIPE_ARCH,   0xFFB8A090u },
-    {  6.0f, 52.8f, 0.00f,  0.00f, 1.10f, MK_MESH_PIPE_ARCH,   0xFFB8A090u },
-    { 14.5f, 53.2f, 0.00f,  0.00f, 1.10f, MK_MESH_PIPE_ARCH,   0xFFB8A090u },
-    {  2.6f, 31.8f, 0.00f,  0.20f, 1.05f, MK_MESH_CRATE_STACK, 0xFFC8B4A0u },
-    { 28.5f, 31.8f, 0.00f,  1.40f, 1.05f, MK_MESH_CRATE_STACK, 0xFFC8B4A0u },
-    { 28.4f, 46.0f, 0.00f,  0.80f, 0.95f, MK_MESH_CRATE_STACK, 0xFFC8B4A0u },
-    { 12.6f, 40.2f, 0.72f,  0.00f, 0.96f, MK_MESH_FUEL_BARREL, 0xFFE8D0C0u },
-    { 18.4f, 37.5f, 0.72f,  0.40f, 0.96f, MK_MESH_FUEL_BARREL, 0xFFE8D0C0u },
-    { 10.2f, 49.4f, 0.00f,  0.00f, 0.92f, MK_MESH_FUEL_BARREL, 0xFFE8D0C0u },
-    { 15.5f, 44.8f, 0.72f,  3.14f, 1.00f, MK_MESH_CONSOLE,     0xFFD8C8B8u },
-    {  9.4f, 49.4f, 0.00f, -1.57f, 0.95f, MK_MESH_CONSOLE,     0xFFD8C8B8u },
-
-    /* Zone 3: Sunken Market & Canal (bridge lanterns, stacked cargo, checkpoint sandbags) */
-    { 39.3f,  7.6f, 0.00f,  0.00f, 1.00f, MK_MESH_LAMP_POST,   0xFFE4D8C4u },
-    { 44.7f, 11.4f, 0.00f,  3.14f, 1.00f, MK_MESH_LAMP_POST,   0xFFE4D8C4u },
-    { 39.3f, 18.6f, 0.00f,  0.00f, 1.00f, MK_MESH_LAMP_POST,   0xFFE4D8C4u },
-    { 44.7f, 22.4f, 0.00f,  3.14f, 1.00f, MK_MESH_LAMP_POST,   0xFFE4D8C4u },
-    { 33.2f, 12.6f, 0.00f,  0.00f, 1.00f, MK_MESH_LAMP_POST,   0xFFE4D8C4u },
-    { 55.2f, 12.2f, 0.00f,  3.14f, 1.00f, MK_MESH_LAMP_POST,   0xFFE4D8C4u },
-    { 28.5f,  2.5f, 0.00f,  0.30f, 1.00f, MK_MESH_CRATE_STACK, 0xFFE0D0B8u },
-    { 28.5f, 24.8f, 0.00f,  1.20f, 1.05f, MK_MESH_CRATE_STACK, 0xFFE0D0B8u },
-    { 54.8f,  3.0f, 0.00f,  0.60f, 1.00f, MK_MESH_CRATE_STACK, 0xFFE0D0B8u },
-    { 54.8f, 25.0f, 0.00f,  1.70f, 1.00f, MK_MESH_CRATE_STACK, 0xFFE0D0B8u },
-    { 45.2f, 11.0f, 0.00f,  1.57f, 1.00f, MK_MESH_SANDBAGS,    0xFFE2D6C0u },
-    { 45.2f, 17.5f, 0.00f,  1.57f, 1.00f, MK_MESH_SANDBAGS,    0xFFE2D6C0u },
-    { 38.4f,  5.2f, 0.00f,  0.00f, 0.94f, MK_MESH_FUEL_BARREL, 0xFFE8D8C8u },
-    { 48.2f,  7.2f, 0.00f,  0.00f, 0.94f, MK_MESH_FUEL_BARREL, 0xFFE8D8C8u },
-
-    /* Zone 4: Archive Vault (chiller conduits, CRT consoles, cathedral pylon lamps) */
-    { 42.6f, 33.2f, 0.00f,  0.00f, 1.00f, MK_MESH_LAMP_POST,   0xFFD0DCE8u },
-    { 50.4f, 33.2f, 0.00f,  3.14f, 1.00f, MK_MESH_LAMP_POST,   0xFFD0DCE8u },
-    { 42.6f, 51.4f, 0.00f,  0.00f, 1.00f, MK_MESH_LAMP_POST,   0xFFD0DCE8u },
-    { 50.4f, 51.4f, 0.00f,  3.14f, 1.00f, MK_MESH_LAMP_POST,   0xFFD0DCE8u },
-    { 43.8f, 43.0f, 0.00f,  0.00f, 1.00f, MK_MESH_CONSOLE,     0xFFE8F0F8u },
-    { 54.2f, 41.8f, 0.36f,  0.00f, 1.00f, MK_MESH_CONSOLE,     0xFFE8F0F8u },
-    { 54.2f, 44.8f, 0.36f,  0.00f, 1.00f, MK_MESH_CONSOLE,     0xFFE8F0F8u },
-    { 35.2f, 43.2f, 0.00f,  1.57f, 1.10f, MK_MESH_PIPE_ARCH,   0xFFB8C8DCu },
-    { 58.6f, 33.4f, 0.00f,  0.00f, 1.05f, MK_MESH_PIPE_ARCH,   0xFFB8C8DCu },
-    { 58.6f, 52.6f, 0.00f,  0.00f, 1.05f, MK_MESH_PIPE_ARCH,   0xFFB8C8DCu },
-
-    /* Zone 5: Cargo Yards (crane floodlamps, freight stacks, ambush sandbags, Dren radio desk) */
-    { 61.4f, 12.2f, 0.00f,  0.00f, 1.02f, MK_MESH_LAMP_POST,   0xFFD6DCE2u },
-    { 70.5f, 11.4f, 0.00f,  1.57f, 1.02f, MK_MESH_LAMP_POST,   0xFFD6DCE2u },
-    { 79.8f, 11.6f, 0.72f,  3.14f, 1.02f, MK_MESH_LAMP_POST,   0xFFD6DCE2u },
-    { 79.8f, 17.8f, 0.72f,  3.14f, 1.02f, MK_MESH_LAMP_POST,   0xFFD6DCE2u },
-    { 73.8f, 26.2f, 0.00f,  3.14f, 1.02f, MK_MESH_LAMP_POST,   0xFFD6DCE2u },
-    { 60.8f,  3.2f, 0.00f,  0.10f, 1.12f, MK_MESH_CRATE_STACK, 0xFFD4CCC0u },
-    { 68.5f,  2.8f, 0.00f,  1.50f, 1.08f, MK_MESH_CRATE_STACK, 0xFFD4CCC0u },
-    { 80.6f,  3.4f, 0.00f,  0.40f, 1.10f, MK_MESH_CRATE_STACK, 0xFFD4CCC0u },
-    { 80.6f, 25.4f, 0.00f,  1.30f, 1.05f, MK_MESH_CRATE_STACK, 0xFFD4CCC0u },
-    { 65.8f, 12.0f, 0.00f,  1.57f, 1.00f, MK_MESH_SANDBAGS,    0xFFD8D2C6u },
-    { 72.4f, 15.2f, 0.00f,  1.57f, 1.00f, MK_MESH_SANDBAGS,    0xFFD8D2C6u },
-    { 66.2f, 16.4f, 0.00f,  0.00f, 0.98f, MK_MESH_FUEL_BARREL, 0xFFE8D8D0u },
-    { 74.4f, 12.6f, 0.00f,  0.00f, 0.98f, MK_MESH_FUEL_BARREL, 0xFFE8D8D0u },
-    { 76.5f, 25.4f, 0.00f, -1.57f, 1.05f, MK_MESH_CONSOLE,     0xFFE0D4C4u },
-
-    /* Zone 6: Sky-Dock Pier (Kestrel-9 extraction hover-skiff + beacon lamps + pier defenses) */
-    { 79.4f, 43.2f, 0.72f,  0.00f, 1.32f, MK_MESH_SKIFF,       0xFFD4DEE6u },
-    { 64.2f, 39.8f, 0.36f,  0.00f, 1.04f, MK_MESH_LAMP_POST,   0xFFD8E4ECu },
-    { 64.2f, 46.8f, 0.36f,  0.00f, 1.04f, MK_MESH_LAMP_POST,   0xFFD8E4ECu },
-    { 75.2f, 35.2f, 0.72f,  0.78f, 1.04f, MK_MESH_LAMP_POST,   0xFFD8E4ECu },
-    { 75.2f, 50.8f, 0.72f, -0.78f, 1.04f, MK_MESH_LAMP_POST,   0xFFD8E4ECu },
-    { 70.2f, 31.6f, 0.36f,  1.57f, 1.04f, MK_MESH_LAMP_POST,   0xFFD8E4ECu },
-    { 69.4f, 41.2f, 0.36f,  1.57f, 1.05f, MK_MESH_SANDBAGS,    0xFFD8DCE2u },
-    { 69.4f, 45.2f, 0.36f,  1.57f, 1.05f, MK_MESH_SANDBAGS,    0xFFD8DCE2u },
-    { 64.6f, 32.0f, 0.36f,  0.20f, 1.05f, MK_MESH_CRATE_STACK, 0xFFD4DCE4u },
-    { 64.6f, 52.8f, 0.36f,  1.40f, 1.05f, MK_MESH_CRATE_STACK, 0xFFD4DCE4u },
-    { 74.5f, 45.4f, 0.72f,  3.14f, 1.00f, MK_MESH_CONSOLE,     0xFFE0ECE8u },
-    { 76.6f, 37.2f, 0.72f,  0.00f, 0.98f, MK_MESH_FUEL_BARREL, 0xFFE8D8D0u },
-    { 76.6f, 49.0f, 0.72f,  0.50f, 0.98f, MK_MESH_FUEL_BARREL, 0xFFE8D8D0u }
+    { 18.6f, 20.6f, 0.00f,  0.00f, 0.96f, MK_MESH_FUEL_BARREL, 0xFFE8D8D0u }
 };
 
+static void push_world_prop(const MK_World *w, MK_Instance *out, uint32_t *cnt, uint32_t max_out,
+                            float wx, float wy, float wz, float yaw, float scale,
+                            uint16_t mesh_id, uint32_t abgr, uint32_t eid) {
+    int32_t tx = (int32_t)floorf(wx);
+    int32_t ty = (int32_t)floorf(wy);
+    float norm;
+    int32_t q;
+    MK_Instance *m;
+    if (*cnt >= max_out) return;
+    if (tx >= 0 && ty >= 0 && (uint32_t)tx < MW_MAP_W && (uint32_t)ty < MW_MAP_H) {
+        uint32_t tidx = (uint32_t)ty * MW_MAP_W + (uint32_t)tx;
+        uint64_t vis = w->explored_bits[tidx >> 6] | w->visible_bits[tidx >> 6];
+        if (!(vis & (UINT64_C(1) << (tidx & 63u)))) return;
+    }
+    if (!mk_frustum_sphere_visible(&w->cam, wx, wy, wz + 0.9f, 2.4f * scale)) return;
+    norm = fmodf(yaw, 2.0f * MK_PI_F);
+    if (norm < 0.0f) norm += 2.0f * MK_PI_F;
+    q = (int32_t)((norm / (2.0f * MK_PI_F)) * 65536.0f);
+    m = &out[(*cnt)++];
+    m->wx         = wx;
+    m->wy         = wy;
+    m->wz         = wz;
+    m->scale      = scale;
+    m->yaw_u16    = (uint16_t)(q & 0xFFFF);
+    m->mesh_id    = mesh_id;
+    m->flags_team = (uint16_t)(MK_ENT_ACTIVE | MK_ENT_VISIBLE | (MK_TEAM_NEUTRAL << 8));
+    m->height_q8  = 256u;
+    m->rgba_tint  = abgr;
+    m->entity_id  = eid;
+}
+
 static void emit_world_props(const MwGame *g, MK_Instance *out, uint32_t *cnt, uint32_t max_out) {
-    const uint32_t n = (uint32_t)(sizeof(MW_WORLD_PROPS) / sizeof(MW_WORLD_PROPS[0]));
     const MK_World *w = &g->world;
-    for (uint32_t i = 0u; i < n && *cnt < max_out; ++i) {
-        const MwWorldProp *p = &MW_WORLD_PROPS[i];
-        int32_t tx = (int32_t)floorf(p->wx);
-        int32_t ty = (int32_t)floorf(p->wy);
-        float norm;
-        int32_t q;
-        MK_Instance *m;
-        if (tx >= 0 && ty >= 0 && (uint32_t)tx < MW_MAP_W && (uint32_t)ty < MW_MAP_H) {
-            uint32_t tidx = (uint32_t)ty * MW_MAP_W + (uint32_t)tx;
-            uint64_t vis = w->explored_bits[tidx >> 6] | w->visible_bits[tidx >> 6];
-            if (!(vis & (UINT64_C(1) << (tidx & 63u)))) continue;
+    int32_t cam_sx = (int32_t)floorf(w->cam.target[0] / (float)MW_SEC_W);
+    int32_t cam_sy = (int32_t)floorf(w->cam.target[1] / (float)MW_SEC_H);
+    int32_t sx0 = cam_sx - 1, sx1 = cam_sx + 1;
+    int32_t sy0 = cam_sy - 1, sy1 = cam_sy + 1;
+    if (sx0 < 0) sx0 = 0;
+    if (sy0 < 0) sy0 = 0;
+    if (sx1 >= (int32_t)MW_SEC_COLS) sx1 = (int32_t)MW_SEC_COLS - 1;
+    if (sy1 >= (int32_t)MW_SEC_ROWS) sy1 = (int32_t)MW_SEC_ROWS - 1;
+
+    /* Fast 3x3 sector-culled prop pass: O(1) CPU across the entire 24-district 176x116 harbor! */
+    for (int32_t sy = sy0; sy <= sy1 && *cnt < max_out; ++sy) {
+        for (int32_t sx = sx0; sx <= sx1 && *cnt < max_out; ++sx) {
+            MwZoneId z = (MwZoneId)(sy * (int32_t)MW_SEC_COLS + sx);
+            uint32_t base_eid = 0xFFFD0000u + (uint32_t)z * 32u;
+            int32_t ox, oy;
+            if (z == MW_ZONE_CISTERN) {
+                const uint32_t n = (uint32_t)(sizeof(MW_CISTERN_PROPS) / sizeof(MW_CISTERN_PROPS[0]));
+                for (uint32_t i = 0u; i < n && *cnt < max_out; ++i) {
+                    const MwWorldProp *p = &MW_CISTERN_PROPS[i];
+                    push_world_prop(w, out, cnt, max_out, p->wx, p->wy, p->wz, p->yaw,
+                                    p->scale, p->mesh_id, p->abgr, 0xFFFE0000u + i);
+                }
+                continue;
+            }
+            mw_zone_origin(z, &ox, &oy);
+            {
+                float fx = (float)ox, fy = (float)oy;
+                uint32_t tint = (sy == 0) ? 0xFFD8D0C4u : ((sy == 1) ? 0xFFE2D8C8u : ((sy == 2) ? 0xFFD0C4BCu : 0xFFD4E0ECu));
+                float lp_xy[4][2] = { { 4.2f, 4.2f }, { 24.8f, 4.2f }, { 4.2f, 24.8f }, { 24.8f, 24.8f } };
+                float lp_yaw[4]   = { 0.78f, 2.35f, -0.78f, -2.35f };
+                for (int k = 0; k < 4; ++k) {
+                    float px = fx + lp_xy[k][0], py = fy + lp_xy[k][1];
+                    push_world_prop(w, out, cnt, max_out, px, py, mk_sample_ground_z(w, px, py),
+                                    lp_yaw[k], 1.02f, MK_MESH_LAMP_POST, tint, base_eid + (uint32_t)k);
+                }
+                /* District crate stacks & barrels along safe perimeter bays */
+                {
+                    float cx0 = fx + 3.4f, cy0 = fy + 9.2f;
+                    float cx1 = fx + 25.4f, cy1 = fy + 19.6f;
+                    push_world_prop(w, out, cnt, max_out, cx0, cy0, mk_sample_ground_z(w, cx0, cy0),
+                                    0.35f, 1.04f, MK_MESH_CRATE_STACK, tint, base_eid + 4u);
+                    push_world_prop(w, out, cnt, max_out, cx1, cy1, mk_sample_ground_z(w, cx1, cy1),
+                                    1.40f, 1.04f, MK_MESH_CRATE_STACK, tint, base_eid + 5u);
+                    push_world_prop(w, out, cnt, max_out, fx + 9.4f, fy + 3.6f, mk_sample_ground_z(w, fx + 9.4f, fy + 3.6f),
+                                    0.20f, 0.96f, MK_MESH_FUEL_BARREL, 0xFFE8D8D0u, base_eid + 6u);
+                    push_world_prop(w, out, cnt, max_out, fx + 19.6f, fy + 25.4f, mk_sample_ground_z(w, fx + 19.6f, fy + 25.4f),
+                                    0.60f, 0.96f, MK_MESH_FUEL_BARREL, 0xFFE8D8D0u, base_eid + 7u);
+                }
+                /* Industrial pipe arches vs tactical sandbags */
+                if (z == MW_ZONE_PUMPS || z == MW_ZONE_TUNNELS || z == MW_ZONE_DRYDOCK ||
+                    z == MW_ZONE_FOUNDRY || z == MW_ZONE_SMELTER || z == MW_ZONE_VAULT) {
+                    push_world_prop(w, out, cnt, max_out, fx + 10.5f, fy + 25.4f, mk_sample_ground_z(w, fx + 10.5f, fy + 25.4f),
+                                    0.0f, 1.12f, MK_MESH_PIPE_ARCH, 0xFFB8A89Cu, base_eid + 8u);
+                    push_world_prop(w, out, cnt, max_out, fx + 18.5f, fy + 3.6f, mk_sample_ground_z(w, fx + 18.5f, fy + 3.6f),
+                                    0.0f, 1.12f, MK_MESH_PIPE_ARCH, 0xFFB8A89Cu, base_eid + 9u);
+                } else {
+                    push_world_prop(w, out, cnt, max_out, fx + 11.4f, fy + 11.4f, mk_sample_ground_z(w, fx + 11.4f, fy + 11.4f),
+                                    1.57f, 1.00f, MK_MESH_SANDBAGS, tint, base_eid + 8u);
+                    push_world_prop(w, out, cnt, max_out, fx + 17.6f, fy + 17.6f, mk_sample_ground_z(w, fx + 17.6f, fy + 17.6f),
+                                    1.57f, 1.00f, MK_MESH_SANDBAGS, tint, base_eid + 9u);
+                }
+                /* Technical consoles in control / civic / apex districts */
+                if (z == MW_ZONE_SUBSTATION || z == MW_ZONE_CUSTOMS || z == MW_ZONE_SPIRE ||
+                    z == MW_ZONE_VAULT || z == MW_ZONE_LIGHTHOUSE || z == MW_ZONE_SKYDOCK || z == MW_ZONE_FOUNDRY) {
+                    float con_x = fx + 14.5f, con_y = fy + 21.8f;
+                    push_world_prop(w, out, cnt, max_out, con_x, con_y, mk_sample_ground_z(w, con_x, con_y),
+                                    3.14f, 1.02f, MK_MESH_CONSOLE, 0xFFE4ECECu, base_eid + 10u);
+                }
+                /* Hero vehicles: Kestrel-9 extraction skiff on Sky-Dock Pier & Soren's launch at Quarantine Lock */
+                if (z == MW_ZONE_SKYDOCK) {
+                    float skx = fx + 24.4f, sky = fy + 14.5f;
+                    push_world_prop(w, out, cnt, max_out, skx, sky, mk_sample_ground_z(w, skx, sky),
+                                    0.0f, 1.35f, MK_MESH_SKIFF, 0xFFD4DEE6u, base_eid + 12u);
+                } else if (z == MW_ZONE_QUARANTINE) {
+                    float skx = fx + 24.2f, sky = fy + 14.5f;
+                    push_world_prop(w, out, cnt, max_out, skx, sky, mk_sample_ground_z(w, skx, sky),
+                                    0.0f, 1.05f, MK_MESH_SKIFF, 0xFFAAD8C8u, base_eid + 12u);
+                }
+            }
         }
-        if (!mk_frustum_sphere_visible(&w->cam, p->wx, p->wy, p->wz + 0.9f, 2.4f * p->scale)) {
-            continue;
-        }
-        norm = fmodf(p->yaw, 2.0f * MK_PI_F);
-        if (norm < 0.0f) norm += 2.0f * MK_PI_F;
-        q = (int32_t)((norm / (2.0f * MK_PI_F)) * 65536.0f);
-        m = &out[(*cnt)++];
-        m->wx         = p->wx;
-        m->wy         = p->wy;
-        m->wz         = p->wz;
-        m->scale      = p->scale;
-        m->yaw_u16    = (uint16_t)(q & 0xFFFF);
-        m->mesh_id    = p->mesh_id;
-        m->flags_team = (uint16_t)(MK_ENT_ACTIVE | MK_ENT_VISIBLE | (MK_TEAM_NEUTRAL << 8));
-        m->height_q8  = 256u;
-        m->rgba_tint  = p->abgr;
-        m->entity_id  = 0xFFFE0000u + i;
     }
 }
 
 uint32_t mw_game_build_overlay(MwGame *g, MK_Instance *out, uint32_t max_out) {
     uint32_t cnt = 0u;
+    int32_t sk_ox, sk_oy;
     float bob;
     if (!g || !out || max_out == 0u) return 0u;
     bob = sinf(g->sim_time * 3.5f) * 0.14f;
 
-    /* Frustum-culled Wasteland 3 harbor props (streetlamps, pipes, crates, sandbags, consoles, Kestrel-9) */
+    /* Fast 3x3 sector-culled & frustum-culled harbor props across all 24 districts */
     emit_world_props(g, out, &cnt, max_out);
 
-    /* Emerald extraction pad beacons */
-    add_marker(out, &cnt, max_out, 78.0f, 43.0f, 0.72f, 1.35f + bob, 1.25f, 0xFF88FF44u, 0xFFE00001u);
+    /* Emerald extraction pad beacon on Sky-Dock Pier */
+    mw_zone_origin(MW_ZONE_SKYDOCK, &sk_ox, &sk_oy);
+    {
+        float ex = (float)sk_ox + 22.5f, ey = (float)sk_oy + 14.5f;
+        add_marker(out, &cnt, max_out, ex, ey, mk_sample_ground_z(&g->world, ex, ey),
+                   1.35f + bob, 1.25f, 0xFF88FF44u, 0xFFE00001u);
+    }
 
     /* VFX sparks & rings */
     for (uint32_t i = 0u; i < MW_MAX_VFX && cnt < max_out; ++i) {
@@ -4406,30 +5005,34 @@ uint32_t mw_game_build_overlay(MwGame *g, MK_Instance *out, uint32_t max_out) {
 }
 
 uint32_t mw_game_build_minimap(const MwGame *g, MwMinimapDot *out, uint32_t max_out) {
-    uint32_t cnt = 0u;
+    uint32_t cnt = 0u, soft_cap;
     float ox, oy;
     if (!g || !out || max_out == 0u) return 0u;
+    soft_cap = (max_out > 6u) ? (max_out - 6u) : max_out;
     mw_game_get_objective(g, &ox, &oy, NULL, 0u);
     /* Objective star */
     out[cnt++] = (MwMinimapDot){ ox / (float)MW_MAP_W, oy / (float)MW_MAP_H, 0xFFFFDF50u, 3u };
-    /* Unused pickups/consoles */
-    for (uint32_t i = 0u; i < g->interact_count && cnt < max_out; ++i) {
+    /* Unused key scenes / lore / consoles */
+    for (uint32_t i = 0u; i < g->interact_count && cnt < soft_cap; ++i) {
         const MwInteract *it = &g->interacts[i];
         if (it->used || it->auto_trigger) continue;
         if (it->kind == MW_INT_CELL_GATE || it->kind == MW_INT_LORE || it->kind == MW_INT_VALVE ||
-            it->kind == MW_INT_OVERRIDE || it->kind == MW_INT_NILA || it->kind == MW_INT_VOSS) {
-            out[cnt++] = (MwMinimapDot){ it->wx / (float)MW_MAP_W, it->wy / (float)MW_MAP_H, 0xFF70D8FFu, 4u };
+            it->kind == MW_INT_OVERRIDE || it->kind == MW_INT_NILA || it->kind == MW_INT_VOSS ||
+            it->kind == MW_INT_SCENE) {
+            uint32_t c = (it->kind == MW_INT_SCENE) ? 0xFFA8F0C8u : 0xFF70D8FFu;
+            out[cnt++] = (MwMinimapDot){ it->wx / (float)MW_MAP_W, it->wy / (float)MW_MAP_H, c, 4u };
         }
     }
-    /* Enemies */
-    for (uint32_t i = 0u; i < g->world.entity_count && cnt < max_out; ++i) {
+    /* Active/dormant patrol leaders & combat enemies (leaders shown across full harbor so map stays crisp) */
+    for (uint32_t i = 0u; i < g->world.entity_count && cnt < soft_cap; ++i) {
         if (!(g->world.flags[i] & MK_ENT_ALIVE) || g->unit_reserve[i] > 0u) continue;
-        if (g->world.team[i] == MK_TEAM_ENEMY || (g->world.team[i] == MK_TEAM_NEUTRAL && g->unit_enc[i] < MW_ENC_COUNT)) {
-            uint32_t c = (g->world.team[i] == MK_TEAM_ENEMY) ? 0xFFFF5050u : 0xFFA86868u;
+        if (g->world.team[i] == MK_TEAM_ENEMY ||
+            (g->world.team[i] == MK_TEAM_NEUTRAL && g->unit_enc[i] < MW_ENC_COUNT && g->unit_role[i] == MW_ROLE_LEADER)) {
+            uint32_t c = (g->world.team[i] == MK_TEAM_ENEMY) ? 0xFFFF5050u : 0xFFC06868u;
             out[cnt++] = (MwMinimapDot){ g->world.px[i] / (float)MW_MAP_W, g->world.py[i] / (float)MW_MAP_H, c, 2u };
         }
     }
-    /* Allies + Player last (on top) */
+    /* Allies + Player last (always on top & guaranteed reserved slots!) */
     for (uint32_t i = 0u; i < g->world.entity_count && cnt < max_out; ++i) {
         if (!(g->world.flags[i] & MK_ENT_ALIVE) || g->world.team[i] != MK_TEAM_SQUAD || i == g->oran_id) continue;
         out[cnt++] = (MwMinimapDot){ g->world.px[i] / (float)MW_MAP_W, g->world.py[i] / (float)MW_MAP_H, 0xFF78E8FFu, 1u };
@@ -4507,12 +5110,16 @@ uint32_t mw_game_build_cones(const MwGame *g, MwConeScreen *out, uint32_t max_ou
             float ang = g->world.yaw[i] - hfov + frac * (2.0f * hfov);
             float ca = cosf(ang), sa = sinf(ang);
             float hit_d = range;
-            for (float sd = 0.25f; sd <= range; sd += 0.20f) {
+            for (float sd = 0.30f; sd <= range; sd += 0.35f) {
                 float px = gx + ca * sd;
                 float py = gy + sa * sd;
-                uint8_t t = mk_get_tile(&g->world, (int32_t)floorf(px), (int32_t)floorf(py));
-                if ((t & MK_TILE_HIGH_COVER) || !mk_has_los_3d(&g->world, gx, gy, gz, px, py, gz)) {
-                    hit_d = sd > 0.20f ? (sd - 0.12f) : 0.18f;
+                int32_t tx = (int32_t)floorf(px), ty = (int32_t)floorf(py);
+                uint8_t t = mk_get_tile(&g->world, tx, ty);
+                float tz = (tx >= 0 && ty >= 0 && (uint32_t)tx < MW_MAP_W && (uint32_t)ty < MW_MAP_H)
+                               ? g->world.tile_height[(uint32_t)ty * MW_MAP_W + (uint32_t)tx] : 0.0f;
+                if ((t & MK_TILE_HIGH_COVER) ||
+                    (tz > gz + 0.55f && !mk_has_los_3d(&g->world, gx, gy, gz, px, py, gz))) {
+                    hit_d = sd > 0.30f ? (sd - 0.18f) : 0.18f;
                     break;
                 }
             }
@@ -4591,7 +5198,7 @@ uint32_t mw_game_build_rings(const MwGame *g, MwRingScreen *out, uint32_t max_ou
         uint32_t pcnt = 0u;
         if (it->used && it->kind != MW_INT_SKIFF) continue;
         if (it->kind != MW_INT_SCENE && it->kind != MW_INT_ENCOUNTER && it->kind != MW_INT_SKIFF) continue;
-        if (it->kind == MW_INT_SKIFF && !g->enc_cleared[5]) continue;
+        if (it->kind == MW_INT_SKIFF && !g->enc_cleared[MW_ZONE_SKYDOCK]) continue;
         if (opening_show) {
             if (!(it->kind == MW_INT_SCENE && it->param == MW_SCENE_BREACH)) continue;
             alpha = 0.92f;
@@ -4836,9 +5443,28 @@ int mw_game_build_cursor(MwGame *g, MwCursorScreen *out) {
     }
 
     {
-        int32_t path[128];
         float cost = 0.0f;
-        uint32_t steps = mk_find_path(&g->world, ax, ay, tx, ty, path, 64u, &cost);
+        uint32_t steps = 0u;
+        const int32_t *path = g->cursor_cache.path;
+        if (g->cursor_cache.valid &&
+            g->cursor_cache.act == act &&
+            g->cursor_cache.ax == ax && g->cursor_cache.ay == ay &&
+            g->cursor_cache.tx == tx && g->cursor_cache.ty == ty &&
+            g->cursor_cache.turns_taken == g->turns_taken) {
+            steps = g->cursor_cache.steps;
+            cost  = g->cursor_cache.cost;
+        } else {
+            steps = mk_find_path(&g->world, ax, ay, tx, ty, g->cursor_cache.path, 64u, &cost);
+            g->cursor_cache.valid       = 1;
+            g->cursor_cache.act         = act;
+            g->cursor_cache.ax          = ax;
+            g->cursor_cache.ay          = ay;
+            g->cursor_cache.tx          = tx;
+            g->cursor_cache.ty          = ty;
+            g->cursor_cache.turns_taken = g->turns_taken;
+            g->cursor_cache.steps       = steps;
+            g->cursor_cache.cost        = cost;
+        }
         if (steps == 0u) {
             out->action = MW_TILEACT_BLOCKED;
             out->affordable = 0u;
@@ -4915,20 +5541,20 @@ const char *mw_game_build_hud_text(MwGame *g, char *buf, uint32_t buf_sz) {
         const char *zname = mw_zone_name((MwZoneId)g->last_zone);
         float hp = (g->oran_id != UINT32_MAX) ? g->world.hp[g->oran_id] : 0.0f;
         float mhp = (g->oran_id != UINT32_MAX) ? g->world.cold[g->oran_id].max_hp : 1.0f;
-        snprintf(buf, buf_sz, "%s · HP %.0f/%.0f · LORE %u/%u · SALV %u · CLR %u/6",
-                 zname, hp, mhp, mw_story_lore_count(&g->story), MW_LORE_COUNT, g->salvage, g->enc_cleared_count);
+        snprintf(buf, buf_sz, "%s · HP %.0f/%.0f · LORE %u/%u · SALV %u · CLR %u/%u",
+                 zname, hp, mhp, mw_story_lore_count(&g->story), MW_LORE_COUNT, g->salvage, g->enc_cleared_count, MW_ENC_COUNT);
     } else if (g->phase == MW_PHASE_COMBAT) {
         uint32_t act = mk_tactical_active_unit(&g->world);
         uint32_t enemies = count_alive_enemies(g);
-        const char *who = (act == g->tarek_id) ? "TAREK" : (act == g->maren_id ? "MAREN" : (act == g->nila_id ? "NILA" : "ORAN"));
+        const char *who = squad_unit_name(g, act);
         float hp = (act != UINT32_MAX) ? g->world.hp[act] : 0.0f;
         float mhp = (act != UINT32_MAX) ? g->world.cold[act].max_hp : 1.0f;
         float ap = (act != UINT32_MAX) ? g->world.cold[act].ap : 0.0f;
         snprintf(buf, buf_sz, "R%u · %s · HP %.0f/%.0f · AP %.1f · %u foes",
                  g->world.tactical.round_index, who, hp, mhp, ap, enemies);
     } else {
-        snprintf(buf, buf_sz, "%s · %u/6 zones · %u/%u lore · %u down",
-                 mw_story_ending_title(g->story.flags), g->enc_cleared_count,
+        snprintf(buf, buf_sz, "%s · %u/%u districts · %u/%u lore · %u down",
+                 mw_story_ending_title((MwEndingId)g->story.ending_id), g->enc_cleared_count, MW_ENC_COUNT,
                  mw_story_lore_count(&g->story), MW_LORE_COUNT, g->enemies_killed);
     }
     return buf;
