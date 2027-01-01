@@ -885,7 +885,10 @@ public class MainActivity extends Activity {
     private SoundBank soundBank;
     private final int[] sndBuf = new int[16];
     private TextView hudText, logText, objStrip, zoneBannerText;
-    private FrameLayout helpOverlay;
+    private FrameLayout helpOverlay, menuOverlay;
+    private boolean menuOpen = false;
+    private int menuCursor = 0;
+    private final Button[] menuBtns = new Button[5];
     private LinearLayout topBar;
     private Button sfxBtn, saveBtn, loadBtn, helpBtn, interactBtn, empBtn;
     private FrameLayout preludeOverlay;
@@ -1510,12 +1513,12 @@ public class MainActivity extends Activity {
         camBtn.setOnClickListener(v -> glView.queueEvent(MainActivity::nativeRecenter));
         helpBtn = makeChip("?", BG_HUD);
         helpBtn.setOnClickListener(v -> runGlThenSync(MainActivity::nativeToggleHelp));
-        Button rstBtn = makeChip("RST", BG_WARN);
-        styleTacticalBtn(rstBtn, Color.argb(234, 134, 44, 52), Color.argb(244, 92, 28, 34),
-                STROKE_CRIM, Color.argb(250, 168, 56, 64), Color.rgb(255, 228, 228), 8);
-        rstBtn.setOnClickListener(v -> runGlThenSync(MainActivity::nativeReset));
+        Button menuBtn = makeChip("MENU", BG_HUD);
+        styleTacticalBtn(menuBtn, Color.argb(238, 124, 92, 34), Color.argb(246, 82, 58, 20),
+                STROKE_AMBER, Color.argb(252, 158, 118, 44), Color.rgb(255, 242, 198), 8);
+        menuBtn.setOnClickListener(v -> openGameMenu());
 
-        Button[] chips = { sfxBtn, whoBtn, saveBtn, loadBtn, camBtn, helpBtn, rstBtn };
+        Button[] chips = { sfxBtn, whoBtn, saveBtn, loadBtn, camBtn, helpBtn, menuBtn };
         for (int i = 0; i < chips.length; ++i) {
             chips[i].setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.6f);
             chips[i].setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
@@ -1850,7 +1853,18 @@ public class MainActivity extends Activity {
         preSkipBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
         preSkipBtn.setPadding(dp(14), dp(5), dp(14), dp(5));
         preSkipBtn.setOnClickListener(v -> runGlThenSync(MainActivity::nativeSkipPrelude));
-        preTopRow.addView(preSkipBtn);
+        LinearLayout.LayoutParams preSkipLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        preSkipLp.setMargins(0, 0, dp(8), 0);
+        preTopRow.addView(preSkipBtn, preSkipLp);
+
+        Button preQuitBtn = makeChip("QUIT", BG_WARN);
+        styleTacticalBtn(preQuitBtn, Color.argb(232, 134, 42, 50), Color.argb(244, 92, 26, 34),
+                STROKE_CRIM, Color.argb(250, 168, 56, 64), Color.rgb(255, 228, 228), 8);
+        preQuitBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+        preQuitBtn.setPadding(dp(14), dp(5), dp(14), dp(5));
+        preQuitBtn.setOnClickListener(v -> quitApp());
+        preTopRow.addView(preQuitBtn);
         preInner.addView(preTopRow);
 
         ScrollView preScroll = new ScrollView(this);
@@ -2096,21 +2110,94 @@ public class MainActivity extends Activity {
         endBody.setGravity(Gravity.CENTER);
         endBody.setLineSpacing(dp(3), 1.16f);
         endCard.addView(endBody);
+        LinearLayout endBtnRow = new LinearLayout(this);
+        endBtnRow.setOrientation(LinearLayout.HORIZONTAL);
+        endBtnRow.setGravity(Gravity.CENTER);
         Button replayBtn = makeChip("PLAY AGAIN", BG_ACTION);
         styleTacticalBtn(replayBtn, Color.argb(244, 26, 118, 102), Color.argb(250, 16, 78, 68),
                 STROKE_EMER, Color.argb(252, 38, 152, 132), Color.WHITE, 9);
         replayBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
         replayBtn.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        replayBtn.setPadding(dp(28), dp(10), dp(28), dp(10));
+        replayBtn.setPadding(dp(24), dp(10), dp(24), dp(10));
         replayBtn.setOnClickListener(v -> runGlThenSync(MainActivity::nativeReset));
+        endBtnRow.addView(replayBtn);
+
+        Button endQuitBtn = makeChip("QUIT GAME", BG_WARN);
+        styleTacticalBtn(endQuitBtn, Color.argb(238, 146, 42, 50), Color.argb(248, 98, 26, 34),
+                STROKE_CRIM, Color.argb(252, 178, 56, 66), Color.rgb(255, 232, 232), 9);
+        endQuitBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        endQuitBtn.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        endQuitBtn.setPadding(dp(24), dp(10), dp(24), dp(10));
+        endQuitBtn.setOnClickListener(v -> quitApp());
+        LinearLayout.LayoutParams eqLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        eqLp.setMargins(dp(12), 0, 0, 0);
+        endBtnRow.addView(endQuitBtn, eqLp);
+
         LinearLayout.LayoutParams rpLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         rpLp.setMargins(0, dp(14), 0, 0);
-        endCard.addView(replayBtn, rpLp);
+        endCard.addView(endBtnRow, rpLp);
         final FrameLayout.LayoutParams endLp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.CENTER);
         root.addView(endCard, endLp);
+
+        // Full-screen frosted Game Menu overlay (Resume, Restart Game, Quick Save, Load Save, Quit Game)
+        menuOverlay = new FrameLayout(this);
+        menuOverlay.setBackgroundColor(Color.argb(190, 4, 8, 14));
+        menuOverlay.setClickable(true);
+        menuOverlay.setFocusable(false);
+        menuOverlay.setOnClickListener(v -> closeGameMenu());
+
+        LinearLayout menuCard = new LinearLayout(this);
+        menuCard.setOrientation(LinearLayout.VERTICAL);
+        menuCard.setBackground(roundBg(BG_CARD, STROKE_AMBER, 12, 2));
+        menuCard.setPadding(dp(28), dp(18), dp(28), dp(18));
+        menuCard.setGravity(Gravity.CENTER_HORIZONTAL);
+        menuCard.setClickable(true);
+
+        TextView menuTitle = new TextView(this);
+        menuTitle.setText("GAME MENU");
+        menuTitle.setTextColor(Color.rgb(252, 220, 128));
+        menuTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f);
+        menuTitle.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        menuTitle.setLetterSpacing(0.12f);
+        menuCard.addView(menuTitle);
+
+        TextView menuSub = new TextView(this);
+        menuSub.setText("TAP AN OPTION  ·  BACK TO RESUME");
+        menuSub.setTextColor(FG_MUTED);
+        menuSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.6f);
+        menuSub.setTypeface(Typeface.MONOSPACE);
+        LinearLayout.LayoutParams msLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        msLp.setMargins(0, dp(3), 0, dp(12));
+        menuCard.addView(menuSub, msLp);
+
+        final String[] menuLabels = {
+            "RESUME GAME", "RESTART GAME", "QUICK SAVE", "LOAD SAVE", "QUIT GAME"
+        };
+        for (int i = 0; i < menuLabels.length; ++i) {
+            final int idx = i;
+            Button mb = makeChip(menuLabels[i], BG_HUD);
+            mb.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.2f);
+            mb.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+            mb.setPadding(dp(24), dp(10), dp(24), dp(10));
+            mb.setMinWidth(dp(240));
+            mb.setOnClickListener(v -> triggerMenuItem(idx));
+            LinearLayout.LayoutParams mbLp = new LinearLayout.LayoutParams(
+                    dp(250), LinearLayout.LayoutParams.WRAP_CONTENT);
+            mbLp.setMargins(0, i == 0 ? 0 : dp(7), 0, 0);
+            menuCard.addView(mb, mbLp);
+            menuBtns[i] = mb;
+        }
+        menuOverlay.addView(menuCard, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER));
+        menuOverlay.setVisibility(View.GONE);
+        root.addView(menuOverlay, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
         root.setOnApplyWindowInsetsListener((v, insets) -> {
             safeLeft = safeTop = safeRight = safeBottom = 0;
@@ -2181,6 +2268,94 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void openGameMenu() {
+        menuOpen = true;
+        menuCursor = 0;
+        refreshMenuStyles();
+        if (menuOverlay != null) menuOverlay.setVisibility(View.VISIBLE);
+    }
+
+    private void closeGameMenu() {
+        menuOpen = false;
+        if (menuOverlay != null) menuOverlay.setVisibility(View.GONE);
+    }
+
+    private void quitApp() {
+        finishAndRemoveTask();
+    }
+
+    private void refreshMenuStyles() {
+        boolean hasSave = (nativeHasSave() != 0);
+        for (int i = 0; i < menuBtns.length; ++i) {
+            Button b = menuBtns[i];
+            if (b == null) continue;
+            boolean enabled = (i != 3 || hasSave);
+            b.setEnabled(enabled);
+            boolean sel = (menuCursor == i);
+            if (!enabled) {
+                styleTacticalBtn(b, BG_DISABLED, Color.argb(148, 16, 22, 32),
+                        STROKE_MUTED, BG_DISABLED, Color.rgb(112, 126, 142), 9);
+            } else if (i == 4) {
+                styleTacticalBtn(b, sel ? Color.argb(248, 172, 46, 54) : Color.argb(232, 124, 34, 42),
+                        sel ? Color.argb(252, 126, 30, 38) : Color.argb(244, 84, 22, 28),
+                        STROKE_CRIM, Color.argb(252, 198, 62, 70), Color.rgb(255, 232, 232), 9);
+            } else if (i == 1) {
+                styleTacticalBtn(b, sel ? Color.argb(248, 152, 108, 32) : Color.argb(232, 104, 74, 24),
+                        sel ? Color.argb(252, 112, 78, 22) : Color.argb(244, 72, 50, 16),
+                        STROKE_AMBER, Color.argb(252, 182, 132, 42), Color.rgb(255, 244, 206), 9);
+            } else if (i == 0) {
+                styleTacticalBtn(b, sel ? Color.argb(248, 28, 128, 108) : Color.argb(232, 20, 92, 80),
+                        sel ? Color.argb(252, 18, 86, 74) : Color.argb(244, 14, 64, 56),
+                        STROKE_EMER, Color.argb(252, 42, 160, 136), Color.WHITE, 9);
+            } else {
+                styleTacticalBtn(b, sel ? Color.argb(248, 28, 88, 118) : BG_CHIP_TOP,
+                        sel ? Color.argb(252, 18, 60, 84) : BG_CHIP_BOT,
+                        sel ? STROKE_CYAN : STROKE_SLATE, BG_CHIP_PRS, FG_IVORY, 9);
+            }
+        }
+    }
+
+    private void triggerMenuItem(int idx) {
+        if (idx == 0) {
+            closeGameMenu();
+        } else if (idx == 1) {
+            closeGameMenu();
+            runGlThenSync(MainActivity::nativeReset);
+        } else if (idx == 2) {
+            closeGameMenu();
+            doQuickSave();
+        } else if (idx == 3) {
+            if (nativeHasSave() != 0) {
+                closeGameMenu();
+                doQuickLoad();
+            }
+        } else if (idx == 4) {
+            quitApp();
+        }
+    }
+
+    private void handleBackAction() {
+        if (menuOpen) {
+            closeGameMenu();
+            return;
+        }
+        if (helpOverlay != null && helpOverlay.getVisibility() == View.VISIBLE) {
+            runGlThenSync(MainActivity::nativeToggleHelp);
+            return;
+        }
+        if (infoCard != null && infoCard.getVisibility() == View.VISIBLE) {
+            runGlThenSync(MainActivity::nativeCloseInfo);
+            return;
+        }
+        openGameMenu();
+    }
+
+    @SuppressWarnings("deprecation")
+    @Override
+    public void onBackPressed() {
+        handleBackAction();
+    }
+
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (event.getRepeatCount() > 0 &&
@@ -2191,6 +2366,33 @@ public class MainActivity extends Activity {
              keyCode == KeyEvent.KEYCODE_BUTTON_START || keyCode == KeyEvent.KEYCODE_BUTTON_SELECT ||
              keyCode == KeyEvent.KEYCODE_MENU || keyCode == KeyEvent.KEYCODE_BUTTON_MODE)) {
             return true;
+        }
+        if (menuOpen) {
+            switch (keyCode) {
+                case KeyEvent.KEYCODE_DPAD_UP:
+                    do { menuCursor = (menuCursor + menuBtns.length - 1) % menuBtns.length; }
+                    while (menuCursor == 3 && nativeHasSave() == 0);
+                    refreshMenuStyles();
+                    return true;
+                case KeyEvent.KEYCODE_DPAD_DOWN:
+                    do { menuCursor = (menuCursor + 1) % menuBtns.length; }
+                    while (menuCursor == 3 && nativeHasSave() == 0);
+                    refreshMenuStyles();
+                    return true;
+                case KeyEvent.KEYCODE_BUTTON_A:
+                case KeyEvent.KEYCODE_ENTER:
+                case KeyEvent.KEYCODE_DPAD_CENTER:
+                    triggerMenuItem(menuCursor);
+                    return true;
+                case KeyEvent.KEYCODE_BUTTON_B:
+                case KeyEvent.KEYCODE_BACK:
+                case KeyEvent.KEYCODE_MENU:
+                case KeyEvent.KEYCODE_BUTTON_START:
+                    closeGameMenu();
+                    return true;
+                default:
+                    return true;
+            }
         }
         switch (keyCode) {
             case KeyEvent.KEYCODE_DPAD_UP:
@@ -2210,8 +2412,10 @@ public class MainActivity extends Activity {
             case KeyEvent.KEYCODE_DPAD_CENTER:
                 runGlThenSync(MainActivity::nativePadConfirm);
                 return true;
-            case KeyEvent.KEYCODE_BUTTON_B:
-            case KeyEvent.KEYCODE_BACK: {
+            case KeyEvent.KEYCODE_BACK:
+                handleBackAction();
+                return true;
+            case KeyEvent.KEYCODE_BUTTON_B: {
                 int p = nativeGetPhase();
                 if (p == PHASE_CINE) {
                     runGlThenSync(MainActivity::nativeSkipCine);
@@ -2221,11 +2425,8 @@ public class MainActivity extends Activity {
                     runGlThenSync(MainActivity::nativePadCancel);
                     return true;
                 }
-                if (keyCode == KeyEvent.KEYCODE_BUTTON_B) {
-                    runGlThenSync(MainActivity::nativeCloseInfo);
-                    return true;
-                }
-                return super.onKeyDown(keyCode, event);
+                runGlThenSync(MainActivity::nativeCloseInfo);
+                return true;
             }
             case KeyEvent.KEYCODE_BUTTON_X:
                 runGlThenSync(() -> {
@@ -2289,8 +2490,10 @@ public class MainActivity extends Activity {
                     else nativePadConfirm();
                 });
                 return true;
-            case KeyEvent.KEYCODE_BUTTON_SELECT:
             case KeyEvent.KEYCODE_MENU:
+                openGameMenu();
+                return true;
+            case KeyEvent.KEYCODE_BUTTON_SELECT:
             case KeyEvent.KEYCODE_BUTTON_MODE:
                 runGlThenSync(() -> {
                     int p = nativeGetPhase();
