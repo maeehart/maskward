@@ -63,6 +63,14 @@ Fully playable with **touchscreen** (tap tiles, characters, action buttons, and 
 
 ---
 
+## Pause & Restart Safety
+
+Maskward’s Java Activity calls the same C [`mk_pause.h`](https://github.com/maeehart/monokernel-iso/blob/main/core/mk_pause.h) state machine through JNI. Pause entry ignores stray input for **0.35 s**. Restart Game, Load Save, and Quit Game require **two deliberate presses/taps**: the first arms the action, a 0.30 s bounce guard rejects accidental double presses, and the second press within 4 s executes it. Quick Save remains immediate. Back, cursor movement, or tapping outside disarms safely, and Load Save is skipped when no save exists.
+
+**Verified build:** Android `0.23.0` (`versionCode 27`), APK SHA-256 `d447ca5cfaa7ffc3309e947b8c3400fa863298f1090f64d2c040710779dc3109`, using `monokernel-iso` `e696562`. Strict C99 tests, ASan/UBSan, and all district render scenes pass with `err=0x0`. Live phone checks cover entry blocking, true double-tap rejection, disarm/resume, and deliberate restart. Evidence: `build/android/mw_pause_*.png`.
+
+---
+
 ## Build & Run
 
 Requires a C99 compiler (`gcc`/`clang`), `make`, and GLES3/EGL headers (`libgles2-mesa-dev libegl1-mesa-dev` on Debian/Ubuntu). Clone with `--recurse-submodules` to pull [`monokernel-iso`](https://github.com/maeehart/monokernel-iso):

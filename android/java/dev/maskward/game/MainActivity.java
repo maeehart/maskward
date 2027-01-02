@@ -125,6 +125,14 @@ public class MainActivity extends Activity {
     private static native int  nativeHasSave();
     private static native void nativeEndTurn();
     private static native void nativeReset();
+    private static native void nativePauseOpen();
+    private static native int  nativePauseStep(int up, int down, int confirm, int cancel, int start);
+    private static native int  nativePauseAction();
+    private static native int  nativePauseCursor();
+    private static native int  nativePauseConfirmIndex();
+    private static native float nativePauseConfirmFraction();
+    private static native void nativePauseTap(int idx);
+    private static native void nativePauseDisarm();
     private static native void nativeRecenter();
     private static native int  nativeGetPhase();
     private static native int  nativeGetDlgCursor();
@@ -889,6 +897,10 @@ public class MainActivity extends Activity {
     private boolean menuOpen = false;
     private int menuCursor = 0;
     private final Button[] menuBtns = new Button[5];
+    private final String[] menuLabels = {
+        "RESUME GAME", "RESTART GAME", "QUICK SAVE", "LOAD SAVE", "QUIT GAME"
+    };
+    private TextView menuTitle, menuSub;
     private LinearLayout topBar;
     private Button sfxBtn, saveBtn, loadBtn, helpBtn, interactBtn, empBtn;
     private FrameLayout preludeOverlay;
@@ -1013,8 +1025,14 @@ public class MainActivity extends Activity {
 
     private final Runnable uiTick = new Runnable() {
         @Override public void run() {
-            syncUi();
-            uiHandler.postDelayed(this, 160);
+            if (menuOpen) {
+                /* Advance the shared C confirmation timer and pulse at ~60 Hz. */
+                stepPauseInput(0, 0, 0, 0, 0);
+                uiHandler.postDelayed(this, menuOpen ? 16L : 160L);
+            } else {
+                syncUi();
+                uiHandler.postDelayed(this, 160);
+            }
         }
     };
 
@@ -2148,7 +2166,10 @@ public class MainActivity extends Activity {
         menuOverlay.setBackgroundColor(Color.argb(190, 4, 8, 14));
         menuOverlay.setClickable(true);
         menuOverlay.setFocusable(false);
-        menuOverlay.setOnClickListener(v -> closeGameMenu());
+        menuOverlay.setOnClickListener(v -> {
+            nativePauseDisarm();
+            stepPauseInput(0, 0, 0, 0, 0);
+        });
 
         LinearLayout menuCard = new LinearLayout(this);
         menuCard.setOrientation(LinearLayout.VERTICAL);
@@ -2157,7 +2178,7 @@ public class MainActivity extends Activity {
         menuCard.setGravity(Gravity.CENTER_HORIZONTAL);
         menuCard.setClickable(true);
 
-        TextView menuTitle = new TextView(this);
+        menuTitle = new TextView(this);
         menuTitle.setText("GAME MENU");
         menuTitle.setTextColor(Color.rgb(252, 220, 128));
         menuTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f);
@@ -2165,7 +2186,7 @@ public class MainActivity extends Activity {
         menuTitle.setLetterSpacing(0.12f);
         menuCard.addView(menuTitle);
 
-        TextView menuSub = new TextView(this);
+        menuSub = new TextView(this);
         menuSub.setText("TAP AN OPTION  ·  BACK TO RESUME");
         menuSub.setTextColor(FG_MUTED);
         menuSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.6f);
@@ -2175,9 +2196,6 @@ public class MainActivity extends Activity {
         msLp.setMargins(0, dp(3), 0, dp(12));
         menuCard.addView(menuSub, msLp);
 
-        final String[] menuLabels = {
-            "RESUME GAME", "RESTART GAME", "QUICK SAVE", "LOAD SAVE", "QUIT GAME"
-        };
         for (int i = 0; i < menuLabels.length; ++i) {
             final int idx = i;
             Button mb = makeChip(menuLabels[i], BG_HUD);
@@ -2269,6 +2287,7 @@ public class MainActivity extends Activity {
     }
 
     private void openGameMenu() {
+        nativePauseOpen();
         menuOpen = true;
         menuCursor = 0;
         refreshMenuStyles();
@@ -2284,17 +2303,72 @@ public class MainActivity extends Activity {
         finishAndRemoveTask();
     }
 
+    private void performMenuAction(int idx) {
+        if (idx == 3 && nativeHasSave() == 0) {
+            refreshMenuStyles();
+            return;
+        }
+        closeGameMenu();
+        if (idx == 1) {
+            runGlThenSync(MainActivity::nativeReset);
+        } else if (idx == 2) {
+            doQuickSave();
+        } else if (idx == 3) {
+            if (nativeHasSave() != 0) doQuickLoad();
+        } else if (idx == 4) {
+            quitApp();
+        }
+    }
+
+    private void handlePauseResult(int result) {
+        if (!menuOpen) return;
+        menuCursor = nativePauseCursor();
+        if (result == 5) { /* MK_PAUSE_RESUME */
+            closeGameMenu();
+        } else if (result == 6) { /* MK_PAUSE_TRIGGER */
+            performMenuAction(nativePauseAction());
+        } else {
+            refreshMenuStyles();
+        }
+    }
+
+    private void stepPauseInput(int up, int down, int confirm, int cancel, int start) {
+        if (!menuOpen) return;
+        int result = nativePauseStep(up, down, confirm, cancel, start);
+        if ((up != 0 || down != 0) && nativePauseCursor() == 3 && nativeHasSave() == 0) {
+            /* Skip the disabled LOAD SAVE row in the same direction. */
+            result = nativePauseStep(up, down, 0, 0, 0);
+        }
+        handlePauseResult(result);
+    }
+
     private void refreshMenuStyles() {
         boolean hasSave = (nativeHasSave() != 0);
+        int armed = nativePauseConfirmIndex();
+        if (menuOpen) menuCursor = nativePauseCursor();
+        if (menuTitle != null) {
+            menuTitle.setText(armed >= 0 ? "CONFIRM ACTION" : "GAME MENU");
+            menuTitle.setTextColor(armed >= 0 ? Color.rgb(255, 210, 96) : Color.rgb(252, 220, 128));
+        }
+        if (menuSub != null) {
+            menuSub.setText(armed >= 0
+                    ? "PRESS AGAIN TO CONFIRM  ·  B/BACK TO CANCEL"
+                    : "TAP AN OPTION  ·  BACK TO RESUME");
+        }
         for (int i = 0; i < menuBtns.length; ++i) {
             Button b = menuBtns[i];
             if (b == null) continue;
             boolean enabled = (i != 3 || hasSave);
-            b.setEnabled(enabled);
             boolean sel = (menuCursor == i);
+            b.setEnabled(enabled);
+            b.setText(armed == i ? "CONFIRM: " + menuLabels[i] : menuLabels[i]);
+            b.setAlpha(armed == i ? (0.70f + 0.30f * nativePauseConfirmFraction()) : 1.0f);
             if (!enabled) {
                 styleTacticalBtn(b, BG_DISABLED, Color.argb(148, 16, 22, 32),
                         STROKE_MUTED, BG_DISABLED, Color.rgb(112, 126, 142), 9);
+            } else if (armed == i) {
+                styleTacticalBtn(b, Color.argb(248, 172, 46, 54), Color.argb(252, 126, 30, 38),
+                        STROKE_CRIM, Color.argb(255, 255, 238, 128), Color.WHITE, 9);
             } else if (i == 4) {
                 styleTacticalBtn(b, sel ? Color.argb(248, 172, 46, 54) : Color.argb(232, 124, 34, 42),
                         sel ? Color.argb(252, 126, 30, 38) : Color.argb(244, 84, 22, 28),
@@ -2316,27 +2390,14 @@ public class MainActivity extends Activity {
     }
 
     private void triggerMenuItem(int idx) {
-        if (idx == 0) {
-            closeGameMenu();
-        } else if (idx == 1) {
-            closeGameMenu();
-            runGlThenSync(MainActivity::nativeReset);
-        } else if (idx == 2) {
-            closeGameMenu();
-            doQuickSave();
-        } else if (idx == 3) {
-            if (nativeHasSave() != 0) {
-                closeGameMenu();
-                doQuickLoad();
-            }
-        } else if (idx == 4) {
-            quitApp();
-        }
+        if (!menuOpen || (idx == 3 && nativeHasSave() == 0)) return;
+        nativePauseTap(idx);
+        stepPauseInput(0, 0, 0, 0, 0);
     }
 
     private void handleBackAction() {
         if (menuOpen) {
-            closeGameMenu();
+            stepPauseInput(0, 0, 0, 1, 0);
             return;
         }
         if (helpOverlay != null && helpOverlay.getVisibility() == View.VISIBLE) {
@@ -2370,25 +2431,23 @@ public class MainActivity extends Activity {
         if (menuOpen) {
             switch (keyCode) {
                 case KeyEvent.KEYCODE_DPAD_UP:
-                    do { menuCursor = (menuCursor + menuBtns.length - 1) % menuBtns.length; }
-                    while (menuCursor == 3 && nativeHasSave() == 0);
-                    refreshMenuStyles();
+                    stepPauseInput(1, 0, 0, 0, 0);
                     return true;
                 case KeyEvent.KEYCODE_DPAD_DOWN:
-                    do { menuCursor = (menuCursor + 1) % menuBtns.length; }
-                    while (menuCursor == 3 && nativeHasSave() == 0);
-                    refreshMenuStyles();
+                    stepPauseInput(0, 1, 0, 0, 0);
                     return true;
                 case KeyEvent.KEYCODE_BUTTON_A:
                 case KeyEvent.KEYCODE_ENTER:
                 case KeyEvent.KEYCODE_DPAD_CENTER:
-                    triggerMenuItem(menuCursor);
+                    stepPauseInput(0, 0, 1, 0, 0);
                     return true;
                 case KeyEvent.KEYCODE_BUTTON_B:
                 case KeyEvent.KEYCODE_BACK:
                 case KeyEvent.KEYCODE_MENU:
+                    stepPauseInput(0, 0, 0, 1, 0);
+                    return true;
                 case KeyEvent.KEYCODE_BUTTON_START:
-                    closeGameMenu();
+                    stepPauseInput(0, 0, 0, 0, 1);
                     return true;
                 default:
                     return true;

@@ -1,4 +1,5 @@
 #include "maskward.h"
+#include "mk_pause.h"
 #include "renderer_gles3.h"
 
 #include <GLES3/gl3.h>
@@ -14,6 +15,9 @@
 #define MW_MAX_MM_DOTS 128u
 
 static MwGame         g_game;
+static MkPauseMenu    g_pause_menu;
+static double         g_pause_last_ms = 0.0;
+static int            g_pause_action = -1;
 static int            g_game_ready = 0;
 static MK_Renderer   *g_ren = NULL;
 static MK_RenderCaps  g_caps;
@@ -77,7 +81,7 @@ JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeInit(JNIEnv *en
     g_last_ms = now_ms();
     g_fps_acc = 0.0;
     g_fps_n = 0;
-    LOGI("Initialized v0.22.0: %s | map=%ux%u | districts=%u | ready=%d",
+    LOGI("Initialized v0.23.0: %s | map=%ux%u | districts=%u | ready=%d",
          g_caps.renderer_str, MW_MAP_W, MW_MAP_H, MW_ZONE_COUNT, g_game_ready);
 }
 
@@ -599,6 +603,58 @@ JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeEndTurn(JNIEnv 
 JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeReset(JNIEnv *env, jclass cls) {
     (void)env; (void)cls;
     if (g_game_ready) mw_game_reset(&g_game, 0x51A7F00Du);
+}
+
+JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativePauseOpen(JNIEnv *env, jclass cls) {
+    (void)env; (void)cls;
+    mk_pause_open(&g_pause_menu);
+    g_pause_action = -1;
+    g_pause_last_ms = now_ms();
+}
+
+JNIEXPORT jint JNICALL Java_dev_maskward_game_MainActivity_nativePauseStep(
+    JNIEnv *env, jclass cls, jint up, jint down, jint confirm, jint cancel, jint start) {
+    double t = now_ms();
+    float dt = (g_pause_last_ms > 0.0) ? (float)((t - g_pause_last_ms) * 0.001) : 0.0f;
+    int act = -1;
+    MkPauseResult res;
+    (void)env; (void)cls;
+    /* RESUME and QUICK SAVE are immediate; RESTART, LOAD and QUIT need confirmation. */
+    res = mk_pause_step(&g_pause_menu, dt, 5, (1u << 1) | (1u << 3) | (1u << 4),
+                        up, down, confirm, cancel, start, &act);
+    g_pause_action = act;
+    g_pause_last_ms = t;
+    return (jint)res;
+}
+
+JNIEXPORT jint JNICALL Java_dev_maskward_game_MainActivity_nativePauseAction(JNIEnv *env, jclass cls) {
+    (void)env; (void)cls;
+    return (jint)g_pause_action;
+}
+
+JNIEXPORT jint JNICALL Java_dev_maskward_game_MainActivity_nativePauseCursor(JNIEnv *env, jclass cls) {
+    (void)env; (void)cls;
+    return (jint)g_pause_menu.cursor;
+}
+
+JNIEXPORT jint JNICALL Java_dev_maskward_game_MainActivity_nativePauseConfirmIndex(JNIEnv *env, jclass cls) {
+    (void)env; (void)cls;
+    return (jint)g_pause_menu.confirm_idx;
+}
+
+JNIEXPORT jfloat JNICALL Java_dev_maskward_game_MainActivity_nativePauseConfirmFraction(JNIEnv *env, jclass cls) {
+    (void)env; (void)cls;
+    return (jfloat)mk_pause_confirm_frac(&g_pause_menu);
+}
+
+JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativePauseTap(JNIEnv *env, jclass cls, jint idx) {
+    (void)env; (void)cls;
+    mk_pause_queue_tap(&g_pause_menu, (int)idx);
+}
+
+JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativePauseDisarm(JNIEnv *env, jclass cls) {
+    (void)env; (void)cls;
+    mk_pause_queue_disarm(&g_pause_menu);
 }
 
 JNIEXPORT void JNICALL Java_dev_maskward_game_MainActivity_nativeRecenter(JNIEnv *env, jclass cls) {
